@@ -383,20 +383,28 @@ std::string RobotTimeService::Command(const cJSON* j) {
         const int month = Number(j, "month", -1, 1, 12);
         const int year = Number(j, "year", -1, 1900, 2100);
         const auto* leap = cJSON_GetObjectItemCaseSensitive(j, "leap_month");
-        int solar_day = 0, solar_month = 0, solar_year = 0;
-        const bool valid = day > 0 && month > 0 && year >= 1900 && cJSON_IsBool(leap) &&
-                           VietnameseLunarToSolarDate(day, month, year, cJSON_IsTrue(leap),
-                                                     &solar_day, &solar_month, &solar_year);
         auto* response = cJSON_CreateObject();
-        cJSON_AddBoolToObject(response, "ok", valid);
-        if (valid) {
-            char date[16];
-            snprintf(date, sizeof(date), "%04d-%02d-%02d", solar_year, solar_month, solar_day);
-            cJSON_AddStringToObject(response, "solar_date", date);
-        } else {
-            cJSON_AddStringToObject(response, "error",
-                                    "Ngày âm lịch không tồn tại hoặc loại tháng đã chọn không hợp lệ.");
+        int matches = 0;
+        if (day > 0 && month > 0 && year >= 1900 && (!leap || cJSON_IsBool(leap))) {
+            for (bool leap_month : {false, true}) {
+                if (leap && cJSON_IsTrue(leap) != leap_month)
+                    continue;
+                int solar_day = 0, solar_month = 0, solar_year = 0;
+                if (!VietnameseLunarToSolarDate(day, month, year, leap_month, &solar_day,
+                                               &solar_month, &solar_year))
+                    continue;
+                char date[16];
+                snprintf(date, sizeof(date), "%04d-%02d-%02d", solar_year, solar_month, solar_day);
+                cJSON_AddStringToObject(response, leap_month ? "leap_date" : "regular_date", date);
+                if (++matches == 1)
+                    cJSON_AddStringToObject(response, "solar_date", date);
+            }
         }
+        cJSON_AddBoolToObject(response, "ok", matches > 0);
+        if (matches == 2)
+            cJSON_DeleteItemFromObjectCaseSensitive(response, "solar_date");
+        if (matches == 0)
+            cJSON_AddStringToObject(response, "error", "Ngày âm lịch đã chọn không tồn tại.");
         return Print(response);
     }
     if (op == "lunar_date") {

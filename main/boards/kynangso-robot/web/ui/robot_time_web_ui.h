@@ -245,12 +245,6 @@ inline constexpr char kRobotTimePage[] =
             <label class="field">Tháng<select id="lunarPickMonth" name="month"></select></label>
             <label class="field">Năm<select id="lunarPickYear" name="year"></select></label>
           </div>
-          <label class="field">Loại tháng
-            <select name="month_type">
-              <option value="regular">Tháng thường</option>
-              <option value="leap">Tháng nhuận</option>
-            </select>
-          </label>
           <div class="lunar-days" id="lunarDays" role="group" aria-label="Ngày trong tháng âm"></div>
           <input type="hidden" name="day">
         </div>
@@ -260,6 +254,7 @@ inline constexpr char kRobotTimePage[] =
         <button class="primary" type="button" id="useLunarResult" disabled>Dùng cho nhắc việc</button>
       </div>
       <p class="lunar-preview" id="lunarConvertResult" role="status" hidden></p>
+      <div class="button-row" id="lunarDateChoices"></div>
     </form>
   </section>
 
@@ -581,6 +576,7 @@ inline constexpr char kRobotTimePage[] =
     const lunarConvertForm = $('#lunarConvertForm');
     const lunarConvertResult = $('#lunarConvertResult');
     const useLunarResult = $('#useLunarResult');
+    const lunarDateChoices = $('#lunarDateChoices');
     let convertedDate = '';
     let conversionRevision = 0;
     const lunarFields = lunarConvertForm.elements;
@@ -597,6 +593,7 @@ inline constexpr char kRobotTimePage[] =
       convertedDate = '';
       useLunarResult.disabled = true;
       lunarConvertResult.hidden = true;
+      lunarDateChoices.replaceChildren();
     }
 
     const lunarDays = $('#lunarDays');
@@ -610,8 +607,7 @@ inline constexpr char kRobotTimePage[] =
         lunarDays.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
         button.setAttribute('aria-pressed', 'true');
         lunarFields.day.value = day;
-        const leap = lunarFields.month_type.value === 'leap' ? ' · Nhuận' : '';
-        pickedDate.textContent = day + '/' + lunarFields.month.value + '/' + lunarFields.year.value + leap;
+        pickedDate.textContent = day + '/' + lunarFields.month.value + '/' + lunarFields.year.value;
         resetLunarConversion();
         $('#convertLunarDate').disabled = false;
         lunarPicker.open = false;
@@ -628,7 +624,8 @@ inline constexpr char kRobotTimePage[] =
     });
     lunarConvertForm.addEventListener('submit', async event => {
       event.preventDefault();
-      const revision = ++conversionRevision;
+      resetLunarConversion();
+      const revision = conversionRevision;
       const data = new FormData(lunarConvertForm);
       useLunarResult.disabled = true;
       if (!data.get('day')) return;
@@ -640,18 +637,33 @@ inline constexpr char kRobotTimePage[] =
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             op: 'lunar_to_solar', day: Number(data.get('day')),
-            month: Number(data.get('month')), year: Number(data.get('year')),
-            leap_month: data.get('month_type') === 'leap'
+            month: Number(data.get('month')), year: Number(data.get('year'))
           })
         });
         const result = await response.json();
         if (revision !== conversionRevision) return;
-        if (!response.ok || !result.ok || !result.solar_date)
+        if (!response.ok || !result.ok)
           throw new Error(result.error || 'Chưa đổi được ngày âm.');
-        convertedDate = result.solar_date;
         lunarConvertResult.className = 'lunar-preview';
-        lunarConvertResult.textContent = 'Ngày dương · ' + convertedDate.split('-').reverse().join('/');
-        useLunarResult.disabled = false;
+        const format = date => date.split('-').reverse().join('/');
+        const chooseDate = (date, label = '') => {
+          convertedDate = date;
+          lunarConvertResult.textContent = 'Ngày dương · ' + format(date) + label;
+          useLunarResult.disabled = false;
+        };
+        if (result.solar_date) {
+          chooseDate(result.solar_date, result.leap_date ? ' · Tháng âm nhuận' : '');
+        } else {
+          lunarConvertResult.textContent = 'Ngày âm này có hai kết quả. Chọn ngày dương bạn muốn dùng.';
+          for (const [label, date] of [['Tháng thường', result.regular_date], ['Tháng nhuận', result.leap_date]]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'subtle';
+            button.textContent = label + ' · ' + format(date);
+            button.onclick = () => chooseDate(date, ' · ' + label);
+            lunarDateChoices.append(button);
+          }
+        }
       } catch (error) {
         if (revision === conversionRevision) {
           lunarConvertResult.className = 'lunar-preview error';

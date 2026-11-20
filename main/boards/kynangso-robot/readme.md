@@ -180,8 +180,8 @@ nhận thao tác đã hoàn thành.
 
 ### 🌙 Ngày âm lịch Việt Nam trên `/time`
 
-Mở **Đổi ngày âm để đặt nhắc việc**, nhập ngày, tháng, năm và chọn tháng
-thường hoặc tháng nhuận. Sau khi đổi, bấm **Dùng cho nhắc việc** để điền ngày
+Mở **Đổi ngày âm để đặt nhắc việc**, chọn ngày trên lịch rồi bấm đổi. Robot tự xét tháng thường và tháng nhuận.
+Nếu có hai kết quả hợp lệ, chọn ngày dương muốn dùng. Bấm **Dùng cho nhắc việc** để điền ngày
 dương vào form. Form giữ giờ đã nhập hoặc gợi ý 09:00. Kiểm tra giờ rồi bấm
 **Tạo nhắc việc**. Phép đổi chạy trên robot và chỉ điền một ngày cụ thể.
 

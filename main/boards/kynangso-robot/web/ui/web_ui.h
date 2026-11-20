@@ -35,7 +35,19 @@ static constexpr char kIndexHtml[] =
         .routine-control{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}.routine-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.routine-control .row{gap:7px}.routine-control button{padding:8px 10px;font-size:11px}.routine-control .statusline{margin:6px 0 0}
         @media(max-width:620px){.system-strip{align-items:stretch;flex-direction:column}.system-strip .stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}.system-strip .stat{padding:6px}.system-strip .stat b{font-size:12px}}
 )WEBUI" ROBOT_FACE_THEME_CSS ROBOT_WEB_NAV_STYLE
-    R"WEBUI(</style>
+    R"WEBUI(        .local-address{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
+        .local-address[hidden]{display:none}
+        .local-address a{color:var(--accent)}
+        @media(max-width:620px){
+            .shell{padding:10px}
+            .section-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;min-width:0}
+            .section-nav a{flex:none;min-height:44px;display:inline-flex;align-items:center}
+            .card,.group-grid,.group-head>*{min-width:0}
+            .card button,.card input:not([type=checkbox]):not([type=radio]),.card select{max-width:100%}
+            .card input:not([type=checkbox]):not([type=radio]):not([type=range]),.card textarea,.card select{font-size:16px}
+            .card button{min-height:44px}
+        }
+</style>
 </head>
 <body>
 <main class="shell">
@@ -52,6 +64,7 @@ static constexpr char kIndexHtml[] =
                 <div class="stat"><span>Kết nối</span><b id="state">—</b></div>
                 <div class="stat"><span>Địa chỉ IP</span><b id="ipStat">—</b></div>
                 <div class="stat"><span>Bộ nhớ còn trống</span><b id="heap">—</b></div>
+                <div class="stat local-address" id="localAddress" hidden><span>Địa chỉ để lưu trên điện thoại</span><b><a id="localAddressLink"></a></b></div>
             </div>
         </aside>
         <nav class="section-nav" aria-label="Nhóm chức năng"><a href="#movement">Chuyển động</a><a href="#expressions">Biểu cảm</a><a href="#display">Màn hình</a><a href="#sound">Âm thanh</a><a href="#conversation">Hội thoại</a><a href="#diagnostics">Chẩn đoán</a><a href="/bluetooth">Loa Bluetooth</a></nav>
@@ -141,6 +154,14 @@ static constexpr char kIndexHtml[] =
     </section>    <div class="footer">KyNangSo Robot · tenclass.net transport · board-local control panel</div>
 </main>
 <script>
+    function showLocalAddress(host) {
+        const link = document.getElementById('localAddressLink');
+        document.getElementById('localAddress').hidden = !host;
+        if (host) {
+            link.href = 'http://' + host;
+            link.textContent = host;
+        }
+    }
     const $=id=>document.getElementById(id); let selectedMode=0, logSocket=null;
     function say(id,text,good=false){$(id).textContent=text;$(id).className='statusline'+(good?' good':'')}
     async function json(url,options={}){const r=await fetch(url,options);const text=await r.text();let d={};try{d=text?JSON.parse(text):{}}catch(_){d={error:text}}if(!r.ok)throw new Error(d.error||'HTTP '+r.status);return d}
@@ -195,7 +216,7 @@ static constexpr char kIndexHtml[] =
         try{const d=await json('/api/qr_config');$('qr_payload').value=d.payload||'';$('qr_caption').value=d.caption||'';say('qrStatus',d.valid?(d.source==='custom'?'Đang dùng QR tùy chỉnh':'Đang dùng bitmap ngân hàng cũ'):'Cấu hình QR lỗi: lưu lại trước khi dùng',!!d.valid)}catch(e){say('qrStatus',e.message)}
         poll();
     }
-    async function poll(){try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
+    async function poll(){try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';showLocalAddress(d.local_hostname);$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
     function updateMotionLimit(){const delayMs=Number($('delay').value),stepsInput=$('steps'),note=$('motionLimitNote');if(!Number.isInteger(delayMs)||delayMs<1||delayMs>100){note.textContent='Thời gian mỗi đơn vị phải từ 1 đến 100 ms.';return null}const maxSteps=Math.floor(10000/delayMs),requested=Number(stepsInput.value);if(!Number.isInteger(requested)||requested<1){note.textContent='Độ dài lệnh phải là số nguyên dương.';return null}const limited=requested>maxSteps,steps=limited?maxSteps:requested;if(limited)stepsInput.value=String(steps);stepsInput.max=String(maxSteps);note.textContent=limited?'Đã giới hạn từ '+requested+' xuống '+steps+' đơn vị để không vượt quá 10 giây. Lưu cấu hình motor để ghi lại.':'Thời lượng ước tính: '+(steps*delayMs)+' ms · tối đa '+maxSteps+' đơn vị ở mức này (10 giây).';return {steps,delay_ms:delayMs,limited}}
     $('steps').addEventListener('input',updateMotionLimit);$('delay').addEventListener('input',updateMotionLimit);
     async function simulateTouch(gesture) {

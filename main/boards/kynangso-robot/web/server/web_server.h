@@ -3,6 +3,7 @@
 
 #include <esp_err.h>
 #include <esp_http_server.h>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -78,6 +79,9 @@ private:
     static esp_err_t LogWebSocketHandler(httpd_req_t* req);
 
     httpd_handle_t server_;
+    std::string device_id_;
+    std::string local_hostname_;
+    std::atomic<bool> mdns_active_{false};
     kynangso::RobotController& controller_;
     TouchHandler touch_handler_;
     std::unique_ptr<WebServerLogStream> log_stream_;

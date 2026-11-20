@@ -139,6 +139,9 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
 
 ### 🧩 Nền tảng và vận hành
 
+- **Dashboard qua địa chỉ nội bộ** — tên `.local` riêng theo robot,
+  nhận diện qua `/api/status` và bố cục Dashboard cho điện thoại.
+  [Cách mở từ iPhone](../readme.md#mở-dashboard-từ-iphone)
 - **Firmware và dashboard** — source được chia theo board/core/feature/display/
   integration/web; HTTP và MCP dùng chung controller; dashboard điều khiển
   motor, routine và thiết lập robot. [README board](../readme.md)

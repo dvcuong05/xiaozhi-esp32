@@ -2,6 +2,19 @@
 
 **KyNangSo Robot**
 
+
+## Mở dashboard từ iPhone
+
+1. Kết nối iPhone và robot vào cùng mạng Wi-Fi. Lần đầu, mở dashboard bằng IP robot đang hiển thị.
+2. Trong **Tình trạng hệ thống**, bấm địa chỉ `kynangso-<id>.local` để mở bằng Safari.
+3. Trong Safari, chọn **Chia sẻ → Thêm vào MH chính**. Mở lối tắt này sau khi robot khởi động lại hoặc đổi IP.
+
+Robot công bố dịch vụ `_kynangso._tcp` và trả `product`, `device_id`,
+`discovery_version` và tên máy đang công bố trong `GET /api/status`.
+Nếu mạng khách chặn mDNS, dùng IP hiện trên robot. Nếu mạng cách ly các thiết bị,
+chuyển cả hai sang mạng cho phép kết nối nội bộ. Dashboard vẫn dùng HTTP nội bộ.
+
+
 ## Cấu trúc source
 
 Thư mục gốc giữ `kynangso_robot.cc` để khởi tạo phần cứng và nối các module, `config.h`, `config.json` cùng `board_sources.cmake`. Logic được nhóm theo trách nhiệm:

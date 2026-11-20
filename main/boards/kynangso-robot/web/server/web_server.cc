@@ -5,6 +5,7 @@
 #include "features/motion/robot_drive.h"
 #include "features/storage/sd_storage.h"
 #include "sdkconfig.h"
+#include "system_info.h"
 #include "web/server/sd_web_server.h"
 #include "web/server/tv_web_server.h"
 #include "web/ui/bluetooth_web_ui.h"
@@ -22,6 +23,7 @@
 #include <memory>
 #include <mutex>
 #include <new>
+#include <mdns.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -481,7 +483,14 @@ WebServer::WebServer(kynangso::RobotController& controller, kynangso::RobotTvCon
       touch_handler_(std::move(touch_handler)),
       log_stream_(std::make_unique<WebServerLogStream>()),
       sd_web_(std::make_unique<kynangso::SdWebServer>(controller.Storage())),
-      tv_web_(std::make_unique<kynangso::TvWebServer>(tv)) {}
+      tv_web_(std::make_unique<kynangso::TvWebServer>(tv)) {
+    for (char c : SystemInfo::GetMacAddress()) {
+        if (c != ':')
+            device_id_.push_back(c);
+    }
+    if (device_id_.size() == 12)
+        local_hostname_ = "kynangso-" + device_id_;
+}
 
 WebServer::~WebServer() { Stop(); }
 
@@ -615,12 +624,31 @@ bool WebServer::Start(int port) {
         Stop();
         return false;
     }
+    if (!local_hostname_.empty()) {
+        esp_err_t mdns_result = mdns_init();
+        if (mdns_result == ESP_OK) {
+            mdns_result = mdns_hostname_set(local_hostname_.c_str());
+            if (mdns_result == ESP_OK)
+                mdns_result = mdns_service_add("KyNangSo Robot", "_kynangso", "_tcp", port,
+                                               nullptr, 0);
+            if (mdns_result == ESP_OK)
+                mdns_active_ = true;
+            else
+                mdns_free();
+        }
+        if (mdns_active_)
+            ESP_LOGI(TAG, "Dashboard: http://%s.local:%d", local_hostname_.c_str(), port);
+        else
+            ESP_LOGW(TAG, "Khong mo duoc mDNS: %s", esp_err_to_name(mdns_result));
+    }
     ESP_LOGW(TAG, "HTTP server cong %d khong co xac thuc; chi nen dung trong mang tin cay", port);
     ESP_LOGI(TAG, "HTTP server da khoi dong tren cong %d", port);
     return true;
 }
 
 void WebServer::Stop() {
+    if (mdns_active_.exchange(false))
+        mdns_free();
     if (tv_web_)
         tv_web_->Stop();
     if (sd_web_)
@@ -1505,9 +1533,17 @@ const char* DeviceStateName(DeviceState state) {
 }
 
 esp_err_t WebServer::ApiStatusHandler(httpd_req_t* req) {
+    const auto* server = GetServer(req);
     const auto& wifi = WifiManager::GetInstance();
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
+        cJSON_AddStringToObject(response, "product", "kynangso-robot");
+        cJSON_AddNumberToObject(response, "discovery_version", 1);
+        cJSON_AddStringToObject(response, "device_id", server->device_id_.c_str());
+        if (server->mdns_active_) {
+            const std::string host = server->local_hostname_ + ".local";
+            cJSON_AddStringToObject(response, "local_hostname", host.c_str());
+        }
         cJSON_AddBoolToObject(response, "wifi_connected", wifi.IsConnected());
         cJSON_AddStringToObject(response, "ip",
                                 wifi.IsConnected() ? wifi.GetIpAddress().c_str() : "-");

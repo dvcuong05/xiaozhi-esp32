@@ -658,6 +658,9 @@ std::string RobotTimeService::Command(const cJSON* j) {
         if (!alerts_.empty())
             alerts_.pop_front();
     } else if (op == "snooze") {
+        const int minutes = Number(j, "minutes", 5, 1, 60);
+        if (minutes < 1)
+            return Status("Thời gian nhắc lại phải từ 1 đến 60 phút");
         if (alerts_.empty())
             return Status("Không có thông báo để nhắc lại");
         if (ClockNow() < kValidTime)
@@ -673,7 +676,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
         while (std::any_of(entries_.begin(), entries_.end(),
                            [&](const Entry& x) { return x.id == e.id; }))
             ++e.id;
-        e.due = ClockNow() + 300;
+        e.due = ClockNow() + minutes * 60;
         *slot = e;
         if (!Save()) {
             *slot = {};

@@ -176,6 +176,8 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
 
 ### ⏰ Tiện ích và giải trí
 
+- **Hẹn giờ nhanh trên dashboard** — đếm ngược 3/5/10 phút, tập trung 25 phút
+  và chọn nhắc lại sau 5/10/15 phút.
 - **Lịch cá nhân** — báo thức, nhắc việc lặp, countdown, Pomodoro; trang `/time`,
   API/MCP và UI TFT theo từng mode. [README board](../readme.md)
 - **Ngày âm lịch và sự kiện V1** — hiển thị ngày âm Việt Nam trên `/time` và MCP

@@ -156,7 +156,7 @@ và trạng thái NVS; `POST /api/time` nhận các lệnh sau, trả `ok/error`
   trong MCP); `skip` bỏ lần tới của lịch lặp
   nhưng giữ các lần sau. Các thao tác sửa/xóa/bỏ qua dùng `id` lấy từ danh sách.
   `enable`/`disable` bật/tắt, `delete` xóa; `dismiss` xác nhận thông báo,
-  `snooze` tạo nhắc lại sau 5 phút nếu còn chỗ trong 8 lịch. Lịch đã hoàn tất
+  `snooze` tạo nhắc lại nếu còn chỗ trong 8 lịch. Dashboard có mốc 5, 10 và 15 phút; API mặc định 5 phút và nhận `minutes` từ 1 đến 60. Lịch đã hoàn tất
   vẫn được giữ để xem/xóa. Trang `/time` cũng cho chọn ngày lặp khi tạo nhắc
   việc và có nút bỏ lần tới cho lịch lặp đang bật.
 - `countdown`: `seconds` 1–86400 và `title`. `pomodoro`: `focus_minutes` 1–180,
@@ -177,6 +177,12 @@ lần báo thức tới”, “Đếm ngược 5 phút”, “Bắt đầu Pomod
 xóa, MCP phải đọc danh sách trước, xác định đúng lịch theo tên; nếu tên trùng
 thì hỏi lại. AI cần gọi tool và đọc `ok=true`; lời chatbot riêng lẻ không xác
 nhận thao tác đã hoàn thành.
+
+### Hẹn giờ nhanh
+
+Trên `/time`, chọn **3 phút**, **5 phút** hoặc **10 phút** để đếm ngược ngay.
+**Tập trung 25 phút** chạy một vòng Pomodoro trên TFT. Kết thúc phiên hiện tại
+trước khi bắt đầu phiên mới.
 
 ### 🌙 Ngày âm lịch Việt Nam trên `/time`
 

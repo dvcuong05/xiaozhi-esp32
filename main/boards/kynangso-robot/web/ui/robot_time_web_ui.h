@@ -211,7 +211,7 @@ inline constexpr char kRobotTimePage[] =
   <section id="alert" class="panel" hidden aria-live="assertive">
     <div class="alert-content">
       <div class="alert-copy"><strong>Đến giờ rồi</strong><p id="alertText"></p></div>
-      <div class="button-row"><button class="primary" data-op="dismiss">Đã xong</button><button class="subtle" data-op="snooze">Nhắc lại sau 5 phút</button></div>
+      <div class="button-row"><button class="primary" data-op="dismiss">Đã xong</button><button class="subtle" data-op="snooze" data-minutes="5">Nhắc lại 5 phút</button><button class="subtle" data-op="snooze" data-minutes="10">10 phút</button><button class="subtle" data-op="snooze" data-minutes="15">15 phút</button></div>
     </div>
   </section>
 
@@ -229,6 +229,19 @@ inline constexpr char kRobotTimePage[] =
         <button class="subtle" data-op="stop">Kết thúc</button>
         <button class="primary" id="visibility" data-op="hide">Ẩn trên TFT</button>
       </div>
+    </div>
+  </section>
+
+  <section class="panel form-card lunar-converter">
+    <div class="section-heading">
+      <span class="section-icon" aria-hidden="true">◷</span>
+      <div><h2>Hẹn giờ nhanh</h2><p id="quickTimerHelp">Chọn thời lượng để bắt đầu ngay.</p></div>
+    </div>
+    <div class="button-row">
+      <button class="subtle" type="button" data-quick-timer="180" disabled>3 phút</button>
+      <button class="subtle" type="button" data-quick-timer="300" disabled>5 phút</button>
+      <button class="subtle" type="button" data-quick-timer="600" disabled>10 phút</button>
+      <button class="primary" type="button" data-quick-timer="focus" disabled>Tập trung 25 phút</button>
     </div>
   </section>
 
@@ -472,8 +485,17 @@ inline constexpr char kRobotTimePage[] =
       });
     }
 
+    const quickTimers = document.querySelectorAll('[data-quick-timer]');
+    function updateQuickTimers() {
+      const running = Boolean(latestState?.running);
+      quickTimers.forEach(button => button.disabled = busy || !latestState?.available || running);
+      setText('#quickTimerHelp', running ? 'Kết thúc phiên hiện tại để bắt đầu phiên mới.' :
+        'Chọn thời lượng để bắt đầu ngay.');
+    }
+
     function render(state) {
       latestState = state;
+      updateQuickTimers();
       const connected = Boolean(state.available);
       $('#connection').textContent = connected ? 'Đã kết nối robot' : 'Lịch chưa sẵn sàng';
       $('#connectionPill').classList.toggle('offline', !connected);
@@ -504,7 +526,8 @@ inline constexpr char kRobotTimePage[] =
     async function send(data) {
       if (busy) return;
       busy = true;
-      document.querySelectorAll('button').forEach(button => button.disabled = true);
+      const enabledButtons = Array.from(document.querySelectorAll('button:enabled'));
+      enabledButtons.forEach(button => button.disabled = true);
       setText('#msg', 'Đang cập nhật…');
       try {
         const response = await fetch('/api/time', {
@@ -518,12 +541,22 @@ inline constexpr char kRobotTimePage[] =
         setText('#msg', error.message || 'Robot chưa phản hồi.');
       } finally {
         busy = false;
-        document.querySelectorAll('button').forEach(button => button.disabled = false);
+        enabledButtons.forEach(button => button.disabled = false);
+        updateQuickTimers();
+        $('#convertLunarDate').disabled = !$('#lunarConvertForm').elements.day.value;
+        $('#useLunarResult').disabled = !convertedDate;
       }
     }
 
     document.querySelectorAll('[data-op]').forEach(button => {
-      button.onclick = () => send({ op: button.dataset.op });
+      button.onclick = () => send(button.dataset.minutes
+        ? { op: button.dataset.op, minutes: Number(button.dataset.minutes) }
+        : { op: button.dataset.op });
+    });
+    quickTimers.forEach(button => {
+      button.onclick = () => send(button.dataset.quickTimer === 'focus'
+        ? { op:'pomodoro', title:'Tập trung', focus_minutes:25, break_minutes:5, rounds:1 }
+        : { op:'countdown', seconds:Number(button.dataset.quickTimer) });
     });
     document.querySelectorAll('[data-filter]').forEach(button => {
       button.onclick = () => {

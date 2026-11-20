@@ -827,7 +827,8 @@ std::string KyNangSoRobotDisplay::BriefingWeather() {
     return info_shuttle_weather_;
 }
 
-bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules) {
+bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules,
+                                             bool arrival_preview) {
     DisplayLockGuard lock(this);
     if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
         return false;
@@ -836,6 +837,7 @@ bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList sch
     if (!daily_briefing_timer_)
         return false;
 
+    arrival_preview_ = arrival_preview;
     daily_schedules_ = std::move(schedules);
     daily_briefing_stage_ = 1;
     daily_briefing_ticks_ = 0;
@@ -851,7 +853,7 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
     const bool has_prep = !self->daily_schedules_.events.empty() &&
                           !self->daily_schedules_.events.front().prepare_at.empty();
     if (lv_tick_elaps(self->daily_briefing_started_at_) >= 90000 ||
-        self->daily_briefing_stage_ > (has_prep ? 3 : 2)) {
+        self->daily_briefing_stage_ > (self->arrival_preview_ ? 1 : has_prep ? 3 : 2)) {
         lv_timer_delete(timer);
         self->daily_briefing_timer_ = nullptr;
         self->daily_briefing_stage_ = 0;
@@ -867,7 +869,8 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
     const int stage = self->daily_briefing_stage_;
     if (stage != self->daily_briefing_rendered_stage_) {
         if (stage == 1) {
-            self->info_shuttle_view_->ShowSchedule(self->daily_schedules_, "Hôm nay");
+            self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
+                                                   self->arrival_preview_ ? "Kịp giờ" : "Hôm nay");
         } else if (stage == 2) {
             const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
             self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",

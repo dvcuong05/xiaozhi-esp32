@@ -62,6 +62,8 @@ private:
         bool enabled = false, alarm = false;
         int64_t due = 0;
         std::string title;
+        int arrival_stage = 0;
+        int travel = 0, prepare = 0, buffer = 0;
     };
     struct Alert {
         int id;
@@ -91,6 +93,7 @@ private:
     void Tick();
     void Load();
     bool Save();
+    std::string ArrivalCommand(const cJSON* command, const std::string& op);
     cJSON* EntriesJson(const char* scope = nullptr, bool include_details = true) const;
     int64_t NextAlarm(const Entry& entry, int64_t after) const;
     void PushAlert(int id, const std::string& title, const char* mode, TimeRingtone ringtone,

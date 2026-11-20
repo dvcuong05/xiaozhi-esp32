@@ -280,6 +280,35 @@ inline constexpr char kRobotTimePage[] =
     </form>
   </section>
 
+  <section class="panel form-card lunar-converter">
+    <div class="section-heading">
+      <span class="section-icon" aria-hidden="true">◷</span>
+      <div><h2>Kịp giờ</h2><p>Tính giờ chuẩn bị và xuất phát từ giờ cần có mặt.</p></div>
+    </div>
+    <form id="arrivalForm">
+      <label class="field">Việc cần đến<input name="title" required maxlength="72" placeholder="Họp ở trường"></label>
+      <label class="field">Cần có mặt lúc · giờ Việt Nam<input name="at" type="datetime-local" required></label>
+      <div class="field-row">
+        <label class="field">Chuẩn bị (phút)<input name="prepare" type="number" min="1" max="720" value="15" required></label>
+        <label class="field">Di chuyển (phút)<input name="travel" type="number" min="1" max="720" value="25" required></label>
+        <label class="field">Dự phòng (phút)<input name="buffer" type="number" min="0" max="180" value="10" required></label>
+      </div>
+      <div class="button-row">
+        <button type="submit" class="subtle">Xem trước</button>
+        <button type="button" class="primary" id="saveArrival" disabled>Lưu kế hoạch</button>
+      </div>
+    </form>
+    <div id="arrivalResult" role="status" style="white-space:pre-line;margin:12px 0"></div>
+    <div id="arrivalActions" hidden>
+      <p id="arrivalActive"></p>
+      <div class="button-row">
+        <button type="button" class="subtle" data-arrival-stage="1">Đã chuẩn bị</button>
+        <button type="button" class="subtle" data-arrival-stage="2">Đã xuất phát</button>
+        <button type="button" class="subtle" id="cancelArrival">Hủy kế hoạch</button>
+      </div>
+    </div>
+  </section>
+
   <div class="form-grid">
     <section class="panel form-card alarm">
       <div class="section-heading"><span class="section-icon" aria-hidden="true">◷</span><div><h2>Báo thức</h2><p>Đặt giờ thức dậy hoặc nhắc theo tuần.</p></div></div>
@@ -479,6 +508,12 @@ inline constexpr char kRobotTimePage[] =
         remove.className = 'compact subtle danger';
         remove.textContent = 'Xóa';
         sendAction(remove, { op: 'delete', id: entry.id }, 'Xóa lịch “' + entry.title + '”?');
+        if (entry.arrival_stage) {
+          actions.textContent = 'Quản lý trong Kịp giờ';
+          card.append(left, actions);
+          list.append(card);
+          return;
+        }
         actions.append(toggle);
         if (entry.enabled && recurring) {
           const skip = document.createElement('button');
@@ -530,6 +565,7 @@ inline constexpr char kRobotTimePage[] =
       const entries = Array.isArray(state.entries) ? state.entries : [];
       setText('#scheduleCount', entries.length + ' / 8 lịch');
       renderSchedule(entries);
+      renderArrival(entries);
     }
 
     async function send(data) {
@@ -554,6 +590,7 @@ inline constexpr char kRobotTimePage[] =
         updateQuickTimers();
         $('#convertLunarDate').disabled = !$('#lunarConvertForm').elements.day.value;
         $('#useLunarResult').disabled = !convertedDate;
+        $('#saveArrival').disabled = !arrivalDraft;
       }
     }
 
@@ -615,6 +652,84 @@ inline constexpr char kRobotTimePage[] =
         output.textContent = error.message || 'Chưa tính được ngày âm.';
       }
     }
+    const arrivalForm = $('#arrivalForm');
+    const arrivalOutput = $('#arrivalResult');
+    let arrivalDraft = null, arrivalRevision = 0, arrivalPending = false;
+    let arrivalFormEdited = false;
+    function renderArrival(entries) {
+      const target = entries.find(entry => entry.arrival_stage === 3);
+      $('#arrivalActions').hidden = !target;
+      if (!target) return;
+      $('#arrivalActive').textContent = target.title + ' · ' + target.due_local.slice(0, 16);
+      document.querySelectorAll('[data-arrival-stage]').forEach(button => {
+        button.hidden = !entries.some(entry => entry.arrival_stage === Number(button.dataset.arrivalStage));
+      });
+      if (!arrivalFormEdited) {
+        arrivalForm.elements.title.value = target.title.replace(/^Có mặt: /, '');
+        arrivalForm.elements.at.value = target.due_local.slice(0, 16).replace(' ', 'T');
+        for (const key of ['travel','prepare','buffer'])
+          arrivalForm.elements[key].value = target[key];
+      }
+    }
+    arrivalForm.addEventListener('input', () => {
+      arrivalFormEdited = true;
+      ++arrivalRevision;
+      arrivalDraft = null;
+      $('#saveArrival').disabled = true;
+      arrivalOutput.textContent = '';
+    });
+    async function requestArrival(payload) {
+      if (arrivalPending) return;
+      arrivalPending = true;
+      const revision = ++arrivalRevision;
+      $('#saveArrival').disabled = true;
+      try {
+        const response = await fetch('/api/time', {
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (revision !== arrivalRevision) return;
+        if (!response.ok || !data.ok) throw Error(data.error || 'Chưa xử lý được kế hoạch.');
+        if (payload.op === 'arrival_preview') {
+          arrivalDraft = payload;
+          arrivalOutput.textContent = data.milestones.map(item =>
+            item.label + ' · ' + item.local.slice(0, 16) + (item.past ? ' (đã qua)' : '')).join('\n');
+        } else {
+          arrivalDraft = null;
+          arrivalOutput.textContent = {
+            arrival_save:'Đã lưu các mốc còn lại.', arrival_cancel:'Đã hủy kế hoạch.',
+            arrival_done:'Đã xác nhận mốc.'
+          }[payload.op];
+          if (Array.isArray(data.entries)) render(data);
+        }
+      } catch (error) {
+        if (revision === arrivalRevision) arrivalOutput.textContent = error.message;
+      } finally {
+        arrivalPending = false;
+        $('#saveArrival').disabled = !arrivalDraft;
+      }
+    }
+    arrivalForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (arrivalPending) return;
+      const values = new FormData(arrivalForm);
+      arrivalDraft = null;
+      requestArrival({op:'arrival_preview', title:String(values.get('title')).trim(),
+        at:values.get('at'), prepare:Number(values.get('prepare')),
+        travel:Number(values.get('travel')), buffer:Number(values.get('buffer'))});
+    });
+    $('#saveArrival').addEventListener('click', () => {
+      if (arrivalDraft && ($('#arrivalActions').hidden || confirm('Thay kế hoạch Kịp giờ đang lưu?')))
+        requestArrival({...arrivalDraft, op:'arrival_save'});
+    });
+    $('#cancelArrival').addEventListener('click', () => {
+      if (confirm('Hủy các mốc trong kế hoạch Kịp giờ?')) requestArrival({op:'arrival_cancel'});
+    });
+    document.querySelectorAll('[data-arrival-stage]').forEach(button => {
+      button.addEventListener('click', () =>
+        requestArrival({op:'arrival_done', stage:Number(button.dataset.arrivalStage)}));
+    });
+
     $('#showDailyBriefing').addEventListener('click', async event => {
       const button = event.currentTarget;
       const result = $('#dailyBriefingResult');

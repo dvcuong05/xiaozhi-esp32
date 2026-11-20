@@ -527,7 +527,9 @@ esp_err_t WebServer::TimeApiHandler(httpd_req_t* req) {
         httpd_resp_set_hdr(req, "Cache-Control", "no-store");
         return SendJson(req, GetServer(req)->controller_.DailyBriefing());
     }
-    auto result = GetServer(req)->controller_.TimeService().Command(command);
+    auto& controller = GetServer(req)->controller_;
+    const bool arrival = cJSON_IsString(op) && std::strncmp(op->valuestring, "arrival_", 8) == 0;
+    auto result = arrival ? controller.ArrivalPlan(command) : controller.TimeService().Command(command);
     cJSON_Delete(command);
     httpd_resp_set_type(req, "application/json; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");

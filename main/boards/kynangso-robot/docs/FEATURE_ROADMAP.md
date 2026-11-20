@@ -67,7 +67,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
-| Kịp giờ | Đề xuất tiếp theo cho Time | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
+| Kịp giờ | Đã triển khai, chờ thử trên robot | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
 
 ### Kịp giờ · Lập kế hoạch ngược
 

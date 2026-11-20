@@ -168,6 +168,13 @@ cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) co
         cJSON_AddNumberToObject(j, "hour", e.hour);
         cJSON_AddNumberToObject(j, "minute", e.minute);
         cJSON_AddNumberToObject(j, "days", e.days);
+        if (e.arrival_stage)
+            cJSON_AddNumberToObject(j, "arrival_stage", e.arrival_stage);
+        if (e.arrival_stage == 3) {
+            cJSON_AddNumberToObject(j, "travel", e.travel);
+            cJSON_AddNumberToObject(j, "prepare", e.prepare);
+            cJSON_AddNumberToObject(j, "buffer", e.buffer);
+        }
         if (include_details) {
             cJSON_AddStringToObject(j, "due_local", LocalTime(e.due).c_str());
             cJSON_AddBoolToObject(j, "recurring", e.days != 0);
@@ -230,9 +237,13 @@ void RobotTimeService::Load() {
             e.minute = Number(j, "minute", -1, 0, 59);
             e.days = Number(j, "days", -1, 0, 127);
             e.title = Text(j, "title");
+            e.arrival_stage = Number(j, "arrival_stage", 0, 0, 3);
+            e.travel = Number(j, "travel", 0, 0, 720);
+            e.prepare = Number(j, "prepare", 0, 0, 720);
+            e.buffer = Number(j, "buffer", 0, 0, 180);
             const auto kind = Text(j, "kind");
             auto* due = cJSON_GetObjectItemCaseSensitive(j, "due");
-            if (e.id < 0 || e.hour < 0 || e.minute < 0 || e.days < 0 || !ValidTitle(e.title) ||
+            if (e.id < 0 || e.hour < 0 || e.minute < 0 || e.days < 0 || e.arrival_stage < 0 || !ValidTitle(e.title) ||
                 (kind != "alarm" && kind != "reminder") || !cJSON_IsNumber(due) ||
                 !std::isfinite(due->valuedouble) || due->valuedouble < kValidTime ||
                 due->valuedouble > 4102444800LL ||
@@ -382,9 +393,112 @@ UpcomingScheduleList RobotTimeService::UpcomingSchedules(bool today_only) {
     return result;
 }
 
+std::string RobotTimeService::ArrivalCommand(const cJSON* command, const std::string& op) {
+    const auto now = ClockNow();
+    const bool save = op == "arrival_save";
+    const bool preview = op == "arrival_preview";
+    if (!save && !preview && op != "arrival_cancel" && op != "arrival_done")
+        return Status("Thao tác Kịp giờ không hợp lệ");
+    if ((save || preview) && now < kValidTime)
+        return Status("Chưa đồng bộ giờ Việt Nam");
+
+    static const char* const labels[] = {"Chuẩn bị", "Xuất phát", "Có mặt"};
+    const auto is_arrival = [](const Entry& e) { return e.id && e.arrival_stage != 0; };
+    std::array<int64_t, 3> due{};
+    std::string title;
+    int travel = 0, prepare = 0, buffer = 0;
+    if (save || preview) {
+        title = Text(command, "title");
+        travel = Number(command, "travel", -1, 1, 720);
+        prepare = Number(command, "prepare", -1, 1, 720);
+        buffer = Number(command, "buffer", 0, 0, 180);
+        if (title.empty() || title.size() > 72 || !ValidTitle(title) || travel < 1 ||
+            prepare < 1 || buffer < 0 || !ParseLocalDateTime(Text(command, "at"), &due[2]))
+            return Status("Cần tên, giờ có mặt và thời lượng chuẩn bị/di chuyển hợp lệ");
+        due[1] = due[2] - static_cast<int64_t>(travel + buffer) * 60;
+        due[0] = due[1] - static_cast<int64_t>(prepare) * 60;
+    }
+
+    if (!preview) {
+        if (!task_ || stopping_)
+            return Status("Bộ hẹn giờ chưa sẵn sàng");
+        const int stage = op == "arrival_done" ? Number(command, "stage", -1, 1, 2) : 0;
+        if (stage < 0)
+            return Status("Chọn mốc chuẩn bị hoặc xuất phát");
+        if (save) {
+            if (due[2] <= now)
+                return Status("Giờ cần có mặt đã qua");
+            const auto needed = std::count_if(due.begin(), due.end(),
+                                               [now](int64_t when) { return when > now; });
+            const auto slots = std::count_if(entries_.begin(), entries_.end(),
+                                             [&](const Entry& e) { return !e.id || is_arrival(e); });
+            if (needed > slots)
+                return Status("Không đủ chỗ trống trong 8 lịch để lưu kế hoạch");
+        }
+
+        const auto previous = entries_;
+        for (auto& entry : entries_) {
+            if (!is_arrival(entry))
+                continue;
+            if (stage == 0)
+                entry = {};
+            else if (entry.arrival_stage == stage)
+                entry.enabled = false;
+        }
+        if (save) {
+            for (size_t i = 0; i < due.size(); ++i) {
+                if (due[i] <= now)
+                    continue;
+                auto slot = std::find_if(entries_.begin(), entries_.end(),
+                                         [](const Entry& e) { return !e.id; });
+                int id = 1;
+                while (std::any_of(entries_.begin(), entries_.end(),
+                                   [id](const Entry& e) { return e.id == id; }))
+                    ++id;
+                time_t local_epoch = due[i] + kZone;
+                tm local{};
+                gmtime_r(&local_epoch, &local);
+                *slot = {id, local.tm_hour, local.tm_min, 0,
+                         true, false, due[i], std::string(labels[i]) + ": " + title,
+                         static_cast<int>(i + 1), travel, prepare, buffer};
+            }
+        }
+        if (!Save()) {
+            entries_ = previous;
+            return Status("Không lưu được thay đổi kế hoạch");
+        }
+        std::erase_if(alerts_, [&](const Alert& alert) {
+            return std::any_of(previous.begin(), previous.end(), [&](const Entry& e) {
+                return is_arrival(e) && e.id == alert.id && (stage == 0 || e.arrival_stage == stage);
+            });
+        });
+        if (!save)
+            return Status();
+    }
+
+    auto* response = cJSON_CreateObject();
+    cJSON_AddBoolToObject(response, "ok", true);
+    cJSON_AddBoolToObject(response, "saved", save);
+    cJSON_AddStringToObject(response, "title", title.c_str());
+    auto* milestones = cJSON_AddArrayToObject(response, "milestones");
+    for (size_t i = 0; i < due.size(); ++i) {
+        if (auto* item = milestones ? cJSON_CreateObject() : nullptr) {
+            cJSON_AddStringToObject(item, "label", labels[i]);
+            cJSON_AddStringToObject(item, "local", LocalTime(due[i]).c_str());
+            cJSON_AddBoolToObject(item, "past", due[i] <= now);
+            cJSON_AddNumberToObject(item, "minutes_left",
+                                    std::max<int64_t>(0, (due[i] - now + 59) / 60));
+            cJSON_AddItemToArray(milestones, item);
+        }
+    }
+    return Print(response);
+}
+
 std::string RobotTimeService::Command(const cJSON* j) {
     std::lock_guard lock(mutex_);
     const auto op = Text(j, "op");
+    if (op.starts_with("arrival_"))
+        return ArrivalCommand(j, op);
     if (op == "status" || op == "list")
         return Status();
     if (op == "lunar_to_solar") {
@@ -521,6 +635,8 @@ std::string RobotTimeService::Command(const cJSON* j) {
                                [&](const Entry& e) { return e.id == id; });
         if (it == entries_.end())
             return Status("Không tìm thấy lịch");
+        if (it->arrival_stage)
+            return Status("Dùng mục Kịp giờ để chỉnh cả kế hoạch");
         const auto old = *it;
         const int64_t now = ClockNow();
         if (op != "rename" && now < kValidTime)
@@ -594,6 +710,8 @@ std::string RobotTimeService::Command(const cJSON* j) {
                                [&](const Entry& e) { return e.id == id; });
         if (it == entries_.end())
             return Status("Không tìm thấy lịch");
+        if (it->arrival_stage)
+            return Status("Dùng mục Kịp giờ để chỉnh cả kế hoạch");
         auto old = *it;
         if (op == "enable") {
             if (ClockNow() < kValidTime)
@@ -616,6 +734,8 @@ std::string RobotTimeService::Command(const cJSON* j) {
                                [&](const Entry& e) { return e.id == id; });
         if (it == entries_.end())
             return Status("Không tìm thấy lịch");
+        if (it->arrival_stage)
+            return Status("Dùng mục Kịp giờ để chỉnh cả kế hoạch");
         const auto old = *it;
         *it = {};
         if (!Save()) {

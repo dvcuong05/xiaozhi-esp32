@@ -272,6 +272,35 @@ bool RobotController::ConfigureOfflineDiagnostics(bool enabled) {
     return true;
 }
 
+std::string RobotController::ArrivalPlan(const cJSON* command) {
+    auto result = time_service_->Command(command);
+    const auto* op = cJSON_GetObjectItemCaseSensitive(command, "op");
+    if (!cJSON_IsString(op) || std::strcmp(op->valuestring, "arrival_preview") != 0)
+        return result;
+
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()), cJSON_Delete);
+    if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "ok")))
+        return result;
+    UpcomingScheduleList view;
+    view.clock_ready = true;
+    const auto* items = cJSON_GetObjectItemCaseSensitive(parsed.get(), "milestones");
+    const cJSON* item = nullptr;
+    cJSON_ArrayForEach(item, items) {
+        const char* local = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "local"));
+        const char* label = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "label"));
+        if (!local || std::strlen(local) < 16 || !label)
+            continue;
+        std::string date(local, 10);
+        std::string title(label);
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "past")))
+            title += " · Đã qua";
+        view.events.push_back({date.substr(8, 2) + "/" + date.substr(5, 2),
+                               std::string(local + 11, 5), std::move(title), {}});
+    }
+    display_.StartDailyBriefing(std::move(view), true);
+    return result;
+}
+
 cJSON* RobotController::DailyBriefing() {
     auto schedules = time_service_->UpcomingSchedules(true);
     const auto weather = display_.BriefingWeather();

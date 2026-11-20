@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include <memory>
+
 #include <wifi_manager.h>
 
 static const char* TAG = "RobotMCP";
@@ -524,6 +526,31 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             std::string result(encoded);
             cJSON_free(encoded);
             return result;
+        });
+    mcp.AddTool(
+        "self.time.arrival_plan",
+        "Kịp giờ: tính ngược giờ chuẩn bị và xuất phát từ giờ cần có mặt. "
+        "Hỏi nếu thiếu ngày, giờ hoặc thời lượng cần thiết. Dùng arrival_preview trước, at là "
+        "YYYY-MM-DDTHH:MM theo giờ Việt Nam. Đọc các mốc và hỏi xác nhận. Chỉ gọi arrival_save "
+        "với cùng thông số sau khi người dùng đồng ý, kể cả khi thay kế hoạch đang có. "
+        "arrival_cancel hủy toàn bộ kế hoạch khi được yêu cầu. arrival_done đánh dấu mốc "
+        "stage=1 chuẩn bị hoặc stage=2 xuất phát khi người dùng xác nhận đã xong.",
+        PropertyList({Property("op", kPropertyTypeString),
+                      Property("title", kPropertyTypeString, std::string{}),
+                      Property("at", kPropertyTypeString, std::string{}),
+                      Property("travel", kPropertyTypeInteger, 0, 0, 720),
+                      Property("prepare", kPropertyTypeInteger, 0, 0, 720),
+                      Property("buffer", kPropertyTypeInteger, 0, 0, 180),
+                      Property("stage", kPropertyTypeInteger, 1, 1, 2)}),
+        [&controller](const PropertyList& p) -> ToolResult {
+            std::unique_ptr<cJSON, decltype(&cJSON_Delete)> request(cJSON_CreateObject(), cJSON_Delete);
+            if (!request)
+                return std::unexpected("Không đủ bộ nhớ để đọc kế hoạch");
+            for (const char* key : {"op", "title", "at"})
+                cJSON_AddStringToObject(request.get(), key, p[key].value<std::string>().c_str());
+            for (const char* key : {"travel", "prepare", "buffer", "stage"})
+                cJSON_AddNumberToObject(request.get(), key, p[key].value<int>());
+            return controller.ArrivalPlan(request.get());
         });
     mcp.AddTool(
         "self.time.daily_briefing",

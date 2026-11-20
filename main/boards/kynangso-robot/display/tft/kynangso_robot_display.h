@@ -52,7 +52,7 @@ public:
     void ShowNextInfoShuttleCard();
     void SetUpcomingScheduleProvider(std::function<kynangso::UpcomingScheduleList()> provider);
     std::string BriefingWeather();
-    bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules);
+    bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules, bool arrival_preview = false);
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     void SetBehaviorCallbacks(std::function<void(bool)> speaking,
@@ -191,6 +191,7 @@ private:
     lv_timer_t* daily_briefing_timer_ = nullptr;
     kynangso::UpcomingScheduleList daily_schedules_;
     uint32_t daily_briefing_started_at_ = 0;
+    bool arrival_preview_ = false;
     int daily_briefing_stage_ = 0;
     int daily_briefing_ticks_ = 0;
     int daily_briefing_rendered_stage_ = 0;

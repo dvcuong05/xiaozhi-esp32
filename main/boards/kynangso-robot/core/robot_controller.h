@@ -39,6 +39,7 @@ public:
                     SdStorage& storage);
     ~RobotController();
     cJSON* DailyBriefing();
+    std::string ArrivalPlan(const cJSON* command);
     RobotTimeService& TimeService() { return *time_service_; }
     BluetoothService& Bluetooth() { return bluetooth_; }
     bool HandleBluetoothButton(int action);  // -1 previous, 1 next, 0 connect, 2 close

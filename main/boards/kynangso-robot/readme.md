@@ -208,6 +208,22 @@ xóa, MCP phải đọc danh sách trước, xác định đúng lịch theo tê
 thì hỏi lại. AI cần gọi tool và đọc `ok=true`; lời chatbot riêng lẻ không xác
 nhận thao tác đã hoàn thành.
 
+### Kịp giờ
+
+Trên `/time`, mở **Kịp giờ**, nhập giờ cần có mặt theo giờ Việt Nam và số
+phút chuẩn bị, di chuyển, dự phòng. Bấm **Xem trước** để đọc ba mốc trên web
+và TFT. Ví dụ có mặt 08:00, chuẩn bị 15 phút, đi đường 25 phút và dự phòng
+10 phút thì robot đề xuất **07:10 chuẩn bị → 07:25 xuất phát → 08:00 có mặt**.
+
+Bấm **Lưu kế hoạch** để lưu các mốc còn ở tương lai. Robot giữ một kế hoạch
+Kịp giờ và dùng tối đa ba ô trong tám ô lịch. Để dời lịch, sửa giờ cần có mặt,
+xem trước rồi lưu lại. Các mốc cũ được thay cùng lúc. Nút **Đã chuẩn bị** và
+**Đã xuất phát** xác nhận từng mốc; **Hủy kế hoạch** bỏ toàn bộ nhóm.
+
+Qua hội thoại, hãy nói “Tôi cần có mặt lúc 8 giờ sáng thứ Hai, chuẩn bị 15
+phút, đi 25 phút, dự phòng 10 phút.” MCP `self.time.arrival_plan` tính và
+hiện trước, rồi chờ bạn xác nhận trước khi lưu.
+
 ### Hôm nay của tôi
 
 Mở `/time` và bấm **Xem tóm tắt trên robot**, hoặc hỏi robot “Hôm nay có

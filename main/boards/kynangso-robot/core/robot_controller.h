@@ -66,6 +66,7 @@ public:
     bool ConfigureMotor(const MotorConfig& config);
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);
     bool Step(int steps, int delay_ms = 0);
+    bool DriveJoystick(int x, int y) { return drive_.DriveJoystick(x, y); }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
     bool IsRoutineRunning() const;

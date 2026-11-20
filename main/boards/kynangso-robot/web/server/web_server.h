@@ -49,6 +49,7 @@ private:
     static esp_err_t ApiPromptStatusHandler(httpd_req_t* req);
     static esp_err_t ApiTouchHandler(httpd_req_t* req);
     static esp_err_t ApiMoveHandler(httpd_req_t* req);
+    static esp_err_t ApiJoystickHandler(httpd_req_t* req);
     static esp_err_t ApiStopHandler(httpd_req_t* req);
     static esp_err_t ApiRoutineHandler(httpd_req_t* req);
     static esp_err_t ApiMotionStatusHandler(httpd_req_t* req);

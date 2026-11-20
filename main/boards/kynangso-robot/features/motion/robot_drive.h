@@ -23,6 +23,7 @@ public:
     ~RobotDrive();
 
     bool Move(Direction direction, int steps, int delay_ms = 0);
+    bool DriveJoystick(int x, int y);
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
     bool IsRoutineRunning() const { return routine_running_.load(); }
@@ -71,6 +72,7 @@ private:
     static void StopTimer(void* context);
     static void RoutineTask(void* context);
     void RunRoutine(Routine routine);
+    bool MoveWheels(int left, int right, int steps, int delay_ms);
     void StopMotion();
     void SetOutputsLocked(int left, int right);
 };

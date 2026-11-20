@@ -559,6 +559,7 @@ bool WebServer::Start(int port) {
         {"/api/prompt_status", HTTP_GET, ApiPromptStatusHandler, this},
         {"/api/touch", HTTP_POST, ApiTouchHandler, this},
         {"/api/move", HTTP_POST, ApiMoveHandler, this},
+        {"/api/joystick", HTTP_POST, ApiJoystickHandler, this},
         {"/api/stop", HTTP_POST, ApiStopHandler, this},
         {"/api/routine", HTTP_POST, ApiRoutineHandler, this},
         {"/api/motion_status", HTTP_GET, ApiMotionStatusHandler, this},
@@ -1186,6 +1187,23 @@ esp_err_t WebServer::ApiMoveHandler(httpd_req_t* req) {
         cJSON_AddStringToObject(response, "result", "Moving");
     }
     return SendJson(req, response);
+}
+
+esp_err_t WebServer::ApiJoystickHandler(httpd_req_t* req) {
+    auto* server = GetServer(req);
+    if (!server)
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Motor unavailable");
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(ParseBody(req), cJSON_Delete);
+    if (!root)
+        return ESP_FAIL;
+    int x = 0, y = 0;
+    if (!GetInteger(root.get(), "x", -100, 100, &x) ||
+        !GetInteger(root.get(), "y", -100, 100, &y))
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid joystick axes");
+    if (!server->controller_.DriveJoystick(x, y))
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Motor unavailable");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
 esp_err_t WebServer::ApiStopHandler(httpd_req_t* req) {

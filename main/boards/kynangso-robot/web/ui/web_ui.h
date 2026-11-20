@@ -47,6 +47,18 @@ static constexpr char kIndexHtml[] =
             .card input:not([type=checkbox]):not([type=radio]):not([type=range]),.card textarea,.card select{font-size:16px}
             .card button{min-height:44px}
         }
+        .theme-editor>summary{cursor:pointer;list-style:none;margin-bottom:0}
+        .theme-editor>summary::-webkit-details-marker{display:none}
+        .theme-editor[open]>summary{margin-bottom:16px}
+        .joystick{position:relative;width:min(220px,100%);aspect-ratio:1;margin:12px auto;border:1px solid var(--line);border-radius:50%;background:radial-gradient(circle,#1a3551,#0b1627 70%);touch-action:none;user-select:none;cursor:grab}
+        .joystick:active{cursor:grabbing}
+        .joystick-stick{pointer-events:none;position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#37d6bb,#2b90cd);transform:translate(-50%,-50%);box-shadow:0 5px 18px #0008}
+        .joystick-axis{position:absolute;pointer-events:none;color:#b9cce2}
+        .joystick-axis.up{top:5%;left:50%;transform:translateX(-50%)}
+        .joystick-axis.down{bottom:5%;left:50%;transform:translateX(-50%)}
+        .joystick-axis.left{left:6%;top:50%;transform:translateY(-50%)}
+        .joystick-axis.right{right:6%;top:50%;transform:translateY(-50%)}
+        .joystick-actions{justify-content:center}
 </style>
 </head>
 <body>
@@ -72,9 +84,12 @@ static constexpr char kIndexHtml[] =
         <section class="feature-group" id="movement">
             <div class="group-head"><div><span class="group-kicker">01 · Robot</span><h2>Chuyển động</h2><p>Điều khiển hướng, chỉnh bước motor và chạy routine.</p></div><span class="group-count">Điều khiển · Cấu hình · Routine</span></div>
             <div class="group-grid">
-                <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Nhấn một hướng để di chuyển; nút đỏ dừng robot.</p></div><span class="tag">MOTOR</span></div><div class="motor"><span class="empty"></span><button aria-label="Tiến" onclick="move('forward')">↑</button><span class="empty"></span><button aria-label="Rẽ trái" onclick="move('left')">←</button><button class="stop" aria-label="Dừng" onclick="stopRobot()">■</button><button aria-label="Rẽ phải" onclick="move('right')">→</button><span class="empty"></span><button aria-label="Lùi" onclick="move('backward')">↓</button><span class="empty"></span></div><div id="moveStatus" class="statusline">Sẵn sàng.</div>
+                <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Giữ và kéo để lái; kéo chéo để vào cua. Thả tay để dừng.</p></div><span class="tag">MOTOR</span></div><div class="joystick" id="joystick" role="group" aria-label="Joystick điều khiển robot">
+                    <span class="joystick-axis up" aria-hidden="true">↑</span><span class="joystick-axis left" aria-hidden="true">←</span><span class="joystick-axis right" aria-hidden="true">→</span><span class="joystick-axis down" aria-hidden="true">↓</span>
+                    <span class="joystick-stick" id="joystickStick"></span>
+                </div><div class="row joystick-actions"><button type="button" class="danger" onclick="stopRobot()">■ Dừng robot</button></div><div id="moveStatus" class="statusline">Sẵn sàng.</div>
 <div class="routine-control"><span class="routine-label">Hành vi nhanh</span><div class="row"><button class="primary" onclick="runRoutine('lively')">Hiếu động</button><button class="primary" onclick="runRoutine('dance')">Dancing</button><button class="danger" onclick="stopRobot()">Dừng</button></div><div id="routineStatus" class="statusline">Sẵn sàng.</div></div></article>
-                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Điều chỉnh thời lượng chạy và chiều quay theo cách lắp.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
 
             </div>
         </section>
@@ -231,9 +246,81 @@ static constexpr char kIndexHtml[] =
             controls.disabled = false;
         }
     }
-    async function move(direction){const command=updateMotionLimit();if(!command){say('moveStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}say('moveStatus','Đang chạy '+direction+' · khoảng '+(command.steps*command.delay_ms)+' ms...');try{const d=await json('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({direction,steps:command.steps,delay_ms:command.delay_ms})});say('moveStatus',d.result||'Đã chạy',true)}catch(e){say('moveStatus',e.message)}}
+    const joystick = $('joystick');
+    const joystickStick = $('joystickStick');
+    let joystickPointer = null, joystickTimer = 0, joystickBusy = false;
+    let joystickX = 0, joystickY = 0;
+    let joystickStopPending = null;
+    function joystickStop() {
+        const request = fetch('/api/stop', {
+            method:'POST', keepalive:true, signal:AbortSignal.timeout(800)
+        }).catch(() => {}).finally(() => {
+            if (joystickStopPending === request) joystickStopPending = null;
+        });
+        joystickStopPending = request;
+        return request;
+    }
+    function releaseJoystick() {
+        if (joystickPointer === null) return;
+        joystickPointer = null;
+        clearInterval(joystickTimer);
+        joystickStick.style.transform = 'translate(-50%,-50%)';
+        say('moveStatus', 'Đã nhả joystick.');
+        void joystickStop();
+    }
+    function positionJoystick(event) {
+        const area = joystick.getBoundingClientRect();
+        const radius = area.width * .3;
+        let x = (event.clientX - area.left - area.width / 2) / radius;
+        let y = (event.clientY - area.top - area.height / 2) / radius;
+        const scale = Math.max(1, Math.hypot(x, y));
+        x /= scale; y /= scale;
+        joystickX = Math.round(x * 100);
+        joystickY = Math.round(-y * 100);
+        joystickStick.style.transform = 'translate(-50%,-50%) translate(' +
+            (x * radius) + 'px,' + (y * radius) + 'px)';
+    }
+    async function refreshJoystick() {
+        if (joystickPointer === null || joystickBusy) return;
+        joystickBusy = true;
+        try {
+            const response = await fetch('/api/joystick', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({x:joystickX,y:joystickY}),
+                signal:AbortSignal.timeout(500)
+            });
+            if (!response.ok) throw Error('Robot không nhận lệnh joystick.');
+        } catch (error) {
+            releaseJoystick();
+            say('moveStatus', 'Mất điều khiển. Hãy thả tay rồi thử lại.');
+        } finally {
+            if (joystickPointer === null) await joystickStop();
+            joystickBusy = false;
+        }
+    }
+    joystick.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || joystickPointer !== null || joystickBusy || joystickStopPending) return;
+        joystickPointer = event.pointerId;
+        joystick.setPointerCapture(event.pointerId);
+        positionJoystick(event);
+        say('moveStatus', 'Đang điều khiển joystick.', true);
+        joystickTimer = setInterval(refreshJoystick, 100);
+        void refreshJoystick();
+    });
+    joystick.addEventListener('pointermove', event => {
+        if (event.pointerId === joystickPointer) positionJoystick(event);
+    });
+    for (const name of ['pointerup','pointercancel','lostpointercapture'])
+        joystick.addEventListener(name, event => {
+            if (event.pointerId === joystickPointer) releaseJoystick();
+        });
+    window.addEventListener('blur', releaseJoystick);
+    window.addEventListener('pagehide', releaseJoystick);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) releaseJoystick();
+    });
     async function runRoutine(routine){say('routineStatus','Đang chạy '+routine+'...');try{const d=await json('/api/routine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({routine})});say('routineStatus',d.result||'Đã bắt đầu',true)}catch(e){say('routineStatus',e.message)}}
-    async function stopRobot(){try{const d=await json('/api/stop',{method:'POST'});say('moveStatus',d.result||'Đã dừng',true)}catch(e){say('moveStatus',e.message)}}
+    async function stopRobot(){releaseJoystick();try{const d=await json('/api/stop',{method:'POST'});say('moveStatus',d.result||'Đã dừng',true)}catch(e){say('moveStatus',e.message)}}
     async function saveMotor(){const command=updateMotionLimit();if(!command){say('motorStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}try{const d=await json('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:command.steps,delay_ms:command.delay_ms,left_inverted:$('left_inv').checked,right_inverted:$('right_inv').checked})});say('motorStatus',d.result||'Đã lưu',true)}catch(e){say('motorStatus',e.message)}}
     function useOledWiring(){$('oled_sda').value=1;$('oled_scl').value=2;say('oledStatus','Đã chọn SDA GPIO1 / SCL GPIO2. Bấm Lưu cài đặt để áp dụng.')}
     function oledPayload(){return {addr:$('oled_addr').value.toUpperCase(),sda:Number($('oled_sda').value),scl:Number($('oled_scl').value),width:Number($('oled_width').value),height:Number($('oled_height').value),rotation:Number($('oled_rotation').value),mode:selectedMode,text:$('oled_text').value,speed:Number($('oled_speed').value),font_size:Number($('oled_font').value),contrast:Number($('oled_contrast').value),invert:$('oled_invert').checked}}

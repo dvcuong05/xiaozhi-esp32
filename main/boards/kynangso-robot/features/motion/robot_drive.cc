@@ -81,30 +81,6 @@ void RobotDrive::SetOutputsLocked(int left, int right) {
 }
 
 bool RobotDrive::Move(Direction direction, int steps, int delay_ms) {
-    if (inhibited_.load())
-        return false;
-    if (steps <= 0 || steps > kMaxSteps || delay_ms < 0 || delay_ms > kMaxDelayMs ||
-        mutex_ == nullptr || stop_timer_ == nullptr) {
-        return false;
-    }
-    xSemaphoreTake(mutex_, portMAX_DELAY);
-    int effective_delay = delay_ms == 0 ? delay_ms_ : delay_ms;
-    int64_t duration_ms = static_cast<int64_t>(steps) * effective_delay;
-    if (duration_ms > kMaxRunTimeMs) {
-        xSemaphoreGive(mutex_);
-        return false;
-    }
-    const bool from_routine = routine_task_ == xTaskGetCurrentTaskHandle();
-    if (from_routine && routine_cancel_.load()) {
-        xSemaphoreGive(mutex_);
-        return false;
-    }
-    if (!from_routine) {
-        CancelEmotionLocked();
-        emotion_suppressed_ = true;
-        routine_cancel_.store(true);
-    }
-    esp_timer_stop(stop_timer_);  // A new command replaces the previous timeout.
     int left = 0;
     int right = 0;
     switch (direction) {
@@ -125,6 +101,55 @@ bool RobotDrive::Move(Direction direction, int steps, int delay_ms) {
             right = -1;
             break;
     }
+    return MoveWheels(left, right, steps, delay_ms);
+}
+
+bool RobotDrive::DriveJoystick(int x, int y) {
+    // The current H-bridge interface uses fixed power. With a diagonal input
+    // the inner wheel stops while the outer wheel keeps moving.
+    if (std::abs(x) <= 15 && std::abs(y) <= 15) {
+        Stop();
+        return true;
+    }
+    const int turn = x > 0 ? 1 : -1;
+    const int direction = y > 0 ? 1 : -1;
+    if (std::abs(y) <= 15)
+        return MoveWheels(turn, -turn, 300, 1);
+    if (std::abs(x) <= 15 || std::abs(x) * 3 < std::abs(y))
+        return MoveWheels(direction, direction, 300, 1);
+    return x * y > 0 ? MoveWheels(direction, 0, 300, 1)
+                     : MoveWheels(0, direction, 300, 1);
+}
+
+bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms) {
+    if (inhibited_.load())
+        return false;
+    if (steps <= 0 || steps > kMaxSteps || delay_ms < 0 || delay_ms > kMaxDelayMs ||
+        mutex_ == nullptr || stop_timer_ == nullptr) {
+        return false;
+    }
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (inhibited_.load()) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    int effective_delay = delay_ms == 0 ? delay_ms_ : delay_ms;
+    int64_t duration_ms = static_cast<int64_t>(steps) * effective_delay;
+    if (duration_ms > kMaxRunTimeMs) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    const bool from_routine = routine_task_ == xTaskGetCurrentTaskHandle();
+    if (from_routine && routine_cancel_.load()) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    if (!from_routine) {
+        CancelEmotionLocked();
+        emotion_suppressed_ = true;
+        routine_cancel_.store(true);
+    }
+    esp_timer_stop(stop_timer_);  // A new command replaces the previous timeout.
     // The old stepper API used steps * delay_ms; retain that duration contract.
     int64_t duration_us = duration_ms * 1000;
     esp_err_t result = esp_timer_start_once(stop_timer_, duration_us);

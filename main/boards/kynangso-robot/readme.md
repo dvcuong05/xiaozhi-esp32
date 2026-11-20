@@ -3,6 +3,15 @@
 **KyNangSo Robot**
 
 
+## Lái robot bằng joystick
+
+Trong **Dashboard → Chuyển động**, giữ và kéo joystick để tiến, lùi,
+quay tại chỗ hoặc vào cua khi kéo chéo. Khi vào cua, bánh phía trong dừng,
+bánh phía ngoài chạy theo hướng tiến hoặc lùi. Thả tay hoặc bấm **Dừng robot**
+để dừng. Firmware ngắt motor sau 300 ms nếu không nhận lệnh gia hạn.
+Thử lần đầu với bánh nhấc khỏi mặt bàn.
+
+
 ## Mở dashboard từ iPhone
 
 1. Kết nối iPhone và robot vào cùng mạng Wi-Fi. Lần đầu, mở dashboard bằng IP robot đang hiển thị.

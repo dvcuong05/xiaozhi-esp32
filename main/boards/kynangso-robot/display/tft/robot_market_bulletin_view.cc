@@ -265,6 +265,8 @@ void RobotMarketBulletinView::SetVisible(bool visible) {
         lv_obj_move_foreground(root_);
         if (scroll_timer_ != nullptr)
             lv_timer_resume(scroll_timer_);
+        else
+            StartScroll();
     } else {
         lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
         if (scroll_timer_ != nullptr)
@@ -282,6 +284,9 @@ void RobotMarketBulletinView::StopScroll() {
 }
 
 void RobotMarketBulletinView::StartScroll() {
+    // LVGL skips layout for hidden objects. Measure after the tile becomes visible.
+    if (lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN))
+        return;
     lv_obj_update_layout(rows_);
     if (lv_obj_get_scroll_bottom(rows_) <= 0)
         return;
@@ -297,8 +302,6 @@ void RobotMarketBulletinView::StartScroll() {
         return;
     scroll_index_ = first_scroll_index_;
     scroll_timer_ = lv_timer_create(OnScrollTimer, 950, this);
-    if (scroll_timer_ != nullptr && lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN))
-        lv_timer_pause(scroll_timer_);
 }
 
 void RobotMarketBulletinView::OnScrollTimer(lv_timer_t* timer) {

@@ -69,7 +69,14 @@ Mở trang web của robot rồi chọn **Loa Bluetooth**, hoặc gọi các end
 - `POST /api/bluetooth/connect` với `{"address":"AA:BB:CC:DD:EE:FF"}`: nối thiết bị đã có trong kết quả quét gần nhất.
 - `POST /api/bluetooth/disconnect` với `{}`: ngắt loa.
 
-MCP tools được đăng ký trên cùng controller: `self.robot.bluetooth.status`, `self.robot.bluetooth.scan`, `self.robot.bluetooth.connect` (tham số `name`) và `self.robot.bluetooth.disconnect`. Luồng gợi ý là scan → status → connect theo tên; nếu tên khớp nhiều kết quả, MCP trả lỗi yêu cầu phân biệt thay vì tự chọn.
+MCP hội thoại dùng một tool `self.robot.bluetooth` với `op` lần lượt là
+`scan`, `status`, `connect` (kèm `name`) hoặc `disconnect`. Khi chọn loa,
+dùng luồng **scan → status → connect**. Nếu nhiều loa trùng tên, robot yêu
+cầu phân biệt trước khi kết nối. Bốn tên tool cũ vẫn gọi trực tiếp được.
+
+Firmware gộp các thao tác vào một tool hội thoại để chừa chỗ trong giới hạn
+32 tool của dịch vụ thoại. Sau khi nạp firmware, khởi động lại robot để
+dịch vụ đọc danh sách mới.
 
 ## Quan sát và chọn loa trên robot
 

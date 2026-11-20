@@ -888,40 +888,47 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
 
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
     if (controller.Bluetooth().GetStatus().enabled) {
-        mcp.AddTool(
-            "self.robot.bluetooth.status",
-            "Chỉ dùng khi người dùng hỏi rõ trạng thái Bluetooth; không gọi để phát nhạc, radio, TV hoặc SD. "
-            "Lấy trạng thái kết nối loa Bluetooth và danh sách thiết bị vừa quét trên robot. Dùng trước "
-            "khi yêu cầu kết nối theo tên để xác nhận loa duy nhất.",
-            PropertyList(), [&controller](const PropertyList& properties) {
-                return BluetoothStatusTool(controller, properties);
-            });
-        mcp.AddTool(
-            "self.robot.bluetooth.scan",
-            "Chỉ quét khi người dùng yêu cầu tìm, chọn hoặc đổi loa Bluetooth; không quét để bắt đầu phát media. "
-            "Quét loa Bluetooth xung quanh bằng mạch D1 mở rộng. Quét mới sẽ ngắt loa đang kết nối; "
-            "gọi self.robot.bluetooth.status để xem danh sách sau khi quét xong.",
-            PropertyList(), [&controller](const PropertyList& properties) {
-                return BluetoothScanTool(controller, properties);
-            });
-        Property bluetooth_name("name", kPropertyTypeString);
+        Property bluetooth_name("name", kPropertyTypeString, std::string{});
         bluetooth_name.SetMaxLength(64);
+        // One public slot for the speaker controls keeps the conversation tool
+        // list below the upstream limit even when Bluetooth is enabled.
         mcp.AddTool(
-            "self.robot.bluetooth.connect",
-            "Chỉ kết nối khi người dùng yêu cầu rõ kết nối/chọn/đổi loa Bluetooth; không hỏi chọn loa khi phát media. "
-            "Kết nối loa Bluetooth có tên khớp với name từ kết quả quét gần nhất. Tên phải khớp duy "
-            "nhất; nếu có nhiều loa trùng tên, dùng status để phân biệt và không tự chọn ngẫu nhiên. "
-            "D1 sẽ dừng luồng, ngắt loa cũ rồi mới kết nối loa mới.",
-            PropertyList({bluetooth_name}), [&controller](const PropertyList& properties) {
-                return BluetoothConnectTool(controller, properties);
+            "self.robot.bluetooth",
+            "Chỉ dùng khi người dùng hỏi hoặc yêu cầu rõ về loa Bluetooth. op=status đọc trạng thái "
+            "và danh sách đã quét; op=scan tìm loa và ngắt loa hiện tại; op=connect chọn loa theo "
+            "name khớp duy nhất trong danh sách; op=disconnect ngắt loa. Gọi status sau scan và "
+            "trước khi connect. Không tự chọn loa trùng tên hay gọi để phát nhạc, radio, TV hoặc SD.",
+            PropertyList({Property("op", kPropertyTypeString), bluetooth_name}),
+            [&controller](const PropertyList& properties) -> ToolResult {
+                const auto op = properties["op"].value<std::string>();
+                if (op == "status")
+                    return BluetoothStatusTool(controller, properties);
+                if (op == "scan")
+                    return BluetoothScanTool(controller, properties);
+                if (op == "connect")
+                    return BluetoothConnectTool(controller, properties);
+                if (op == "disconnect")
+                    return BluetoothDisconnectTool(controller, properties);
+                return std::unexpected("op chỉ nhận status, scan, connect hoặc disconnect.");
             });
-        mcp.AddTool(
-            "self.robot.bluetooth.disconnect",
-            "Chỉ ngắt khi người dùng yêu cầu rõ. Không ngắt hoặc đổi loa khi phát media. "
-            "Ngắt kết nối loa Bluetooth hiện tại qua D1 Mini.",
-            PropertyList(), [&controller](const PropertyList& properties) {
-                return BluetoothDisconnectTool(controller, properties);
-            });
+
+        // Existing direct clients can continue to call the old names.
+        mcp.AddUserOnlyTool("self.robot.bluetooth.status", "Đọc trạng thái loa Bluetooth.",
+                            PropertyList(), [&controller](const PropertyList& p) {
+                                return BluetoothStatusTool(controller, p);
+                            });
+        mcp.AddUserOnlyTool("self.robot.bluetooth.scan", "Quét loa Bluetooth.",
+                            PropertyList(), [&controller](const PropertyList& p) {
+                                return BluetoothScanTool(controller, p);
+                            });
+        mcp.AddUserOnlyTool("self.robot.bluetooth.connect", "Kết nối loa Bluetooth theo tên.",
+                            PropertyList({bluetooth_name}), [&controller](const PropertyList& p) {
+                                return BluetoothConnectTool(controller, p);
+                            });
+        mcp.AddUserOnlyTool("self.robot.bluetooth.disconnect", "Ngắt loa Bluetooth.",
+                            PropertyList(), [&controller](const PropertyList& p) {
+                                return BluetoothDisconnectTool(controller, p);
+                            });
     }
 #endif
 

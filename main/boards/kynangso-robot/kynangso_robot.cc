@@ -313,7 +313,23 @@ private:
                         ESP_LOGW(TAG, "Khong the luu bieu cam mac dinh tu cam bien cham");
                         return;
                     }
-                    app.PlaySound(Lang::Sounds::OGG_POPUP);
+                    static constexpr const char* kReactionSounds[] = {
+                        "/robot/sounds/touch/happy.mp3",
+                        "/robot/sounds/touch/playful.mp3",
+                        "/robot/sounds/touch/surprised.mp3",
+                        "/robot/sounds/touch/laugh.mp3",
+                    };
+                    static_assert(std::size(kReactions) == std::size(kReactionSounds));
+                    const char* path = kReactionSounds[next_reaction];
+                    NotifyPlayer::InputFactory input;
+                    if (!sd_storage_.CreateAudioInput(path, input)) {
+                        app.PlaySound(Lang::Sounds::OGG_POPUP);
+                        return;
+                    }
+                    MediaPlaybackMetadata metadata;
+                    metadata.title = "Âm báo chạm";
+                    metadata.source_path = path;
+                    app.RequestLocalMedia(std::move(metadata), std::move(input));
                 });
             });
 

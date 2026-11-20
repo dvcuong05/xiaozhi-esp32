@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 19/11/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 20/11/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -69,13 +69,6 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 📡 Dịch vụ và dữ liệu
 
-- [x] **Tin tức và dữ liệu thị trường Việt Nam**: MCP `news_headlines` truy vấn bản tin; MCP
-  `market_data` đọc báo giá đã crawl trong SQLite cho nông sản, vàng, xăng dầu và ngoại tệ.
-  TFT nhận payload có cấu trúc: một tile theo nhóm hoặc đủ bốn tile theo thứ tự nông sản →
-  vàng → xăng dầu → ngoại tệ. Mỗi tile hiện 7 giây, tự cuộn danh sách dài và chỉ kết thúc
-  sau tile cuối. Dữ liệu thiếu/cũ được ghi rõ; robot không gọi website nguồn. Cổ phiếu vẫn
-  là feature riêng. Xem [workflow bản tin thị trường trên TFT](features/market-data/README.md)
-  và [workflow tin tức](features/news/README.md).
 - [ ] **Kết quả xổ số tỉnh/thành và Vietlott**: tìm nguồn chính thức, thời điểm
   cập nhật và quyền sử dụng; MCP truy vấn theo đài/ngày, robot đọc kết quả và
   có thể trình bày hiệu ứng quay số trên TFT. Không dùng hiệu ứng quay làm
@@ -98,8 +91,7 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
   các chế độ luyện nói, sửa câu và bài tập thay vì chỉ liệt kê ngôn ngữ.
 - [ ] **Kể chuyện và hài hước cho trẻ**: xác định nhóm tuổi, độ dài, giọng đọc,
   nội dung phù hợp và cách dừng/phát tiếp.
-- [ ] **Gói âm thanh và phản hồi chạm**: hiện đã có âm báo chạm ngắn; cân nhắc
-  cho người dùng chọn thêm âm thanh theo cảm xúc từ SD. Chuyển động bánh xe theo
+- [ ] **Mở rộng phản hồi chạm**: âm báo theo biểu cảm từ microSD đã có. Chuyển động bánh xe theo
   chạm vẫn phải tùy chọn, mặc định tắt và chỉ mở sau khi xác nhận điều kiện an
   toàn cũng như không làm gián đoạn audio/hội thoại.
 - [ ] **Nhắc lịch âm**: tra cứu sự kiện âm lịch theo ngày đã có qua MCP và TFT;
@@ -175,6 +167,8 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   playlist SD, xem JPEG/album, chuông lịch có fallback khi thiếu thẻ; nhật ký
   offline chỉ lưu khi người dùng bật. [README board](../readme.md) ·
   [Nhật ký offline](features/diagnostics/README.md)
+- **Âm báo chạm theo biểu cảm** — tùy chọn MP3 trong `/robot/sounds/touch`,
+  có âm mặc định khi thiếu file. [Cách cài âm báo](../readme.md#âm-báo-chạm-tùy-chọn)
 - **TTP223** — chạm đơn chọn biểu cảm hoặc chuyển bài trong playlist SD; chạm
   đôi điều khiển hội thoại/dừng media; nhấn giữ dừng motor. Pause media chưa hỗ
   trợ. [README board](../readme.md)
@@ -200,6 +194,17 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   TFT. Chủ robot xác nhận hình/tiếng ổn và chạy liên tục hơn 25 phút.
   [Workflow](features/live-tv/README.md) ·
   [Kết quả kiểm chứng](features/live-tv/PLAN.md)
+
+### 📡 Dịch vụ và dữ liệu
+
+- **Tin tức và dữ liệu thị trường Việt Nam**: MCP `news_headlines` truy vấn bản tin; MCP
+  `market_data` đọc báo giá đã crawl trong SQLite cho nông sản, vàng, xăng dầu và ngoại tệ.
+  TFT nhận payload có cấu trúc: một tile theo nhóm hoặc đủ bốn tile theo thứ tự nông sản →
+  vàng → xăng dầu → ngoại tệ. Mỗi tile hiện 7 giây, tự cuộn danh sách dài và chỉ kết thúc
+  sau tile cuối. Dữ liệu thiếu/cũ được ghi rõ; robot không gọi website nguồn. Cổ phiếu vẫn
+  là feature riêng. Xem [workflow bản tin thị trường trên TFT](features/market-data/README.md)
+  và [workflow tin tức](features/news/README.md).
+  Người dùng xác nhận trải nghiệm bảng giá đạt mức sử dụng hiện tại.
 
 ### 📚 Tài liệu tham khảo
 

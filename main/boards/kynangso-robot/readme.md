@@ -180,6 +180,12 @@ nhận thao tác đã hoàn thành.
 
 ### 🌙 Ngày âm lịch Việt Nam trên `/time`
 
+Mở **Đổi ngày âm để đặt nhắc việc**, nhập ngày, tháng, năm và chọn tháng
+thường hoặc tháng nhuận. Sau khi đổi, bấm **Dùng cho nhắc việc** để điền ngày
+dương vào form. Form giữ giờ đã nhập hoặc gợi ý 09:00. Kiểm tra giờ rồi bấm
+**Tạo nhắc việc**. Phép đổi chạy trên robot và chỉ điền một ngày cụ thể.
+
+
 Thẻ đồng hồ hiển thị thêm ngày âm hiện tại sau khi robot đồng bộ giờ. Firmware
 tự tính lịch Việt Nam theo múi giờ `UTC+7`, không gọi MCP/server và không cần
 microSD. API `GET /api/time` trả object `lunar` gồm `available`, `day`, `month`,

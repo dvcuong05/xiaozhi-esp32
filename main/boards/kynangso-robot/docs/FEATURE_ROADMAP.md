@@ -168,7 +168,8 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   offline chỉ lưu khi người dùng bật. [README board](../readme.md) ·
   [Nhật ký offline](features/diagnostics/README.md)
 - **Âm báo chạm theo biểu cảm** — 21 ô MP3 trong `/robot/sounds/touch`,
-  upload nhiều file và sửa mapping qua dashboard; có âm mặc định khi thiếu file. [Cách cài âm báo](../readme.md#âm-báo-chạm-tùy-chọn)
+  upload nhiều file và sửa mapping qua dashboard; có âm mặc định khi thiếu file.
+  Đã triển khai; nghe thử trên test board còn chờ loa. [Cách cài âm báo](../readme.md#âm-báo-chạm-tùy-chọn)
 - **TTP223** — chạm đơn chọn biểu cảm hoặc chuyển bài trong playlist SD; chạm
   đôi điều khiển hội thoại/dừng media; nhấn giữ dừng motor. Pause media chưa hỗ
   trợ. [README board](../readme.md)
@@ -184,7 +185,8 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   sự kiện tháng từ Nhật Nguyệt, cache có giới hạn và gửi tối đa ba tiêu đề qua
   Device Bridge; robot tính ngày âm offline rồi vẽ tờ lịch màu trên TFT trong
   5 giây. Form nhắc việc vẫn hiển thị ngày âm ngay dưới trường chọn ngày. Nhắc
-  việc lặp theo ngày âm còn nằm trong kế hoạch. [Workflow và giới hạn](../readme.md).
+  việc lặp theo ngày âm còn nằm trong kế hoạch. Trang `/time` có thể đổi ngày âm
+  sang ngày dương và điền vào form nhắc việc một lần. [Workflow và giới hạn](../readme.md).
 - **Thời tiết và Random Wheel** — Open-Meteo qua MCP/WSS, làm mới theo yêu cầu;
   vòng quay 2–16 lựa chọn, tiếng Việt/English, giữ nhãn và hiệu ứng pháo giấy.
   [Màn hình thông tin](features/info-shuttle/README.md) ·

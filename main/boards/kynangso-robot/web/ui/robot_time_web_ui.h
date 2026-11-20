@@ -220,6 +220,29 @@ inline constexpr char kRobotTimePage[] =
     </div>
   </section>
 
+  <section class="panel">
+    <details>
+      <summary>Đổi ngày âm để đặt nhắc việc</summary>
+      <form id="lunarConvertForm">
+        <label>Ngày âm <input name="day" type="number" min="1" max="30" required></label>
+        <label>Tháng âm <input name="month" type="number" min="1" max="12" required></label>
+        <label>Năm âm <input name="year" type="number" min="1900" max="2100" required></label>
+        <label>Loại tháng
+          <select name="month_type" required>
+            <option value="">Chọn loại tháng</option>
+            <option value="regular">Tháng thường</option>
+            <option value="leap">Tháng nhuận</option>
+          </select>
+        </label>
+        <div class="button-row">
+          <button class="subtle" type="submit">Đổi sang ngày dương</button>
+          <button class="primary" type="button" id="useLunarResult" disabled>Dùng cho nhắc việc</button>
+        </div>
+        <p id="lunarConvertResult" role="status"></p>
+      </form>
+    </details>
+  </section>
+
   <div class="form-grid">
     <section class="panel form-card alarm">
       <div class="section-heading"><span class="section-icon" aria-hidden="true">◷</span><div><h2>Báo thức</h2><p>Đặt giờ thức dậy hoặc nhắc theo tuần.</p></div></div>
@@ -535,6 +558,51 @@ inline constexpr char kRobotTimePage[] =
         output.textContent = error.message || 'Chưa tính được ngày âm.';
       }
     }
+    const lunarConvertForm = $('#lunarConvertForm');
+    const lunarConvertResult = $('#lunarConvertResult');
+    const useLunarResult = $('#useLunarResult');
+    let convertedDate = '';
+    let conversionRevision = 0;
+    lunarConvertForm.addEventListener('input', () => {
+      ++conversionRevision;
+      convertedDate = '';
+      useLunarResult.disabled = true;
+      lunarConvertResult.textContent = '';
+    });
+    lunarConvertForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const revision = ++conversionRevision;
+      const data = new FormData(lunarConvertForm);
+      useLunarResult.disabled = true;
+      lunarConvertResult.textContent = 'Đang đổi ngày…';
+      try {
+        const response = await fetch('/api/time', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            op: 'lunar_to_solar', day: Number(data.get('day')),
+            month: Number(data.get('month')), year: Number(data.get('year')),
+            leap_month: data.get('month_type') === 'leap'
+          })
+        });
+        const result = await response.json();
+        if (revision !== conversionRevision) return;
+        if (!response.ok || !result.ok || !result.solar_date)
+          throw new Error(result.error || 'Chưa đổi được ngày âm.');
+        convertedDate = result.solar_date;
+        lunarConvertResult.textContent = 'Ngày dương · ' + convertedDate.split('-').reverse().join('/');
+        useLunarResult.disabled = false;
+      } catch (error) {
+        if (revision === conversionRevision) lunarConvertResult.textContent = error.message;
+      }
+    });
+    useLunarResult.addEventListener('click', () => {
+      if (!convertedDate) return;
+      const time = reminderDateInput.value.slice(11) || '09:00';
+      reminderDateInput.value = convertedDate + 'T' + time;
+      reminderDateInput.dispatchEvent(new Event('change', {bubbles: true}));
+      reminderDateInput.focus();
+    });
+
     const reminderDateInput = $('#reminderForm [name="at"]');
     const scheduleLunarPreview = () => {
       clearTimeout(lunarPreviewTimer);

@@ -378,6 +378,27 @@ std::string RobotTimeService::Command(const cJSON* j) {
     const auto op = Text(j, "op");
     if (op == "status" || op == "list")
         return Status();
+    if (op == "lunar_to_solar") {
+        const int day = Number(j, "day", -1, 1, 30);
+        const int month = Number(j, "month", -1, 1, 12);
+        const int year = Number(j, "year", -1, 1900, 2100);
+        const auto* leap = cJSON_GetObjectItemCaseSensitive(j, "leap_month");
+        int solar_day = 0, solar_month = 0, solar_year = 0;
+        const bool valid = day > 0 && month > 0 && year >= 1900 && cJSON_IsBool(leap) &&
+                           VietnameseLunarToSolarDate(day, month, year, cJSON_IsTrue(leap),
+                                                     &solar_day, &solar_month, &solar_year);
+        auto* response = cJSON_CreateObject();
+        cJSON_AddBoolToObject(response, "ok", valid);
+        if (valid) {
+            char date[16];
+            snprintf(date, sizeof(date), "%04d-%02d-%02d", solar_year, solar_month, solar_day);
+            cJSON_AddStringToObject(response, "solar_date", date);
+        } else {
+            cJSON_AddStringToObject(response, "error",
+                                    "Ngày âm lịch không tồn tại hoặc loại tháng đã chọn không hợp lệ.");
+        }
+        return Print(response);
+    }
     if (op == "lunar_date") {
         const int day = Number(j, "day", -1, 1, 31);
         const int month = Number(j, "month", -1, 1, 12);

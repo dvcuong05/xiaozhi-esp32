@@ -67,6 +67,26 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
+| Kịp giờ | Đề xuất tiếp theo cho Time | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
+
+### Kịp giờ · Lập kế hoạch ngược
+
+**Ví dụ:** “Thứ Hai tôi cần có mặt lúc 8:00, đi đường 25 phút, chuẩn bị
+15 phút và chừa 10 phút.” Robot đề xuất **7:10 bắt đầu chuẩn bị**,
+**7:25 xuất phát** và **8:00 có mặt**, theo giờ Việt Nam.
+
+- **Trước khi lưu:** hiển thị ba mốc trên TFT và `/time`. Nếu thiếu ngày,
+  giờ hoặc thời lượng, hỏi đúng thông tin còn thiếu. Nếu đã muộn, báo còn bao
+  nhiêu phút và mốc nào đã qua. Người dùng xác nhận rồi robot mới lưu.
+- **Khi đến giờ:** dùng chuông nhắc hiện có và hiển thị mốc đang đến hạn.
+  Có thể xác nhận đã chuẩn bị xong hoặc đã xuất phát trên web. Đổi giờ đích
+  sẽ tính lại các mốc tương lai và hiển thị trước khi áp dụng.
+- **Bản đầu:** một kế hoạch đang hoạt động, chạy offline, thời lượng do người
+  dùng nhập, dùng chung bộ lập lịch. Lưu và sửa các mốc theo nhóm để tránh
+  sót nhắc cũ; nếu thiếu chỗ lưu, báo lỗi trước khi ghi bất kỳ mốc nào.
+- **Nghiệm thu:** kiểm tra kế hoạch qua nửa đêm, mốc đã qua, NVS đầy, đổi giờ
+  và khởi động lại. Thử trên TFT khi robot đang phát nội dung để xác nhận
+  thông báo đến hạn xử lý theo đúng ưu tiên của bộ lập lịch.
 
 ## 💡 Backlog đề xuất — chưa chốt triển khai
 

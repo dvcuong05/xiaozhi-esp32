@@ -68,6 +68,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Đã triển khai, chờ thử trên robot | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
+| Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
 
 ### Kịp giờ · Lập kế hoạch ngược
 
@@ -93,6 +94,15 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 Thứ tự dưới đây là gợi ý theo mức phụ thuộc, không phải cam kết hay thứ tự bắt
 buộc. Trước khi chọn một mục, cần chốt hành vi người dùng, nguồn dữ liệu/phần
 cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
+
+### ☁️ Hạ tầng hội thoại
+
+- [ ] **Máy chủ thoại KyNangSo tự host**: đánh giá `xinnan-tech/xiaozhi-esp32-server`
+  làm nền tảng ứng viên; dựng staging tách biệt, trước mắt dùng API cho ASR/LLM/TTS,
+  kết nối lại các MCP và Device Bridge KyNangSo, rồi chuyển một robot canary trước.
+  Giới hạn tool phải được đo ở server/model đang chọn; ưu tiên lọc tool theo miền
+  chức năng thay vì giả định mọi backend đều có cùng trần 32. Chưa đổi endpoint
+  production hay firmware phát hành. [Kế hoạch chi tiết](features/self-hosted-xiaozhi/PLAN.md).
 
 ### 📡 Dịch vụ và dữ liệu
 

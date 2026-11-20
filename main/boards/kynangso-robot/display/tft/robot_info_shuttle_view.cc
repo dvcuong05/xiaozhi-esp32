@@ -332,7 +332,8 @@ void RobotInfoShuttleView::SelectPage(lv_obj_t* page) {
 
 void RobotInfoShuttleView::ShowFace() { SelectPage(face_page_); }
 
-void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules) {
+void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, const char* heading) {
+    lv_label_set_text(schedule_heading_, heading);
     StopScheduleScroll();
     schedule_rows_.clear();
     lv_obj_clean(schedule_list_);

@@ -51,6 +51,8 @@ public:
     void ConfigureInfoShuttle(const kynangso::InfoShuttleConfig& config);
     void ShowNextInfoShuttleCard();
     void SetUpcomingScheduleProvider(std::function<kynangso::UpcomingScheduleList()> provider);
+    std::string BriefingWeather();
+    bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules);
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     void SetBehaviorCallbacks(std::function<void(bool)> speaking,
@@ -185,6 +187,15 @@ private:
     std::unique_ptr<kynangso::RobotNameWheelView> name_wheel_view_;
     std::function<kynangso::UpcomingScheduleList()> upcoming_schedule_provider_;
     std::string info_shuttle_weather_;
+    uint32_t weather_received_at_ = 0;
+    lv_timer_t* daily_briefing_timer_ = nullptr;
+    kynangso::UpcomingScheduleList daily_schedules_;
+    uint32_t daily_briefing_started_at_ = 0;
+    int daily_briefing_stage_ = 0;
+    int daily_briefing_ticks_ = 0;
+    int daily_briefing_rendered_stage_ = 0;
+    static void OnDailyBriefingTimer(lv_timer_t* timer);
+    bool CanPresentDailyBriefing(UiMode base_mode) const;
     int info_shuttle_weather_icon_ = -1;
     InfoShuttleCard info_shuttle_card_ = InfoShuttleCard::None;
     bool info_shuttle_active_ = false;

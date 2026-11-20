@@ -25,6 +25,7 @@ struct UpcomingScheduleEvent {
     std::string date;
     std::string time;
     std::string title;
+    std::string prepare_at;  // Local ISO date/time, when requested for today.
 };
 
 struct UpcomingScheduleList {
@@ -52,7 +53,7 @@ public:
     bool Start();
     void Stop();
     std::string Command(const cJSON* request);
-    UpcomingScheduleList UpcomingSchedules();
+    UpcomingScheduleList UpcomingSchedules(bool today_only = false);
     bool DismissAlert();
 
 private:

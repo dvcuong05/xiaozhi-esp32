@@ -24,6 +24,8 @@
 
 class KyNangSoRobotDisplay;
 
+struct cJSON;
+
 namespace kynangso {
 class SecondaryDisplay;
 class SdStorage;
@@ -36,6 +38,7 @@ public:
                     KyNangSoRobotDisplay& display, std::function<void(int)> apply_tft_rotation,
                     SdStorage& storage);
     ~RobotController();
+    cJSON* DailyBriefing();
     RobotTimeService& TimeService() { return *time_service_; }
     BluetoothService& Bluetooth() { return bluetooth_; }
     bool HandleBluetoothButton(int action);  // -1 previous, 1 next, 0 connect, 2 close

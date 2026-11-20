@@ -22,13 +22,13 @@ static const char* TAG = "RobotMCP";
 
 namespace {
 
-static std::string LunarDateJson(cJSON* response) {
+static std::string EncodeResultJson(cJSON* response) {
     if (response == nullptr)
-        return "{\"ok\":false,\"error\":\"Không đủ bộ nhớ để tạo kết quả tra cứu âm lịch\"}";
+        return "{\"ok\":false,\"error\":\"Không đủ bộ nhớ để tạo kết quả\"}";
     char* encoded = cJSON_PrintUnformatted(response);
     cJSON_Delete(response);
     if (encoded == nullptr)
-        return "{\"ok\":false,\"error\":\"Không đủ bộ nhớ để mã hóa kết quả âm lịch\"}";
+        return "{\"ok\":false,\"error\":\"Không đủ bộ nhớ để mã hóa kết quả\"}";
     std::string result(encoded);
     cJSON_free(encoded);
     return result;
@@ -64,7 +64,7 @@ static ToolResult QueryVietnameseLunarDate(kynangso::RobotController& controller
             cJSON_AddBoolToObject(response, "ok", false);
             cJSON_AddStringToObject(response, "error",
                                     "Robot chưa đồng bộ giờ; chưa thể xác định ngày âm hôm nay.");
-            return LunarDateJson(response);
+            return EncodeResultJson(response);
         }
 
         cJSON* response = cJSON_CreateObject();
@@ -87,7 +87,7 @@ static ToolResult QueryVietnameseLunarDate(kynangso::RobotController& controller
                  cJSON_IsTrue(leap_month) != 0});
         }
         cJSON_Delete(status);
-        return LunarDateJson(response);
+        return EncodeResultJson(response);
     }
 
     if (operation != "solar_to_lunar" && operation != "lunar_to_solar")
@@ -119,7 +119,7 @@ static ToolResult QueryVietnameseLunarDate(kynangso::RobotController& controller
         snprintf(label, sizeof(label), "Ngày %d tháng %d%s năm %d âm lịch", lunar.day, lunar.month,
                  lunar.leap_month ? " nhuận" : "", lunar.year);
         cJSON_AddStringToObject(response, "label", label);
-        return LunarDateJson(response);
+        return EncodeResultJson(response);
     }
 
     std::string leap_mode = properties["leap_mode"].value<std::string>();
@@ -147,7 +147,7 @@ static ToolResult QueryVietnameseLunarDate(kynangso::RobotController& controller
                                 FormatCivilDate(regular_day, regular_month, regular_year).c_str());
         cJSON_AddStringToObject(response, "leap_date",
                                 FormatCivilDate(leap_day, leap_month, leap_year).c_str());
-        return LunarDateJson(response);
+        return EncodeResultJson(response);
     }
 
     const bool use_leap = leap_mode == "leap" || (leap_mode == "auto" && leap_valid);
@@ -171,7 +171,7 @@ static ToolResult QueryVietnameseLunarDate(kynangso::RobotController& controller
     cJSON_AddBoolToObject(response, "leap_month", use_leap);
     cJSON_AddStringToObject(response, "solar_date",
                             FormatCivilDate(solar_day, solar_month, solar_year).c_str());
-    return LunarDateJson(response);
+    return EncodeResultJson(response);
 }
 
 // Legacy signed steps select forward/backward; each unit lasts delay_ms milliseconds.
@@ -524,6 +524,16 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             std::string result(encoded);
             cJSON_free(encoded);
             return result;
+        });
+    mcp.AddTool(
+        "self.time.daily_briefing",
+        "Tóm tắt hôm nay khi người dùng hỏi hôm nay có gì cần chú ý, lịch và thời tiết hôm nay, "
+        "hoặc 'What's on my agenda today?'. Trả lịch còn lại hôm nay, thời tiết gần nhất nếu có "
+        "và gợi ý chuẩn bị trước lịch kế tiếp 15 phút. Thời tiết là quan sát, không phải dự báo. "
+        "Nếu người dùng yêu cầu nhắc theo gợi ý, dùng self.time.schedule op=add kind=reminder "
+        "với preparation.at. Không tự tạo nhắc việc nếu người dùng chưa yêu cầu.",
+        PropertyList(), [&controller](const PropertyList&) -> ToolResult {
+            return EncodeResultJson(controller.DailyBriefing());
         });
     mcp.AddTool(
         "self.time.schedule",

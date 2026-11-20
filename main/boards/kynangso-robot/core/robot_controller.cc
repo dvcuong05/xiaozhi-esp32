@@ -88,7 +88,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
         while (!weather_stop_.load()) {
             std::this_thread::sleep_for(std::chrono::seconds(1));
             auto config = settings_.LoadInfoShuttle();
-            if (!config.enabled || !config.show_weather)
+            const bool refresh_requested = weather_refresh_requested_.load();
+            if ((!config.enabled || !config.show_weather) && !refresh_requested)
                 continue;
             auto now = std::chrono::steady_clock::now();
             if (config.weather_location != previous_location) {
@@ -96,7 +97,6 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                 next = now;
                 display_.SetInfoShuttleWeather("");
             }
-            bool refresh_requested = weather_refresh_requested_.load();
             if (!refresh_requested && ++weather_ticks % 10 != 0)
                 continue;
             if (!refresh_requested && now < next)
@@ -270,6 +270,41 @@ bool RobotController::ConfigureOfflineDiagnostics(bool enabled) {
     if (enabled)
         storage_.RecordDiagnostic(SdStorage::DiagnosticEvent::DiagnosticsEnabled);
     return true;
+}
+
+cJSON* RobotController::DailyBriefing() {
+    auto schedules = time_service_->UpcomingSchedules(true);
+    const auto weather = display_.BriefingWeather();
+    if (weather.empty() && Application::GetInstance().IsDeviceBridgeConnected())
+        weather_refresh_requested_.store(true);
+    auto* response = cJSON_CreateObject();
+    if (!response)
+        return nullptr;
+    cJSON_AddBoolToObject(response, "ok", true);
+    cJSON_AddBoolToObject(response, "clock_ready", schedules.clock_ready);
+    cJSON_AddStringToObject(response, "weather", weather.c_str());
+    auto* entries = cJSON_AddArrayToObject(response, "entries");
+    if (entries) {
+        for (const auto& event : schedules.events) {
+            auto* item = cJSON_CreateObject();
+            if (!item)
+                break;
+            cJSON_AddStringToObject(item, "title", event.title.c_str());
+            cJSON_AddStringToObject(item, "time", event.time.c_str());
+            cJSON_AddItemToArray(entries, item);
+        }
+    }
+    if (!schedules.events.empty() && !schedules.events.front().prepare_at.empty()) {
+        const auto& next = schedules.events.front();
+        if (auto* prep = cJSON_AddObjectToObject(response, "preparation")) {
+            cJSON_AddStringToObject(prep, "title", next.title.c_str());
+            cJSON_AddStringToObject(prep, "at", next.prepare_at.c_str());
+            cJSON_AddNumberToObject(prep, "minutes_before", 15);
+        }
+    }
+    cJSON_AddBoolToObject(response, "display_queued",
+                         display_.StartDailyBriefing(std::move(schedules)));
+    return response;
 }
 
 bool RobotController::AdvanceInfoShuttle() {

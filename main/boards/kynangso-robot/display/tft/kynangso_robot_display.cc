@@ -69,6 +69,8 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     info_shuttle_view_.reset();
     if (face_preview_timer_ != nullptr)
         lv_timer_delete(face_preview_timer_);
+    if (daily_briefing_timer_ != nullptr)
+        lv_timer_delete(daily_briefing_timer_);
     if (info_shuttle_timer_ != nullptr) {
         lv_timer_delete(info_shuttle_timer_);
         info_shuttle_timer_ = nullptr;
@@ -347,13 +349,15 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
         return UiMode::MarketBulletin;
     if (base_mode == UiMode::NormalFace && lunar_calendar_active_)
         return UiMode::LunarCalendar;
+    if (CanPresentDailyBriefing(base_mode) && daily_briefing_rendered_stage_ != 0)
+        return UiMode::InfoShuttle;
     if (base_mode == UiMode::NormalFace && info_shuttle_active_)
         return UiMode::InfoShuttle;
     return base_mode;
 }
 
 bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
-    return info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
+    return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
            base_mode == UiMode::NormalFace && !market_bulletin_active_ &&
            !lunar_calendar_active_ && !conversation_active_ &&
            face_preview_timer_ == nullptr && info_shuttle_view_ != nullptr &&
@@ -373,8 +377,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
             lv_timer_pause(info_shuttle_timer_);
             info_shuttle_timer_paused_ = true;
         }
-        if (info_shuttle_view_ != nullptr)
-            info_shuttle_view_->SetVisible(false);
+        if (daily_briefing_stage_ != 0 && !CanPresentDailyBriefing(base_mode))
+            daily_briefing_rendered_stage_ = 0;
     } else if (info_shuttle_timer_ != nullptr && info_shuttle_timer_paused_) {
         lv_timer_resume(info_shuttle_timer_);
         lv_timer_ready(info_shuttle_timer_);
@@ -411,7 +415,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
     };
 
     const bool face_shuttle =
-        mode == UiMode::InfoShuttle && info_shuttle_card_ == InfoShuttleCard::Face;
+        mode == UiMode::InfoShuttle && daily_briefing_stage_ == 0 &&
+        info_shuttle_card_ == InfoShuttleCard::Face;
     if (screen_layout_ != nullptr) {
         screen_layout_->SetInfoRegionVisible(!face_shuttle);
         screen_layout_->SetVisible(mode == UiMode::NormalFace || face_shuttle);
@@ -766,6 +771,8 @@ void KyNangSoRobotDisplay::ConfigureInfoShuttle(const kynangso::InfoShuttleConfi
         (info_shuttle_config_.color_theme != config.color_theme ||
          info_shuttle_config_.calendar_theme != config.calendar_theme))
         info_shuttle_view_->SetColorThemes(config.calendar_theme, config.color_theme);
+    if (config.weather_location != info_shuttle_config_.weather_location)
+        info_shuttle_weather_.clear();
     info_shuttle_config_ = config;
     info_shuttle_card_ = InfoShuttleCard::None;
     info_shuttle_active_ = false;
@@ -795,12 +802,90 @@ void KyNangSoRobotDisplay::SetInfoShuttleWeather(const std::string& summary, int
     if (!lock)
         return;
     info_shuttle_weather_ = summary;
+    weather_received_at_ = lv_tick_get();
     info_shuttle_weather_icon_ = icon_kind;
     if (info_shuttle_active_ && info_shuttle_card_ == InfoShuttleCard::Weather &&
         GetUiMode() == UiMode::InfoShuttle && info_shuttle_view_ != nullptr)
         info_shuttle_view_->ShowWeather(info_shuttle_weather_,
                                         info_shuttle_config_.weather_location,
                                         info_shuttle_weather_icon_);
+}
+
+bool KyNangSoRobotDisplay::CanPresentDailyBriefing(UiMode base_mode) const {
+    return daily_briefing_stage_ != 0 && base_mode == UiMode::NormalFace &&
+           boot_state_ == BootState::Finished && !conversation_active_ && !market_bulletin_active_ &&
+           !lunar_calendar_active_ && face_preview_timer_ == nullptr && screen_layout_ != nullptr &&
+           screen_layout_->CanShowInfoShuttle() &&
+           (notification_label_ == nullptr ||
+            lv_obj_has_flag(notification_label_, LV_OBJ_FLAG_HIDDEN));
+}
+
+std::string KyNangSoRobotDisplay::BriefingWeather() {
+    DisplayLockGuard lock(this);
+    if (!lock || lv_tick_elaps(weather_received_at_) > 30 * 60 * 1000)
+        return {};
+    return info_shuttle_weather_;
+}
+
+bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules) {
+    DisplayLockGuard lock(this);
+    if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
+        return false;
+    if (!daily_briefing_timer_)
+        daily_briefing_timer_ = lv_timer_create(OnDailyBriefingTimer, 1000, this);
+    if (!daily_briefing_timer_)
+        return false;
+
+    daily_schedules_ = std::move(schedules);
+    daily_briefing_stage_ = 1;
+    daily_briefing_ticks_ = 0;
+    daily_briefing_rendered_stage_ = 0;
+    daily_briefing_started_at_ = lv_tick_get();
+    lv_timer_ready(daily_briefing_timer_);
+    ApplyUiMode();
+    return true;
+}
+
+void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
+    auto* self = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
+    const bool has_prep = !self->daily_schedules_.events.empty() &&
+                          !self->daily_schedules_.events.front().prepare_at.empty();
+    if (lv_tick_elaps(self->daily_briefing_started_at_) >= 90000 ||
+        self->daily_briefing_stage_ > (has_prep ? 3 : 2)) {
+        lv_timer_delete(timer);
+        self->daily_briefing_timer_ = nullptr;
+        self->daily_briefing_stage_ = 0;
+        self->daily_briefing_rendered_stage_ = 0;
+        self->daily_schedules_ = {};
+        self->ApplyUiMode();
+        return;
+    }
+
+    if (!self->CanPresentDailyBriefing(self->GetBaseUiMode()))
+        return;
+
+    const int stage = self->daily_briefing_stage_;
+    if (stage != self->daily_briefing_rendered_stage_) {
+        if (stage == 1) {
+            self->info_shuttle_view_->ShowSchedule(self->daily_schedules_, "Hôm nay");
+        } else if (stage == 2) {
+            const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
+            self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",
+                                                 self->info_shuttle_config_.weather_location,
+                                                 fresh ? self->info_shuttle_weather_icon_ : -1);
+        } else {
+            auto next = self->daily_schedules_.events.front();
+            next.time = next.prepare_at.substr(11, 5);
+            self->info_shuttle_view_->ShowSchedule({true, {std::move(next)}}, "Chuẩn bị");
+        }
+        self->daily_briefing_rendered_stage_ = stage;
+        self->ApplyUiMode();
+    }
+
+    if (++self->daily_briefing_ticks_ >= 7) {
+        self->daily_briefing_ticks_ = 0;
+        ++self->daily_briefing_stage_;
+    }
 }
 
 void KyNangSoRobotDisplay::OnInfoShuttleTimer(lv_timer_t* timer) {

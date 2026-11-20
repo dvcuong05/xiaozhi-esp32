@@ -521,6 +521,12 @@ esp_err_t WebServer::TimeApiHandler(httpd_req_t* req) {
         return ESP_FAIL;
     if (req->method == HTTP_GET)
         cJSON_AddStringToObject(command, "op", "status");
+    const auto* op = cJSON_GetObjectItemCaseSensitive(command, "op");
+    if (cJSON_IsString(op) && std::strcmp(op->valuestring, "daily_briefing") == 0) {
+        cJSON_Delete(command);
+        httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        return SendJson(req, GetServer(req)->controller_.DailyBriefing());
+    }
     auto result = GetServer(req)->controller_.TimeService().Command(command);
     cJSON_Delete(command);
     httpd_resp_set_type(req, "application/json; charset=utf-8");

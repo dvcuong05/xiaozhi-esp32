@@ -208,6 +208,19 @@ xóa, MCP phải đọc danh sách trước, xác định đúng lịch theo tê
 thì hỏi lại. AI cần gọi tool và đọc `ok=true`; lời chatbot riêng lẻ không xác
 nhận thao tác đã hoàn thành.
 
+### Hôm nay của tôi
+
+Mở `/time` và bấm **Xem tóm tắt trên robot**, hoặc hỏi robot “Hôm nay có
+gì cần chú ý?”. MCP `self.time.daily_briefing` trả danh sách lịch còn lại của
+ngày theo giờ Việt Nam, thời tiết quan sát gần đây và, khi còn đủ thời gian,
+mốc chuẩn bị 15 phút trước lịch kế tiếp. Nói “Nhắc tôi trước lịch đó 15 phút”
+để tạo nhắc việc theo mốc gợi ý. Robot chỉ lưu nhắc việc khi bạn yêu cầu.
+
+TFT lần lượt hiện lịch, thời tiết và gợi ý chuẩn bị nếu có; mỗi thẻ hiện
+khoảng 7 giây. Bản tóm tắt nhường màn hình cho hội thoại, báo thức và media.
+Nếu chưa có thời tiết gần đây, robot yêu cầu làm mới qua Device Bridge
+khi online. Kết quả trả ngay phản ánh dữ liệu đã có tại lúc bấm.
+
 ### Hẹn giờ nhanh
 
 Trên `/time`, chọn **3 phút**, **5 phút** hoặc **10 phút** để đếm ngược ngay.

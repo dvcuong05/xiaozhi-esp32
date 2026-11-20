@@ -334,7 +334,7 @@ std::string RobotTimeService::Status(const char* error, const char* scope) const
     return Print(j);
 }
 
-UpcomingScheduleList RobotTimeService::UpcomingSchedules() {
+UpcomingScheduleList RobotTimeService::UpcomingSchedules(bool today_only) {
     std::lock_guard lock(mutex_);
     UpcomingScheduleList result;
     const int64_t now = ClockNow();
@@ -342,6 +342,7 @@ UpcomingScheduleList RobotTimeService::UpcomingSchedules() {
         return result;
 
     result.clock_ready = true;
+    const std::string today = today_only ? LocalTime(now).substr(0, 10) : "";
     std::array<std::pair<int64_t, const Entry*>, 8> upcoming{};
     size_t count = 0;
     for (const auto& entry : entries_) {
@@ -365,10 +366,18 @@ UpcomingScheduleList RobotTimeService::UpcomingSchedules() {
     for (size_t index = 0; index < count; ++index) {
         const auto& [due, entry] = upcoming[index];
         const std::string local = LocalTime(due);
-        if (local.size() < 16)
+        if (local.size() < 16 || (today_only && local.compare(0, 10, today) != 0))
             continue;
-        result.events.push_back(
-            {local.substr(8, 2) + "/" + local.substr(5, 2), local.substr(11, 5), entry->title});
+        std::string prepare_at;
+        if (today_only && due - now > 15 * 60) {
+            prepare_at = LocalTime(due - 15 * 60).substr(0, 16);
+            if (prepare_at.size() == 16)
+                prepare_at[10] = 'T';
+            else
+                prepare_at.clear();
+        }
+        result.events.push_back({local.substr(8, 2) + "/" + local.substr(5, 2),
+                                 local.substr(11, 5), entry->title, std::move(prepare_at)});
     }
     return result;
 }

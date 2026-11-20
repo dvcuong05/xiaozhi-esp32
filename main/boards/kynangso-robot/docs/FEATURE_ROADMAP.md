@@ -61,6 +61,13 @@ coi feature đã triển khai.
 Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) và
 [workflow firmware](features/live-tv/README.md).
 
+## Tiến độ gần nhất
+
+| Mốc | Trạng thái | Phạm vi |
+| --- | --- | --- |
+| Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
+| iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
+
 ## 💡 Backlog đề xuất — chưa chốt triển khai
 
 Thứ tự dưới đây là gợi ý theo mức phụ thuộc, không phải cam kết hay thứ tự bắt

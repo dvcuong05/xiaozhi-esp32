@@ -234,6 +234,15 @@ inline constexpr char kRobotTimePage[] =
 
   <section class="panel form-card lunar-converter">
     <div class="section-heading">
+      <span class="section-icon" aria-hidden="true">☀</span>
+      <div><h2>Hôm nay của tôi</h2><p>Lịch còn lại, thời tiết và việc cần chuẩn bị.</p></div>
+    </div>
+    <button class="primary" id="showDailyBriefing" type="button">Xem tóm tắt trên robot</button>
+    <div id="dailyBriefingResult" role="status" style="white-space:pre-line;margin-top:12px"></div>
+  </section>
+
+  <section class="panel form-card lunar-converter">
+    <div class="section-heading">
       <span class="section-icon" aria-hidden="true">◷</span>
       <div><h2>Hẹn giờ nhanh</h2><p id="quickTimerHelp">Chọn thời lượng để bắt đầu ngay.</p></div>
     </div>
@@ -606,6 +615,33 @@ inline constexpr char kRobotTimePage[] =
         output.textContent = error.message || 'Chưa tính được ngày âm.';
       }
     }
+    $('#showDailyBriefing').addEventListener('click', async event => {
+      const button = event.currentTarget;
+      const result = $('#dailyBriefingResult');
+      button.disabled = true;
+      result.textContent = 'Đang lấy tóm tắt…';
+      try {
+        const response = await fetch('/api/time', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({op:'daily_briefing'})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw Error(data.error || 'Chưa lấy được tóm tắt.');
+        const lines = data.entries.map(entry => entry.time + ' · ' + entry.title);
+        if (!lines.length)
+          lines.push(data.clock_ready ? 'Hôm nay không còn lịch.' : 'Robot chưa đồng bộ giờ.');
+        lines.push(data.weather || 'Chưa có dữ liệu thời tiết gần đây.');
+        if (data.preparation)
+          lines.push('Chuẩn bị lúc ' + data.preparation.at.slice(11) + ' · ' + data.preparation.title);
+        if (!data.display_queued) lines.push('TFT chưa sẵn sàng.');
+        result.textContent = lines.join('\n');
+      } catch (error) {
+        result.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     const lunarConvertForm = $('#lunarConvertForm');
     const lunarConvertResult = $('#lunarConvertResult');
     const useLunarResult = $('#useLunarResult');

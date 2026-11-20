@@ -32,6 +32,8 @@ struct MotorConfig {
     int32_t delay_ms = 1;
     bool left_inverted = false;
     bool right_inverted = true;
+    int32_t left_power = 100;
+    int32_t right_power = 100;
 };
 
 struct FaceConfig {

@@ -85,7 +85,9 @@ esp_err_t RobotSettings::SaveExtensions(const ExtensionConfig& config) {
 
 bool RobotSettings::ValidateMotor(const MotorConfig& config) {
     return config.steps >= 1 && config.steps <= RobotDrive::kMaxSteps &&
-           config.delay_ms >= RobotDrive::kMinDelayMs && config.delay_ms <= RobotDrive::kMaxDelayMs;
+           config.delay_ms >= RobotDrive::kMinDelayMs && config.delay_ms <= RobotDrive::kMaxDelayMs &&
+           config.left_power >= 0 && config.left_power <= 100 &&
+           config.right_power >= 0 && config.right_power <= 100;
 }
 
 MotorConfig RobotSettings::LoadMotor() const {
@@ -97,10 +99,14 @@ MotorConfig RobotSettings::LoadMotor() const {
         nvs_get_i32(handle.value, "delay_ms", &config.delay_ms);
         config.left_inverted = ReadBool(handle.value, "left_inv", false);
         config.right_inverted = ReadBool(handle.value, "right_inv", true);
+        nvs_get_i32(handle.value, "left_power", &config.left_power);
+        nvs_get_i32(handle.value, "right_power", &config.right_power);
     }
     config.steps = std::clamp<int32_t>(config.steps, 1, RobotDrive::kMaxSteps);
     config.delay_ms =
         std::clamp<int32_t>(config.delay_ms, RobotDrive::kMinDelayMs, RobotDrive::kMaxDelayMs);
+    config.left_power = std::clamp<int32_t>(config.left_power, 0, 100);
+    config.right_power = std::clamp<int32_t>(config.right_power, 0, 100);
     return config;
 }
 
@@ -117,6 +123,10 @@ esp_err_t RobotSettings::SaveMotor(const MotorConfig& config) {
             error = nvs_set_u8(handle, "left_inv", config.left_inverted);
         if (error == ESP_OK)
             error = nvs_set_u8(handle, "right_inv", config.right_inverted);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "left_power", config.left_power);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "right_power", config.right_power);
         return error;
     });
 }

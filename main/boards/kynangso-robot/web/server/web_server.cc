@@ -1339,6 +1339,8 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
             cJSON_AddNumberToObject(response, "delay_ms", config.delay_ms);
             cJSON_AddBoolToObject(response, "left_inverted", config.left_inverted);
             cJSON_AddBoolToObject(response, "right_inverted", config.right_inverted);
+            cJSON_AddNumberToObject(response, "left_power", config.left_power);
+            cJSON_AddNumberToObject(response, "right_power", config.right_power);
         }
         return SendJson(req, response);
     }
@@ -1364,6 +1366,17 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid motor inversion");
         return ESP_FAIL;
     }
+    int left_power = config.left_power;
+    int right_power = config.right_power;
+    if ((cJSON_GetObjectItemCaseSensitive(root, "left_power") &&
+         !GetInteger(root, "left_power", 0, 100, &left_power)) ||
+        (cJSON_GetObjectItemCaseSensitive(root, "right_power") &&
+         !GetInteger(root, "right_power", 0, 100, &right_power))) {
+        cJSON_Delete(root);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Motor power must be 0 to 100");
+    }
+    config.left_power = left_power;
+    config.right_power = right_power;
     config.steps = steps;
     config.delay_ms = delay_ms;
     // Older clients may omit polarity flags. Keep the saved polarity in that case.
@@ -1373,7 +1386,7 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
         config.right_inverted = cJSON_IsTrue(right_item);
     cJSON_Delete(root);
     if (!controller.ConfigureMotor(config)) {
-        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to save NVS");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Không áp dụng hoặc lưu được cấu hình motor.");
         return ESP_FAIL;
     }
 

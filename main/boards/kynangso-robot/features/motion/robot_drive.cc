@@ -2,11 +2,21 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 
+#include <driver/ledc.h>
 #include <esp_log.h>
+#include <esp_rom_gpio.h>
+#include <soc/gpio_sig_map.h>
 
 namespace {
 constexpr char kTag[] = "RobotDrive";
+// The TFT backlight owns low-speed timer 0/channel 0.
+constexpr ledc_mode_t kMotorMode = LEDC_LOW_SPEED_MODE;
+constexpr ledc_timer_t kMotorTimer = LEDC_TIMER_2;
+constexpr ledc_channel_t kMotorChannels[] = {
+    LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6, LEDC_CHANNEL_7};
+
 }
 
 RobotDrive::RobotDrive(gpio_num_t left_a, gpio_num_t left_b, gpio_num_t right_a, gpio_num_t right_b)
@@ -50,6 +60,10 @@ RobotDrive::RobotDrive(gpio_num_t left_a, gpio_num_t left_b, gpio_num_t right_a,
 
 RobotDrive::~RobotDrive() {
     Stop();
+    if (pwm_ready_) {
+        for (const auto channel : kMotorChannels)
+            ledc_stop(kMotorMode, channel, 0);
+    }
     if (emotion_timer_ != nullptr)
         esp_timer_delete(emotion_timer_);
     for (int wait_ms = 0; routine_running_.load() && wait_ms < 500; wait_ms += 10) {
@@ -67,6 +81,35 @@ RobotDrive::~RobotDrive() {
     }
 }
 
+bool RobotDrive::InitPwmLocked() {
+    ledc_timer_config_t timer{};
+    timer.speed_mode = kMotorMode;
+    timer.duty_resolution = LEDC_TIMER_8_BIT;
+    timer.timer_num = kMotorTimer;
+    timer.freq_hz = 16000;
+    timer.clk_cfg = LEDC_AUTO_CLK;
+    if (ledc_timer_config(&timer) != ESP_OK)
+        return false;
+    const gpio_num_t pins[] = {left_a_, left_b_, right_a_, right_b_};
+    for (size_t i = 0; i < std::size(pins); ++i) {
+        ledc_channel_config_t output{};
+        output.gpio_num = pins[i];
+        output.speed_mode = kMotorMode;
+        output.channel = kMotorChannels[i];
+        output.timer_sel = kMotorTimer;
+        if (ledc_channel_config(&output) != ESP_OK) {
+            for (size_t j = 0; j <= i; ++j) {
+                ledc_stop(kMotorMode, kMotorChannels[j], 0);
+                gpio_set_level(pins[j], 0);
+                esp_rom_gpio_connect_out_signal(pins[j], SIG_GPIO_OUT_IDX, false, false);
+            }
+            return false;
+        }
+    }
+    pwm_ready_ = true;
+    return true;
+}
+
 void RobotDrive::SetOutputsLocked(int left, int right) {
     if (inhibited_.load())
         left = right = 0;
@@ -74,6 +117,24 @@ void RobotDrive::SetOutputsLocked(int left, int right) {
         left = -left;
     if (right_inverted_)
         right = -right;
+    if (pwm_ready_) {
+        const uint32_t left_duty = left_power_ * 256 / 100;
+        const uint32_t right_duty = right_power_ * 256 / 100;
+        const uint32_t duty[] = {left > 0 ? left_duty : 0, left < 0 ? left_duty : 0,
+                                 right > 0 ? right_duty : 0, right < 0 ? right_duty : 0};
+        // The drive mutex serializes these channels. Clearing inactive outputs
+        // first also avoids enabling both inputs during a direction change.
+        for (size_t i = 0; i < std::size(duty); ++i)
+            if (duty[i] == 0)
+                ledc_stop(kMotorMode, kMotorChannels[i], 0);
+        for (size_t i = 0; i < std::size(duty); ++i) {
+            if (duty[i] != 0) {
+                ledc_set_duty(kMotorMode, kMotorChannels[i], duty[i]);
+                ledc_update_duty(kMotorMode, kMotorChannels[i]);
+            }
+        }
+        return;
+    }
     gpio_set_level(left_a_, left > 0);
     gpio_set_level(left_b_, left < 0);
     gpio_set_level(right_a_, right > 0);
@@ -307,9 +368,10 @@ void RobotDrive::SetSpeed(int delay_ms) {
     xSemaphoreGive(mutex_);
 }
 
-void RobotDrive::SetInversion(bool left_inverted, bool right_inverted) {
-    if (mutex_ == nullptr)
-        return;
+bool RobotDrive::SetCalibration(bool left_inverted, bool right_inverted, int left_power,
+                                int right_power) {
+    if (!mutex_ || left_power < 0 || left_power > 100 || right_power < 0 || right_power > 100)
+        return false;
     xSemaphoreTake(mutex_, portMAX_DELAY);
     CancelEmotionLocked();
     routine_cancel_.store(true);
@@ -319,9 +381,17 @@ void RobotDrive::SetInversion(bool left_inverted, bool right_inverted) {
     SetOutputsLocked(0, 0);
     running_ = false;
     deadline_us_ = 0;
+    if (!pwm_ready_ && (left_power != 100 || right_power != 100) && !InitPwmLocked()) {
+        xSemaphoreGive(mutex_);
+        ESP_LOGE(kTag, "Cannot initialize motor PWM");
+        return false;
+    }
+    left_power_ = left_power;
+    right_power_ = right_power;
     left_inverted_ = left_inverted;
     right_inverted_ = right_inverted;
     xSemaphoreGive(mutex_);
+    return true;
 }
 
 void RobotDrive::CancelEmotionLocked() {

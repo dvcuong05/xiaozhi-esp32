@@ -12,6 +12,14 @@ bánh phía ngoài chạy theo hướng tiến hoặc lùi. Thả tay hoặc b�
 Thử lần đầu với bánh nhấc khỏi mặt bàn.
 
 
+### Cân chỉnh hai bánh
+
+Trong **Cấu hình motor**, chỉnh công suất trái/phải từ 0 đến 100%. Bắt đầu
+ở 100% cả hai bên, sau đó giảm bánh chạy nhanh hơn từng 5 điểm phần trăm.
+Ví dụ nếu robot lệch trái khi tiến, thử giảm bánh phải từ 100% xuống 95%.
+Mức bù dùng PWM, áp dụng cho các lệnh motor và được lưu qua khởi động lại.
+Đây là mức công suất, tốc độ thực vẫn phụ thuộc tải và mặt sàn.
+
 ## Mở dashboard từ iPhone
 
 1. Kết nối iPhone và robot vào cùng mạng Wi-Fi. Lần đầu, mở dashboard bằng IP robot đang hiển thị.

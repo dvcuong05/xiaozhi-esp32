@@ -34,7 +34,7 @@ public:
             Stop();
     }
     void SetSpeed(int delay_ms);
-    void SetInversion(bool left_inverted, bool right_inverted);
+    bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power);
     void ConfigureEmotionMotion(bool enabled, int intensity);
     void SetSpeaking(bool speaking);
     bool PlayEmotion(int preset, bool preview = false);
@@ -50,6 +50,10 @@ private:
     int delay_ms_ = 1;
     bool left_inverted_ = false;
     bool right_inverted_ = true;
+    int left_power_ = 100;
+    int right_power_ = 100;
+    bool pwm_ready_ = false;
+    bool InitPwmLocked();
     bool running_ = false;
     int64_t deadline_us_ = 0;
     esp_timer_handle_t emotion_timer_ = nullptr;

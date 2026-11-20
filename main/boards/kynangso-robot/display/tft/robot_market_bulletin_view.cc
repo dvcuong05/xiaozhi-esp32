@@ -222,7 +222,7 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
     for (size_t i = 0; i < row_count; ++i) {
         auto* row = lv_obj_create(rows_);
         lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, LV_PCT(100), 23);
+        lv_obj_set_size(row, LV_PCT(100), 28);
         lv_obj_set_style_bg_color(
             row, lv_color_hex(i % 2 == 0 ? style.row_primary : style.row_secondary), 0);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);

@@ -329,6 +329,7 @@ private:
                     MediaPlaybackMetadata metadata;
                     metadata.title = "Âm báo chạm";
                     metadata.source_path = path;
+                    metadata.preserve_display = true;
                     app.RequestLocalMedia(std::move(metadata), std::move(input));
                 });
             });

@@ -85,6 +85,7 @@ Trên microSD, tạo thư mục `/robot/sounds/touch/` và chép các đoạn MP
 | Cười | `laugh.mp3` |
 
 Có thể cài từng file riêng. Robot dùng âm báo tích hợp khi thiếu thẻ hoặc không mở được file tương ứng.
+Khi phát âm báo chạm, TFT tiếp tục hiện biểu cảm mà không mở visualizer.
 
 
 GPIO19 là USB D−, được dành cho nhánh LED Edison theo sơ đồ mới; GPIO20 là USB D+ của ESP32-S3. Touch mặc định tắt trong NVS, nên không chiếm GPIO20. Biến thể KyNangSo hiện tắt USB Serial/JTAG và console USB phụ trong `config.json`, dùng USB-UART; thiết lập console này độc lập với touch. Nếu chuyển biến thể sang native USB, phải giải phóng cả GPIO19 khỏi nhánh LED và GPIO20 khỏi TTP223.

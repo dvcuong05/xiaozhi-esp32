@@ -1264,7 +1264,8 @@ void KyNangSoRobotDisplay::OnAudioPlaybackFrame(const AudioPlaybackFrame& frame)
         ApplyUiMode();
         return;
     }
-    if ((!server_music && frame.source != AudioPlaybackSource::Media) || spectrum_ == nullptr ||
+    if ((frame.source == AudioPlaybackSource::Media && preserve_media_display_) ||
+        (!server_music && frame.source != AudioPlaybackSource::Media) || spectrum_ == nullptr ||
         !spectrum_->Analyze(frame)) {
         return;
     }
@@ -1300,7 +1301,9 @@ void KyNangSoRobotDisplay::OnAudioPlaybackStopped() {
     ApplyUiMode();
 }
 
-void KyNangSoRobotDisplay::SetMediaMetadata(const MediaPlaybackMetadata& metadata) {
+void KyNangSoRobotDisplay::SetMediaMetadata(const MediaPlaybackMetadata& playback) {
+    const MediaPlaybackMetadata empty;
+    const auto& metadata = playback.preserve_display ? empty : playback;
     std::string artist_line = metadata.artist;
     if (!metadata.station.empty()) {
         auto append_detail = [&artist_line](const std::string& value) {
@@ -1337,6 +1340,7 @@ void KyNangSoRobotDisplay::SetMediaMetadata(const MediaPlaybackMetadata& metadat
         if (!lock) {
             return;
         }
+        preserve_media_display_ = playback.preserve_display;
         if (live_tv_active_ && (!metadata.title.empty() || !metadata.station.empty()) &&
             (metadata.station != live_tv_title_text_ || metadata.title != live_tv_title_text_)) {
             // A normal radio/music command took over the shared audio player.

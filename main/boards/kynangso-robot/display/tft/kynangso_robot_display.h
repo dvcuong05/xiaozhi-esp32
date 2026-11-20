@@ -174,6 +174,7 @@ private:
     // current boot/playback state, so expiry restores the latest mode.
     BootState boot_state_ = BootState::Pending;
     bool audio_playback_active_ = false;
+    bool preserve_media_display_ = false;
     bool payment_qr_active_ = false;
     kynangso::FaceConfig face_config_;
     lv_timer_t* face_preview_timer_ = nullptr;

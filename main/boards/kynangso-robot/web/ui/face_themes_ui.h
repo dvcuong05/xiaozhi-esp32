@@ -11,7 +11,7 @@
     ROBOT_FACE_THEME_GIF_CSS
 
 #define ROBOT_FACE_THEME_HTML \
-    R"THEME(<details class="card wide theme-editor"><summary class="card-head"><div><h2>Thiết kế theme khuôn mặt</h2><p>Tạo theme JSON nhẹ hoặc cài theme GIF; cả hai luồng đều giữ preview trên trình duyệt.</p></div><span class="tag">Mở / đóng</span></summary>)THEME" \
+    R"THEME(<details class="card wide theme-editor"><summary class="card-head"><span class="theme-editor-chevron" aria-hidden="true"></span><div><h2>Thiết kế theme khuôn mặt</h2><span class="theme-editor-open">Mở trình thiết kế</span><span class="theme-editor-close">Thu gọn</span></div></summary>)THEME" \
     R"THEME(<div class="face-theme-tabs" role="tablist" aria-label="Loại theme khuôn mặt"><button id="faceThemeTabSimple" class="face-theme-tab" type="button" role="tab" aria-selected="true" aria-controls="faceThemeSimplePanel" data-face-theme-tab="simple">Theme JSON · Tạo nhanh</button><button id="faceThemeTabGif" class="face-theme-tab" type="button" role="tab" aria-selected="false" aria-controls="faceThemeGifPanel" data-face-theme-tab="gif">Theme GIF · Biểu cảm động</button></div>)THEME" \
     ROBOT_FACE_THEME_SIMPLE_HTML \
     R"THEME(<section class="face-theme-tabpanel" id="faceThemeGifPanel" role="tabpanel" aria-labelledby="faceThemeTabGif" hidden>)THEME" \

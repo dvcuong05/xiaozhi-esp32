@@ -47,8 +47,14 @@ static constexpr char kIndexHtml[] =
             .card input:not([type=checkbox]):not([type=radio]):not([type=range]),.card textarea,.card select{font-size:16px}
             .card button{min-height:44px}
         }
-        .theme-editor>summary{cursor:pointer;list-style:none;margin-bottom:0}
+        .theme-editor>summary{cursor:pointer;list-style:none;margin-bottom:0;justify-content:flex-start;align-items:center;gap:12px;min-height:44px;border-radius:8px}
         .theme-editor>summary::-webkit-details-marker{display:none}
+        .theme-editor>summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+        .theme-editor-chevron{flex:0 0 10px;height:10px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(-45deg);margin:0 8px 0 4px}
+        .theme-editor[open] .theme-editor-chevron{transform:rotate(45deg)}
+        .theme-editor-open,.theme-editor-close{display:block;margin-top:4px;color:var(--accent);font-size:12px;font-weight:650}
+        .theme-editor-close,.theme-editor[open] .theme-editor-open{display:none}
+        .theme-editor[open] .theme-editor-close{display:block}
         .theme-editor[open]>summary{margin-bottom:16px}
         .joystick{position:relative;width:min(220px,100%);aspect-ratio:1;margin:12px auto;border:1px solid var(--line);border-radius:50%;background:radial-gradient(circle,#1a3551,#0b1627 70%);touch-action:none;user-select:none;cursor:grab}
         .joystick:active{cursor:grabbing}

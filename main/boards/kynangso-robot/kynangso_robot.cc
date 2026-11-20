@@ -161,6 +161,7 @@ private:
     Button volume_up_button_;
     Button volume_down_button_;
     std::unique_ptr<Button> touch_button_;
+    bool touch_speaking_preview_ = false;
     KyNangSoRobotDisplay* display_ = nullptr;
     RobotDrive* drive_ = nullptr;
     kynangso::RobotSettings settings_;
@@ -306,28 +307,22 @@ private:
             if (app.GetDeviceState() != kDeviceStateIdle || controller_ == nullptr) {
                 return;
             }
-            static constexpr int kReactions[] = {1, 15, 4, 8};  // happy, playful, surprised, laugh
             auto config = controller_->GetFaceConfig();
-            size_t next_reaction = 0;
-            for (size_t i = 0; i < sizeof(kReactions) / sizeof(kReactions[0]); ++i) {
-                if (kReactions[i] == config.idle_emotion) {
-                    next_reaction = (i + 1) % (sizeof(kReactions) / sizeof(kReactions[0]));
-                    break;
+            const char* expression;
+            if (config.idle_emotion == kynangso::kFaceEmotionCount - 1 && !touch_speaking_preview_) {
+                touch_speaking_preview_ = true;
+                expression = "speaking";
+                display_->PreviewFaceEmotion(expression, 5000);
+            } else {
+                touch_speaking_preview_ = false;
+                config.idle_emotion = (config.idle_emotion + 1) % kynangso::kFaceEmotionCount;
+                if (!controller_->ConfigureFace(config)) {
+                    ESP_LOGW(TAG, "Khong the luu bieu cam mac dinh tu cam bien cham");
+                    return;
                 }
+                expression = kynangso::kFaceEmotions[config.idle_emotion];
             }
-            config.idle_emotion = kReactions[next_reaction];
-            if (!controller_->ConfigureFace(config)) {
-                ESP_LOGW(TAG, "Khong the luu bieu cam mac dinh tu cam bien cham");
-                return;
-            }
-            static constexpr const char* kReactionSounds[] = {
-                "/robot/sounds/touch/happy.mp3",
-                "/robot/sounds/touch/playful.mp3",
-                "/robot/sounds/touch/surprised.mp3",
-                "/robot/sounds/touch/laugh.mp3",
-            };
-            static_assert(std::size(kReactions) == std::size(kReactionSounds));
-            const char* path = kReactionSounds[next_reaction];
+            const std::string path = std::string("/robot/sounds/touch/") + expression + ".mp3";
             NotifyPlayer::InputFactory input;
             if (!sd_storage_.CreateAudioInput(path, input)) {
                 app.PlaySound(Lang::Sounds::OGG_POPUP);

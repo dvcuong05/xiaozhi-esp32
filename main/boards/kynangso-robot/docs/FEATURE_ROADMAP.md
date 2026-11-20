@@ -167,8 +167,8 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   playlist SD, xem JPEG/album, chuông lịch có fallback khi thiếu thẻ; nhật ký
   offline chỉ lưu khi người dùng bật. [README board](../readme.md) ·
   [Nhật ký offline](features/diagnostics/README.md)
-- **Âm báo chạm theo biểu cảm** — tùy chọn MP3 trong `/robot/sounds/touch`,
-  có âm mặc định khi thiếu file. [Cách cài âm báo](../readme.md#âm-báo-chạm-tùy-chọn)
+- **Âm báo chạm theo biểu cảm** — 21 ô MP3 trong `/robot/sounds/touch`,
+  upload nhiều file và sửa mapping qua dashboard; có âm mặc định khi thiếu file. [Cách cài âm báo](../readme.md#âm-báo-chạm-tùy-chọn)
 - **TTP223** — chạm đơn chọn biểu cảm hoặc chuyển bài trong playlist SD; chạm
   đôi điều khiển hội thoại/dừng media; nhấn giữ dừng motor. Pause media chưa hỗ
   trợ. [README board](../readme.md)

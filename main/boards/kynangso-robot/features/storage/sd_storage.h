@@ -122,7 +122,7 @@ public:
     Result MakeDirectory(const std::string& path);
     Result Remove(const std::string& path);
     Result Upload(const std::string& path, uint64_t offset, uint64_t total, const char* chunk,
-                  size_t chunk_size);
+                  size_t chunk_size, bool replace_touch_sound = false);
     Result AbortUpload(const std::string& path);
     Result Download(const std::string& path, const std::function<bool(const char*, size_t)>& sink);
     Result ReadJpeg(const std::string& path, uint8_t*& data, size_t& size, size_t& width,

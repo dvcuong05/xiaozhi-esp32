@@ -1,6 +1,7 @@
 #include "features/storage/sd_storage.h"
 
 #include "config.h"
+#include "features/face/face_theme.h"
 
 #include <driver/sdspi_host.h>
 #include <driver/spi_common.h>
@@ -2273,7 +2274,7 @@ SdStorage::Result SdStorage::RemoveTree(const std::string& full_path, unsigned d
 }
 
 SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, uint64_t total,
-                                    const char* chunk, size_t chunk_size) {
+                                    const char* chunk, size_t chunk_size, bool replace_touch_sound) {
     std::string full;
     if (auto result = Resolve(path, full, false); !result)
         return result;
@@ -2281,6 +2282,17 @@ SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, ui
         chunk_size > total - offset || (chunk_size == 0 && total != 0) ||
         (chunk_size != 0 && chunk == nullptr))
         return {Code::Limit, "File tối đa 1 GiB, mỗi khối tối đa 1 MiB."};
+    if (replace_touch_sound) {
+        bool valid_slot = false;
+        for (size_t i = 0; i < kFaceGifExpressionCount; ++i) {
+            if (path == std::string("/robot/sounds/touch/") + FaceGifExpressionName(i) + ".mp3") {
+                valid_slot = true;
+                break;
+            }
+        }
+        if (!valid_slot || offset != 0 || total == 0 || total != chunk_size)
+            return {Code::Invalid, "Âm báo phải là một file MP3 trong ô biểu cảm hợp lệ, tối đa 1 MiB."};
+    }
     std::unique_lock<std::mutex> lock(io_mutex_, std::try_to_lock);
     if (!lock)
         return {Code::Busy, "Thẻ đang bận."};
@@ -2291,11 +2303,29 @@ SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, ui
     if (!upload_path_.empty() && upload_path_ != path)
         return {Code::Busy, "Đang upload file khác. Hãy hủy hoặc hoàn tất trước."};
     struct stat info = {};
-    if (stat(full.c_str(), &info) == 0)
-        return {Code::Exists, "File đã tồn tại. Đổi tên hoặc xóa file cũ trước."};
-    if (errno != ENOENT)
-        return IoError("stat upload target");
     const std::string temporary = full + kTemporarySuffix;
+    std::string backup;
+    if (replace_touch_sound) {
+        backup = temporary + ".bak";
+        struct stat backup_info = {};
+        if (stat(backup.c_str(), &backup_info) == 0) {
+            if (!S_ISREG(backup_info.st_mode))
+                return {Code::Invalid, "Bản dự phòng âm báo không hợp lệ."};
+            if (stat(full.c_str(), &info) == 0) {
+                if (!S_ISREG(info.st_mode) || unlink(backup.c_str()) != 0)
+                    return IoError("clean touch sound backup");
+            } else if (errno != ENOENT || rename(backup.c_str(), full.c_str()) != 0) {
+                return IoError("restore touch sound backup");
+            }
+        } else if (errno != ENOENT) {
+            return IoError("stat touch sound backup");
+        }
+    }
+    const bool target_exists = stat(full.c_str(), &info) == 0;
+    if (target_exists && (!replace_touch_sound || !S_ISREG(info.st_mode)))
+        return {Code::Exists, "Tên đích đã tồn tại và không thể ghi đè."};
+    if (!target_exists && errno != ENOENT)
+        return IoError("stat upload target");
     if (offset == 0) {
         upload_path_ = path;
         upload_total_ = total;
@@ -2328,8 +2358,16 @@ SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, ui
         status_.uploaded_bytes = upload_offset_;
     }
     if (upload_offset_ == total) {
-        if (rename(temporary.c_str(), full.c_str()) != 0)
-            return IoError("commit upload");
+        if (target_exists && rename(full.c_str(), backup.c_str()) != 0)
+            return IoError("backup touch sound");
+        if (rename(temporary.c_str(), full.c_str()) != 0) {
+            const auto result = IoError("commit upload");
+            if (target_exists && rename(backup.c_str(), full.c_str()) != 0)
+                return IoError("restore touch sound after failed upload");
+            return result;
+        }
+        if (target_exists)
+            unlink(backup.c_str());
         InvalidatePhotoIndex();
         ClearUpload();
         const size_t music_root_length = sizeof(kMusicRoot) - 1;

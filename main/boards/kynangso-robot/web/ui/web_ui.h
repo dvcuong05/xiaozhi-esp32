@@ -100,6 +100,17 @@ static constexpr char kIndexHtml[] =
             <div class="group-grid">
                 <article class="card"><div class="card-head"><div><h2>Âm lượng loa</h2><p>Thay đổi trực tiếp từ 0 đến 100%.</p></div><span class="tag">AUDIO</span></div><label class="control-label" for="speakerVolume">Âm lượng: <b id="speakerVolumeValue">40</b>%</label><input id="speakerVolume" class="range" type="range" min="0" max="100" value="40" oninput="$('speakerVolumeValue').textContent=this.value" onchange="saveVolume()"><div class="row" style="margin-top:10px"><button class="ghost" onclick="changeVolume(-10)">−10</button><button class="ghost" onclick="changeVolume(10)">+10</button><button class="ghost" onclick="loadVolume()">Đọc từ robot</button></div><div id="volumeStatus" class="statusline"></div></article>
                 <article class="card"><div class="card-head"><div><h2>Âm thanh khởi động</h2><p>Bật/tắt âm thanh startup và chỉnh mức âm lượng riêng.</p></div><span class="tag">STARTUP</span></div><label class="check"><input id="boot_enabled" type="checkbox" checked> Bật âm thanh khởi động</label><div class="field" style="margin-top:12px"><label for="boot_volume">Âm lượng boot: <span id="boot_volume_value">45</span>%</label><input id="boot_volume" class="range" type="range" min="0" max="100" value="45" oninput="$('boot_volume_value').textContent=this.value"></div><button class="primary" onclick="saveBoot()" style="margin-top:14px">Lưu cài đặt âm thanh</button><div id="bootStatus" class="statusline"></div></article>
+                <article class="card wide">
+                    <h2>Âm báo theo biểu cảm</h2>
+                    <p>Chọn nhiều file MP3, tối đa 1 MiB mỗi file. Đặt tên theo biểu cảm, ví dụ Vui.mp3 hoặc happy.mp3, để tự gán. Bấm Lưu để ghi đè file đã có ở ô được gán.</p>
+                    <fieldset id="touchSoundControls" style="border:0;padding:0;margin:0">
+                        <label for="touchSoundFiles">Chọn các file MP3</label>
+                        <input id="touchSoundFiles" type="file" accept=".mp3,audio/mpeg" multiple>
+                        <div id="touchSoundMappings" class="face-gif-batch-list"></div>
+                        <button id="saveTouchSounds" type="button" class="primary" disabled>Lưu âm báo vào thẻ</button>
+                    </fieldset>
+                    <div id="touchSoundStatus" class="statusline" role="status"></div>
+                </article>
             </div>
         </section>
 
@@ -223,6 +234,105 @@ static constexpr char kIndexHtml[] =
     function changeVolume(delta){$('speakerVolume').value=Math.max(0,Math.min(100,Number($('speakerVolume').value)+delta));$('speakerVolumeValue').textContent=$('speakerVolume').value;saveVolume()}
     load();
 )WEBUI" ROBOT_FACE_THEME_SCRIPT R"WEBUI(
+    let touchSounds = [];
+    function reviewTouchSounds() {
+        const counts = new Map();
+        for (const item of touchSounds)
+            counts.set(item.key, (counts.get(item.key) || 0) + 1);
+        const conflicts = touchSounds.filter(item => !item.key || counts.get(item.key) > 1);
+        for (const item of touchSounds) {
+            item.issue.textContent = !item.key ? 'Chưa gán' :
+                counts.get(item.key) > 1 ? 'Trùng biểu cảm' : '';
+            item.select.setAttribute('aria-invalid', String(Boolean(item.issue.textContent)));
+        }
+        $('saveTouchSounds').disabled = !touchSounds.length || conflicts.length > 0;
+    }
+
+    function renderTouchSounds() {
+        const list = $('touchSoundMappings');
+        list.replaceChildren();
+        for (const item of touchSounds) {
+            const row = document.createElement('div');
+            row.className = 'row';
+            const name = document.createElement('span');
+            name.textContent = item.file.name;
+            item.select = document.createElement('select');
+            item.select.setAttribute('aria-label', 'Biểu cảm cho ' + item.file.name);
+            item.select.add(new Option('Chọn biểu cảm', ''));
+            for (const [key, label] of faceThemeExpressions)
+                item.select.add(new Option(label + ' (' + key + ')', key));
+            item.select.value = item.key;
+            item.select.onchange = () => {
+                item.key = item.select.value;
+                reviewTouchSounds();
+            };
+            item.issue = document.createElement('span');
+            item.issue.setAttribute('role', 'status');
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Bỏ file';
+            remove.onclick = () => {
+                touchSounds = touchSounds.filter(entry => entry !== item);
+                renderTouchSounds();
+            };
+            row.append(name, item.select, item.issue, remove);
+            list.append(row);
+        }
+        reviewTouchSounds();
+    }
+
+    $('touchSoundFiles').addEventListener('change', event => {
+        touchSounds = Array.from(event.target.files, file => ({
+            file, key: faceGifKeyFromFilename(file.name) || ''
+        }));
+        renderTouchSounds();
+        say('touchSoundStatus', touchSounds.length ? 'Kiểm tra mapping rồi bấm Lưu.' : '');
+    });
+
+    $('saveTouchSounds').addEventListener('click', async () => {
+        for (const {file} of touchSounds) {
+            if (!/\.mp3$/i.test(file.name) || file.size === 0 || file.size > 1048576) {
+                say('touchSoundStatus', file.name + ': cần file MP3 từ 1 byte đến 1 MiB.');
+                return;
+            }
+        }
+        const controls = $('touchSoundControls');
+        const root = '/robot/sounds/touch';
+        const storageUrl = (op, path) => '/api/storage?' + new URLSearchParams({op, path});
+        controls.disabled = true;
+        let saved = 0;
+        let activePath = '';
+        try {
+            for (const path of ['/robot', '/robot/sounds', root]) {
+                const response = await fetch(storageUrl('mkdir', path), {method:'POST'});
+                if (!response.ok && response.status !== 409)
+                    throw Error((await response.json()).error || 'Không tạo được thư mục âm báo.');
+            }
+            for (const {file, key} of touchSounds) {
+                activePath = root + '/' + key + '.mp3';
+                say('touchSoundStatus', 'Đang lưu ' + (saved + 1) + '/' + touchSounds.length + ': ' + file.name);
+                const query = new URLSearchParams({path:activePath, offset:0, total:file.size, replace:'touch_sound'});
+                await json('/api/storage/upload?' + query, {
+                    method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:file
+                });
+                activePath = '';
+                saved++;
+            }
+            touchSounds = [];
+            $('touchSoundFiles').value = '';
+            renderTouchSounds();
+            say('touchSoundStatus', 'Đã lưu ' + saved + ' âm báo.', true);
+        } catch (error) {
+            if (activePath) {
+                try { await fetch(storageUrl('abort_upload', activePath), {method:'POST'}); }
+                catch (_) {}
+            }
+            say('touchSoundStatus', 'Đã lưu ' + saved + ' file. ' + error.message);
+        } finally {
+            controls.disabled = false;
+        }
+    });
+
 
     window.addEventListener('beforeunload',()=>{if(logSocket)logSocket.close()});
 </script>

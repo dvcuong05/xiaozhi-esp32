@@ -71,7 +71,7 @@ Phần mở rộng OLED và touch mặc định tắt trong NVS `robot_ext`. C�
 Sơ đồ đấu dây hiện tại: [`PNG`](docs/circuit_diagram.png), [`SVG`](docs/circuit_diagram.svg), cập nhật ngày 15/11/2026 (OLED SDA1/SCL2, nguồn D1 3,3 V, LED Edison GPIO19). Bản trực tuyến tham khảo tại https://app.cirkitdesigner.com/project/68109f8c-2d1c-428a-bdca-f183fb424fa7. Sơ đồ trong repo là tham chiếu đấu dây hiện tại và có minh họa OLED SSD1306; OLED là ngoại vi tùy chọn, firmware không khởi tạo hay chiếm GPIO khi chưa bật và gán chân. Firmware giả định motor A ở bên trái, motor B ở bên phải; sơ đồ mạch chỉ cho biết cặp dây, không xác nhận vị trí thực tế trên thân robot. Motor B đảo chiều theo mặc định để hai bánh cùng tiến khi bấm Forward. Nếu lắp motor trái/phải khác giả định, dùng hai ô Reverse trên web để hiệu chỉnh. Không đổi GPIO của board hiện có chỉ để hỗ trợ phần cứng khác; board identity ảnh hưởng OTA.
 
 Phần hướng dẫn chạm dưới đây chỉ áp dụng khi đã bật TTP223 và gán GPIO trong Kconfig.
-TTP223 dùng ngõ ra trực tiếp (chạm thì LED sáng, thả thì tắt). Khi bảng Bluetooth đang hiển thị, chạm đơn chọn loa tiếp theo theo vòng, chạm đôi kết nối loa đang chọn hoặc quét lại khi danh sách trống; giữ chạm đóng bảng đồng thời dừng motor. Các thao tác bên dưới áp dụng ngoài bảng Bluetooth. Chạm đơn khi robot rảnh lần lượt chọn biểu cảm vui, tinh nghịch, ngạc nhiên và cười kèm âm báo ngắn; biểu cảm được lưu làm gương mặt idle trong NVS nên không tự trở về mặt cũ sau vài giây và vẫn giữ sau khi khởi động lại. Không chạy bánh xe. Khi phát danh sách album/ca sĩ từ SD, chạm đơn chuyển ngay sang bài kế trong cùng danh sách; chạm đơn khi phát track riêng, nhạc online hoặc radio không đổi bài. Chạm đôi khi rảnh bắt đầu hội thoại như nút BOOT; chạm đôi lần nữa khi đang nghe sẽ gửi lệnh dừng nghe và kết thúc phiên về trạng thái chờ. Chạm đôi khi robot đang nói sẽ ngắt lời và chuyển sang nghe thủ công. Khi đang phát nhạc online/SD hoặc radio, chạm đôi dừng player tương ứng và đưa robot về `idle`. Chạm đôi ở các trạng thái khác không làm gì. Nhấn giữ 1,2 giây dừng motor ngay, kể cả routine hoặc nhịp chuyển động cảm xúc; không dừng nhạc hay đổi bài. Thư viện nút bấm lọc nhiễu và chờ 350 ms để phân biệt chạm đơn/chạm đôi. Khi robot khởi động, chạm đơn/đôi không điều khiển player hay thay đổi màn hình. Việc dừng motor vẫn có hiệu lực ở mọi trạng thái.
+TTP223 dùng ngõ ra trực tiếp (chạm thì LED sáng, thả thì tắt). Khi bảng Bluetooth đang hiển thị, chạm đơn chọn loa tiếp theo theo vòng, chạm đôi kết nối loa đang chọn hoặc quét lại khi danh sách trống; giữ chạm đóng bảng đồng thời dừng motor. Các thao tác bên dưới áp dụng ngoài bảng Bluetooth. Chạm đơn khi robot rảnh chuyển qua vòng 21 biểu cảm và phát âm báo tương ứng. Biểu cảm idle được lưu trong NVS; ô Đang nói chỉ hiện thử trong 5 giây rồi trả lại mặt idle. Không chạy bánh xe. Khi phát danh sách album/ca sĩ từ SD, chạm đơn chuyển ngay sang bài kế trong cùng danh sách; chạm đơn khi phát track riêng, nhạc online hoặc radio không đổi bài. Chạm đôi khi rảnh bắt đầu hội thoại như nút BOOT; chạm đôi lần nữa khi đang nghe sẽ gửi lệnh dừng nghe và kết thúc phiên về trạng thái chờ. Chạm đôi khi robot đang nói sẽ ngắt lời và chuyển sang nghe thủ công. Khi đang phát nhạc online/SD hoặc radio, chạm đôi dừng player tương ứng và đưa robot về `idle`. Chạm đôi ở các trạng thái khác không làm gì. Nhấn giữ 1,2 giây dừng motor ngay, kể cả routine hoặc nhịp chuyển động cảm xúc; không dừng nhạc hay đổi bài. Thư viện nút bấm lọc nhiễu và chờ 350 ms để phân biệt chạm đơn/chạm đôi. Khi robot khởi động, chạm đơn/đôi không điều khiển player hay thay đổi màn hình. Việc dừng motor vẫn có hiệu lực ở mọi trạng thái.
 
 #### Giả lập thao tác chạm
 
@@ -81,16 +81,21 @@ gắn hoặc chưa bật cảm biến trong phần mở rộng.
 
 #### Âm báo chạm tùy chọn
 
-Trên microSD, tạo thư mục `/robot/sounds/touch/` và chép các đoạn MP3 ngắn.
+Mở **Dashboard → Âm thanh → Âm báo theo biểu cảm**.
 
-| Biểu cảm khi chạm đơn lúc rảnh | Tên file |
-| --- | --- |
-| Vui | `happy.mp3` |
-| Tinh nghịch | `playful.mp3` |
-| Ngạc nhiên | `surprised.mp3` |
-| Cười | `laugh.mp3` |
+1. Chọn nhiều file MP3 (tối đa 1 MiB mỗi file). Dùng tên biểu cảm như
+   `Vui.mp3`, `happy.mp3` hoặc `Ngạc nhiên.mp3` để web tự gán.
+2. Chọn lại ô cho tên chưa nhận diện. Nếu hai file cùng một ô, đổi mapping
+   hoặc bỏ bớt file trước khi lưu.
+3. Bấm **Lưu âm báo vào thẻ**. Web tạo thư mục `/robot/sounds/touch/`
+   và lưu từng file theo tên chuẩn, ví dụ `happy.mp3`. Ô đã có file sẽ
+   được thay sau khi file mới tải xong. Nếu cả lô bị gián đoạn, các file đã báo
+   lưu thành công vẫn ở trên thẻ.
 
-Có thể cài từng file riêng. Robot dùng âm báo tích hợp khi thiếu thẻ hoặc không mở được file tương ứng.
+Có thể cài từng file riêng. Robot dùng âm báo tích hợp khi thiếu thẻ hoặc
+không mở được file tương ứng. Ô Đang nói dùng để thử phản hồi chạm, không
+phát thêm âm báo trong lúc trợ lý đang nói.
+
 Khi phát âm báo chạm, TFT tiếp tục hiện biểu cảm mà không mở visualizer.
 
 

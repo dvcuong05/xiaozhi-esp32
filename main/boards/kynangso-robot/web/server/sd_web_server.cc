@@ -871,7 +871,10 @@ esp_err_t SdWebServer::HandleRequest(httpd_req_t* req, bool& body_consumed) {
             received += bytes;
         }
         body_consumed = true;
-        return Reply(req, storage_.Upload(path, offset, total, chunk.get(), req->content_len));
+        const bool replace_touch_sound =
+            Parameter(query.data(), "replace", value) && value == "touch_sound";
+        return Reply(req, storage_.Upload(path, offset, total, chunk.get(), req->content_len,
+                                          replace_touch_sound));
     }
     if (op == "mkdir")
         return Reply(req, storage_.MakeDirectory(path));

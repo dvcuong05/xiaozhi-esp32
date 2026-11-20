@@ -474,9 +474,11 @@ WebServer* GetServer(httpd_req_t* req) { return static_cast<WebServer*>(req->use
 
 }  // namespace
 
-WebServer::WebServer(kynangso::RobotController& controller, kynangso::RobotTvController& tv)
+WebServer::WebServer(kynangso::RobotController& controller, kynangso::RobotTvController& tv,
+                     TouchHandler touch_handler)
     : server_(nullptr),
       controller_(controller),
+      touch_handler_(std::move(touch_handler)),
       log_stream_(std::make_unique<WebServerLogStream>()),
       sd_web_(std::make_unique<kynangso::SdWebServer>(controller.Storage())),
       tv_web_(std::make_unique<kynangso::TvWebServer>(tv)) {}
@@ -546,6 +548,7 @@ bool WebServer::Start(int port) {
         {"/api/radio/status", HTTP_GET, ApiRadioStatusHandler, this},
         {"/api/prompt", HTTP_POST, ApiPromptHandler, this},
         {"/api/prompt_status", HTTP_GET, ApiPromptStatusHandler, this},
+        {"/api/touch", HTTP_POST, ApiTouchHandler, this},
         {"/api/move", HTTP_POST, ApiMoveHandler, this},
         {"/api/stop", HTTP_POST, ApiStopHandler, this},
         {"/api/routine", HTTP_POST, ApiRoutineHandler, this},
@@ -1055,6 +1058,30 @@ esp_err_t WebServer::ApiPromptStatusHandler(httpd_req_t* req) {
         cJSON_AddStringToObject(response, "status", GetServer(req)->controller_.WebPromptStatus());
     }
     return SendJson(req, response);
+}
+
+esp_err_t WebServer::ApiTouchHandler(httpd_req_t* req) {
+    auto* server = GetServer(req);
+    if (!server || !server->touch_handler_) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Touch unavailable");
+    }
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(ParseBody(req), cJSON_Delete);
+    if (!root) {
+        return ESP_FAIL;
+    }
+    const char* gesture =
+        cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root.get(), "gesture"));
+    if (gesture && std::string_view(gesture) == "tap") {
+        server->touch_handler_(TouchGesture::Tap);
+    } else if (gesture && std::string_view(gesture) == "double_tap") {
+        server->touch_handler_(TouchGesture::DoubleTap);
+    } else if (gesture && std::string_view(gesture) == "hold") {
+        server->touch_handler_(TouchGesture::Hold);
+    } else {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid touch gesture");
+    }
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
 }
 
 esp_err_t WebServer::ApiMoveHandler(httpd_req_t* req) {

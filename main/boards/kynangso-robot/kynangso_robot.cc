@@ -275,110 +275,116 @@ private:
                 true, 1200, 350);
             // The button component waits for the double-click window before emitting
             // a single click. Keep playlist/player changes on the application task.
-            touch_button_->OnClick([this]() {
-                if (controller_ && controller_->HandleBluetoothButton(1))
-                    return;
-                Application::GetInstance().Schedule([this]() {
-                    if (controller_ && controller_->TimeService().DismissAlert())
-                        return;
-                    auto& app = Application::GetInstance();
-                    if (app.GetDeviceState() == kDeviceStateNotifying) {
-                        const auto playback = app.GetLocalMediaPlaybackStatus();
-                        if (!playback.active)
-                            return;
-                        std::shared_ptr<SdMusicPlaylistSession> playlist;
-                        {
-                            std::lock_guard<std::mutex> lock(sd_playlist_mutex_);
-                            playlist = sd_playlist_.lock();
-                        }
-                        if (playlist && playlist->SkipNext(playback.metadata.source_path))
-                            ESP_LOGI(TAG, "Touch skipped to the next SD playlist track");
-                        return;
-                    }
-                    if (app.GetDeviceState() != kDeviceStateIdle || controller_ == nullptr) {
-                        return;
-                    }
-                    static constexpr int kReactions[] = {1, 15, 4,
-                                                         8};  // happy, playful, surprised, laugh
-                    auto config = controller_->GetFaceConfig();
-                    size_t next_reaction = 0;
-                    for (size_t i = 0; i < sizeof(kReactions) / sizeof(kReactions[0]); ++i) {
-                        if (kReactions[i] == config.idle_emotion) {
-                            next_reaction = (i + 1) % (sizeof(kReactions) / sizeof(kReactions[0]));
-                            break;
-                        }
-                    }
-                    config.idle_emotion = kReactions[next_reaction];
-                    if (!controller_->ConfigureFace(config)) {
-                        ESP_LOGW(TAG, "Khong the luu bieu cam mac dinh tu cam bien cham");
-                        return;
-                    }
-                    static constexpr const char* kReactionSounds[] = {
-                        "/robot/sounds/touch/happy.mp3",
-                        "/robot/sounds/touch/playful.mp3",
-                        "/robot/sounds/touch/surprised.mp3",
-                        "/robot/sounds/touch/laugh.mp3",
-                    };
-                    static_assert(std::size(kReactions) == std::size(kReactionSounds));
-                    const char* path = kReactionSounds[next_reaction];
-                    NotifyPlayer::InputFactory input;
-                    if (!sd_storage_.CreateAudioInput(path, input)) {
-                        app.PlaySound(Lang::Sounds::OGG_POPUP);
-                        return;
-                    }
-                    MediaPlaybackMetadata metadata;
-                    metadata.title = "Âm báo chạm";
-                    metadata.source_path = path;
-                    metadata.preserve_display = true;
-                    app.RequestLocalMedia(std::move(metadata), std::move(input));
-                });
-            });
+            touch_button_->OnClick([this]() { HandleTouchTap(); });
 
-            touch_button_->OnDoubleClick([this]() {
-                if (controller_ && controller_->HandleBluetoothButton(0)) return;
-                if (controller_ && controller_->TimeService().DismissAlert())
-                    return;
-                auto& app = Application::GetInstance();
-                const auto state = app.GetDeviceState();
-                if (live_tv_ && live_tv_->IsActive()) {
-                    live_tv_->Stop();
-                    return;
-                }
-                if (state == kDeviceStateRadio) {
-                    ClearSdPlaylist();
-                    app.RequestStopRadio();
-                    return;
-                }
-                if (state == kDeviceStateNotifying) {
-                    // Stops online or local media only; RequestStopMedia leaves
-                    // unrelated notification sounds alone.
-                    ClearSdPlaylist();
-                    app.RequestStopMedia();
-                    return;
-                }
-                app.Schedule([]() {
-                    auto& app = Application::GetInstance();
-                    const auto state = app.GetDeviceState();
-                    if (state == kDeviceStateIdle) {
-                        app.ToggleChatState();
-                    } else if (state == kDeviceStateListening) {
-                        app.StopListening();
-                    } else if (state == kDeviceStateSpeaking) {
-                        app.StartListening();
-                    }
-                });
-            });
+            touch_button_->OnDoubleClick([this]() { HandleTouchDoubleTap(); });
 
-            touch_button_->OnLongPress([this]() {
-                // Stop the wheels immediately, including an active routine or an
-                // emotion pulse. Do not route this safety action through the UI queue.
-                if (drive_ != nullptr) {
-                    drive_->Stop();
-                }
-                if (controller_)
-                    controller_->HandleBluetoothButton(2);
-            });
+            touch_button_->OnLongPress([this]() { HandleTouchHold(); });
         }
+    }
+
+    void HandleTouchTap() {
+        if (controller_ && controller_->HandleBluetoothButton(1))
+            return;
+        Application::GetInstance().Schedule([this]() {
+            if (controller_ && controller_->TimeService().DismissAlert())
+                return;
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateNotifying) {
+                const auto playback = app.GetLocalMediaPlaybackStatus();
+                if (!playback.active)
+                    return;
+                std::shared_ptr<SdMusicPlaylistSession> playlist;
+                {
+                    std::lock_guard<std::mutex> lock(sd_playlist_mutex_);
+                    playlist = sd_playlist_.lock();
+                }
+                if (playlist && playlist->SkipNext(playback.metadata.source_path))
+                    ESP_LOGI(TAG, "Touch skipped to the next SD playlist track");
+                return;
+            }
+            if (app.GetDeviceState() != kDeviceStateIdle || controller_ == nullptr) {
+                return;
+            }
+            static constexpr int kReactions[] = {1, 15, 4, 8};  // happy, playful, surprised, laugh
+            auto config = controller_->GetFaceConfig();
+            size_t next_reaction = 0;
+            for (size_t i = 0; i < sizeof(kReactions) / sizeof(kReactions[0]); ++i) {
+                if (kReactions[i] == config.idle_emotion) {
+                    next_reaction = (i + 1) % (sizeof(kReactions) / sizeof(kReactions[0]));
+                    break;
+                }
+            }
+            config.idle_emotion = kReactions[next_reaction];
+            if (!controller_->ConfigureFace(config)) {
+                ESP_LOGW(TAG, "Khong the luu bieu cam mac dinh tu cam bien cham");
+                return;
+            }
+            static constexpr const char* kReactionSounds[] = {
+                "/robot/sounds/touch/happy.mp3",
+                "/robot/sounds/touch/playful.mp3",
+                "/robot/sounds/touch/surprised.mp3",
+                "/robot/sounds/touch/laugh.mp3",
+            };
+            static_assert(std::size(kReactions) == std::size(kReactionSounds));
+            const char* path = kReactionSounds[next_reaction];
+            NotifyPlayer::InputFactory input;
+            if (!sd_storage_.CreateAudioInput(path, input)) {
+                app.PlaySound(Lang::Sounds::OGG_POPUP);
+                return;
+            }
+            MediaPlaybackMetadata metadata;
+            metadata.title = "Âm báo chạm";
+            metadata.source_path = path;
+            metadata.preserve_display = true;
+            app.RequestLocalMedia(std::move(metadata), std::move(input));
+        });
+    }
+
+    void HandleTouchDoubleTap() {
+        if (controller_ && controller_->HandleBluetoothButton(0))
+            return;
+        if (controller_ && controller_->TimeService().DismissAlert())
+            return;
+        auto& app = Application::GetInstance();
+        const auto state = app.GetDeviceState();
+        if (live_tv_ && live_tv_->IsActive()) {
+            live_tv_->Stop();
+            return;
+        }
+        if (state == kDeviceStateRadio) {
+            ClearSdPlaylist();
+            app.RequestStopRadio();
+            return;
+        }
+        if (state == kDeviceStateNotifying) {
+            // Stops online or local media only; RequestStopMedia leaves
+            // unrelated notification sounds alone.
+            ClearSdPlaylist();
+            app.RequestStopMedia();
+            return;
+        }
+        app.Schedule([]() {
+            auto& app = Application::GetInstance();
+            const auto state = app.GetDeviceState();
+            if (state == kDeviceStateIdle) {
+                app.ToggleChatState();
+            } else if (state == kDeviceStateListening) {
+                app.StopListening();
+            } else if (state == kDeviceStateSpeaking) {
+                app.StartListening();
+            }
+        });
+    }
+
+    void HandleTouchHold() {
+        // Stop the wheels immediately, including an active routine or an
+        // emotion pulse. Do not route this safety action through the UI queue.
+        if (drive_ != nullptr) {
+            drive_->Stop();
+        }
+        if (controller_)
+            controller_->HandleBluetoothButton(2);
     }
 
     void SetSdPlaylist(const std::shared_ptr<SdMusicPlaylistSession>& playlist) {
@@ -1036,7 +1042,20 @@ public:
 
         // Create web server (start it when WiFi connects)
         ESP_LOGI(TAG, "Dang tao web server");
-        web_server_ = new WebServer(*controller_, *tv_controller_);
+        web_server_ =
+            new WebServer(*controller_, *tv_controller_, [this](WebServer::TouchGesture gesture) {
+                switch (gesture) {
+                    case WebServer::TouchGesture::Tap:
+                        HandleTouchTap();
+                        break;
+                    case WebServer::TouchGesture::DoubleTap:
+                        HandleTouchDoubleTap();
+                        break;
+                    case WebServer::TouchGesture::Hold:
+                        HandleTouchHold();
+                        break;
+                }
+            });
         tv_controller_->SetBeforePlay([this]() {
             web_server_->StopSdSlideshow();
             ClearSdPlaylist();

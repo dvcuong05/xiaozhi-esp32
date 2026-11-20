@@ -113,6 +113,16 @@ static constexpr char kIndexHtml[] =
         <section class="feature-group" id="diagnostics">
             <div class="group-head"><div><span class="group-kicker">06 · Hệ thống</span><h2>Chẩn đoán</h2><p>Chọn lưu sự kiện offline trên thẻ hoặc xem console trực tiếp.</p></div><span class="group-count">Chỉ hoạt động khi bật</span></div>
             <div class="group-grid">
+                <article class="card wide">
+                    <h2>Giả lập cảm biến chạm</h2>
+                    <p>Thử thao tác trên robot mà không cần cắm TTP223. Chạm đôi có thể mở hội thoại hoặc dừng nội dung đang phát. Giữ chạm dừng motor.</p>
+                    <fieldset id="touchControls" style="border:0;padding:0;margin:0">
+                        <button type="button" onclick="simulateTouch('tap')">Chạm</button>
+                        <button type="button" onclick="simulateTouch('double_tap')">Chạm đôi</button>
+                        <button type="button" onclick="simulateTouch('hold')">Giữ chạm</button>
+                    </fieldset>
+                    <div id="touchStatus" class="statusline" role="status"></div>
+                </article>
                 <article class="card wide"><div class="card-head"><div><h2>Nhật ký chẩn đoán offline</h2><p>Lưu một số sự kiện firmware vào microSD để xem lại khi robot gặp sự cố.</p></div><span class="tag">MICROSD · TÙY CHỌN</span></div><label class="check"><input id="offlineDiagnosticsEnabled" type="checkbox"> Bật lưu sự kiện hệ thống</label><div class="row" style="margin-top:10px"><button class="primary" onclick="saveOfflineDiagnostics()">Lưu lựa chọn</button><span id="offlineDiagnosticsStatus" class="statusline" style="flex:1;margin:0">Đang tải trạng thái…</span></div><p class="mini-note">Chỉ ghi mã sự kiện và mã lỗi; không ghi âm, nội dung hội thoại hay gửi dữ liệu ra mạng. Giới hạn tối đa 64 KiB, tự xoay vòng và dọn log quá 7 ngày. File nằm trong /robot/logs/.</p></article>
                 <article class="card wide"><div class="card-head"><div><h2>Console robot</h2><p>Khi tắt, firmware không giữ bộ đệm và không gửi log qua web.</p></div><span class="tag">OPT-IN</span></div><div class="console-actions"><button id="logToggle" class="primary" onclick="toggleLogs()">Bật xem console</button><button class="ghost" onclick="clearLogs()">Xóa màn hình</button><span id="logStatus" class="statusline" style="margin:0">Đang tắt.</span></div><pre id="consoleLog" class="console" aria-live="polite"></pre><p class="mini-note">Chỉ hiện log phát sinh từ lúc kết nối; tự ngắt khi rời trang.</p></article>
             </div>
@@ -177,6 +187,18 @@ static constexpr char kIndexHtml[] =
     async function poll(){try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
     function updateMotionLimit(){const delayMs=Number($('delay').value),stepsInput=$('steps'),note=$('motionLimitNote');if(!Number.isInteger(delayMs)||delayMs<1||delayMs>100){note.textContent='Thời gian mỗi đơn vị phải từ 1 đến 100 ms.';return null}const maxSteps=Math.floor(10000/delayMs),requested=Number(stepsInput.value);if(!Number.isInteger(requested)||requested<1){note.textContent='Độ dài lệnh phải là số nguyên dương.';return null}const limited=requested>maxSteps,steps=limited?maxSteps:requested;if(limited)stepsInput.value=String(steps);stepsInput.max=String(maxSteps);note.textContent=limited?'Đã giới hạn từ '+requested+' xuống '+steps+' đơn vị để không vượt quá 10 giây. Lưu cấu hình motor để ghi lại.':'Thời lượng ước tính: '+(steps*delayMs)+' ms · tối đa '+maxSteps+' đơn vị ở mức này (10 giây).';return {steps,delay_ms:delayMs,limited}}
     $('steps').addEventListener('input',updateMotionLimit);$('delay').addEventListener('input',updateMotionLimit);
+    async function simulateTouch(gesture) {
+        const controls = $('touchControls');
+        controls.disabled = true;
+        try {
+            await json('/api/touch', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({gesture})});
+            say('touchStatus', 'Robot đã nhận thao tác giả lập.', true);
+        } catch (error) {
+            say('touchStatus', error.message);
+        } finally {
+            controls.disabled = false;
+        }
+    }
     async function move(direction){const command=updateMotionLimit();if(!command){say('moveStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}say('moveStatus','Đang chạy '+direction+' · khoảng '+(command.steps*command.delay_ms)+' ms...');try{const d=await json('/api/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({direction,steps:command.steps,delay_ms:command.delay_ms})});say('moveStatus',d.result||'Đã chạy',true)}catch(e){say('moveStatus',e.message)}}
     async function runRoutine(routine){say('routineStatus','Đang chạy '+routine+'...');try{const d=await json('/api/routine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({routine})});say('routineStatus',d.result||'Đã bắt đầu',true)}catch(e){say('routineStatus',e.message)}}
     async function stopRobot(){try{const d=await json('/api/stop',{method:'POST'});say('moveStatus',d.result||'Đã dừng',true)}catch(e){say('moveStatus',e.message)}}

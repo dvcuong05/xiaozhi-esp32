@@ -5,6 +5,7 @@
 #include <esp_http_server.h>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -19,7 +20,10 @@ class WebServerLogStream;
 
 class WebServer {
 public:
-    WebServer(kynangso::RobotController& controller, kynangso::RobotTvController& tv);
+    enum class TouchGesture { Tap, DoubleTap, Hold };
+    using TouchHandler = std::function<void(TouchGesture)>;
+    WebServer(kynangso::RobotController& controller, kynangso::RobotTvController& tv,
+              TouchHandler touch_handler);
     ~WebServer();
 
     bool Start(int port = 80);
@@ -42,6 +46,7 @@ private:
     static esp_err_t ApiRadioStatusHandler(httpd_req_t* req);
     static esp_err_t ApiPromptHandler(httpd_req_t* req);
     static esp_err_t ApiPromptStatusHandler(httpd_req_t* req);
+    static esp_err_t ApiTouchHandler(httpd_req_t* req);
     static esp_err_t ApiMoveHandler(httpd_req_t* req);
     static esp_err_t ApiStopHandler(httpd_req_t* req);
     static esp_err_t ApiRoutineHandler(httpd_req_t* req);
@@ -74,6 +79,7 @@ private:
 
     httpd_handle_t server_;
     kynangso::RobotController& controller_;
+    TouchHandler touch_handler_;
     std::unique_ptr<WebServerLogStream> log_stream_;
     std::unique_ptr<kynangso::SdWebServer> sd_web_;
     std::unique_ptr<kynangso::TvWebServer> tv_web_;

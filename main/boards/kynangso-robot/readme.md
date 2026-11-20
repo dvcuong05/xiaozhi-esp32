@@ -73,6 +73,12 @@ Sơ đồ đấu dây hiện tại: [`PNG`](docs/circuit_diagram.png), [`SVG`](d
 Phần hướng dẫn chạm dưới đây chỉ áp dụng khi đã bật TTP223 và gán GPIO trong Kconfig.
 TTP223 dùng ngõ ra trực tiếp (chạm thì LED sáng, thả thì tắt). Khi bảng Bluetooth đang hiển thị, chạm đơn chọn loa tiếp theo theo vòng, chạm đôi kết nối loa đang chọn hoặc quét lại khi danh sách trống; giữ chạm đóng bảng đồng thời dừng motor. Các thao tác bên dưới áp dụng ngoài bảng Bluetooth. Chạm đơn khi robot rảnh lần lượt chọn biểu cảm vui, tinh nghịch, ngạc nhiên và cười kèm âm báo ngắn; biểu cảm được lưu làm gương mặt idle trong NVS nên không tự trở về mặt cũ sau vài giây và vẫn giữ sau khi khởi động lại. Không chạy bánh xe. Khi phát danh sách album/ca sĩ từ SD, chạm đơn chuyển ngay sang bài kế trong cùng danh sách; chạm đơn khi phát track riêng, nhạc online hoặc radio không đổi bài. Chạm đôi khi rảnh bắt đầu hội thoại như nút BOOT; chạm đôi lần nữa khi đang nghe sẽ gửi lệnh dừng nghe và kết thúc phiên về trạng thái chờ. Chạm đôi khi robot đang nói sẽ ngắt lời và chuyển sang nghe thủ công. Khi đang phát nhạc online/SD hoặc radio, chạm đôi dừng player tương ứng và đưa robot về `idle`. Chạm đôi ở các trạng thái khác không làm gì. Nhấn giữ 1,2 giây dừng motor ngay, kể cả routine hoặc nhịp chuyển động cảm xúc; không dừng nhạc hay đổi bài. Thư viện nút bấm lọc nhiễu và chờ 350 ms để phân biệt chạm đơn/chạm đôi. Khi robot khởi động, chạm đơn/đôi không điều khiển player hay thay đổi màn hình. Việc dừng motor vẫn có hiệu lực ở mọi trạng thái.
 
+#### Giả lập thao tác chạm
+
+Trên Dashboard, mở **Chẩn đoán → Giả lập cảm biến chạm** và chọn **Chạm**,
+**Chạm đôi** hoặc **Giữ chạm**. Robot xử lý như khi dùng TTP223, kể cả khi chưa
+gắn hoặc chưa bật cảm biến trong phần mở rộng.
+
 #### Âm báo chạm tùy chọn
 
 Trên microSD, tạo thư mục `/robot/sounds/touch/` và chép các đoạn MP3 ngắn.

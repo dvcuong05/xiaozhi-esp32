@@ -12,6 +12,8 @@
 #include "web/ui/robot_time_web_ui.h"
 #include "web/ui/web_ui.h"
 
+#include <lwip/sockets.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -1208,6 +1210,14 @@ esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
     if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK ||
         httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin)) != ESP_OK ||
         std::string(origin) != std::string("http://") + host) {
+        return ESP_FAIL;
+    }
+    // ESP-IDF writes the WebSocket header and the tiny acknowledgement in
+    // separate sends. Do not let Nagle hold the payload for a TCP ACK.
+    const int no_delay = 1;
+    if (setsockopt(httpd_req_to_sockfd(req), IPPROTO_TCP, TCP_NODELAY,
+                   &no_delay, sizeof(no_delay)) != 0) {
+        ESP_LOGW(TAG, "Joystick WebSocket: cannot set TCP_NODELAY");
         return ESP_FAIL;
     }
     return ESP_OK;

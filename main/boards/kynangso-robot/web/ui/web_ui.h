@@ -265,12 +265,12 @@ static constexpr char kIndexHtml[] =
         joystickStopPending = request;
         return request;
     }
-    function releaseJoystick() {
+    function releaseJoystick(message = 'Đã nhả joystick.') {
         if (joystickPointer === null) return;
         joystickPointer = null;
         clearInterval(joystickTimer);
         joystickStick.style.transform = 'translate(-50%,-50%)';
-        say('moveStatus', 'Đã nhả joystick.');
+        say('moveStatus', message);
         void joystickStop();
     }
     function positionJoystick(event) {
@@ -307,21 +307,24 @@ static constexpr char kIndexHtml[] =
             if (!response.ok) {
                 const status = response.status;
                 void response.body?.cancel().catch(() => {});
-                releaseJoystick();
-                say('moveStatus', 'Robot từ chối lệnh joystick (HTTP ' + status + ').');
+                releaseJoystick('Robot từ chối lệnh joystick (HTTP ' + status + ').');
                 return;
             }
             await response.text();
         } catch (error) {
-            releaseJoystick();
-            say('moveStatus', 'Mất điều khiển. Hãy thả tay rồi thử lại.');
+            releaseJoystick(error.name === 'TimeoutError'
+                ? 'Robot không phản hồi lệnh joystick trong 500 ms.'
+                : 'Kết nối gửi lệnh joystick bị ngắt.');
         } finally {
             if (joystickPointer === null) await joystickStop();
             joystickBusy = false;
         }
     }
+    joystick.addEventListener('contextmenu', event => event.preventDefault());
+    joystick.addEventListener('dragstart', event => event.preventDefault());
     joystick.addEventListener('pointerdown', event => {
         if (event.button !== 0 || joystickPointer !== null || joystickBusy || joystickStopPending) return;
+        event.preventDefault();
         joystickPointer = event.pointerId;
         joystick.setPointerCapture(event.pointerId);
         positionJoystick(event);
@@ -332,14 +335,19 @@ static constexpr char kIndexHtml[] =
     joystick.addEventListener('pointermove', event => {
         if (event.pointerId === joystickPointer) positionJoystick(event);
     });
-    for (const name of ['pointerup','pointercancel','lostpointercapture'])
+    const joystickEndMessages = {
+        pointerup: 'Đã nhả joystick.',
+        pointercancel: 'Trình duyệt đã hủy thao tác kéo joystick.',
+        lostpointercapture: 'Joystick mất theo dõi thao tác kéo.'
+    };
+    for (const [name, message] of Object.entries(joystickEndMessages))
         joystick.addEventListener(name, event => {
-            if (event.pointerId === joystickPointer) releaseJoystick();
+            if (event.pointerId === joystickPointer) releaseJoystick(message);
         });
-    window.addEventListener('blur', releaseJoystick);
-    window.addEventListener('pagehide', releaseJoystick);
+    window.addEventListener('blur', () => releaseJoystick('Cửa sổ mất tiêu điểm.'));
+    window.addEventListener('pagehide', () => releaseJoystick('Đã rời trang điều khiển.'));
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) releaseJoystick();
+        if (document.hidden) releaseJoystick('Trang điều khiển đã bị ẩn.');
     });
     async function runRoutine(routine){say('routineStatus','Đang chạy '+routine+'...');try{const d=await json('/api/routine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({routine})});say('routineStatus',d.result||'Đã bắt đầu',true)}catch(e){say('routineStatus',e.message)}}
     async function stopRobot(){releaseJoystick();try{await json('/api/stop',{method:'POST'});say('routineStatus','Đã dừng hành vi.',true)}catch(e){say('routineStatus',e.message)}}

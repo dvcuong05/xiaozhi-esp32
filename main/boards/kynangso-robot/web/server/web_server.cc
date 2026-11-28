@@ -1210,6 +1210,12 @@ esp_err_t WebServer::ApiJoystickHandler(httpd_req_t* req) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid joystick axes");
     if (!server->controller_.DriveJoystick(x, y))
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Motor unavailable");
+    char ack[6] = {};
+    if (httpd_req_get_hdr_value_str(req, "X-Joystick-Ack", ack, sizeof(ack)) == ESP_OK &&
+        std::strcmp(ack, "empty") == 0) {
+        httpd_resp_set_status(req, "204 No Content");
+        return httpd_resp_send(req, nullptr, 0);
+    }
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");
 }

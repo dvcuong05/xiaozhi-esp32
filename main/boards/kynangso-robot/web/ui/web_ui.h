@@ -236,7 +236,7 @@ static constexpr char kIndexHtml[] =
         try{const d=await json('/api/qr_config');$('qr_payload').value=d.payload||'';$('qr_caption').value=d.caption||'';say('qrStatus',d.valid?(d.source==='custom'?'Đang dùng QR tùy chỉnh':'Đang dùng bitmap ngân hàng cũ'):'Cấu hình QR lỗi: lưu lại trước khi dùng',!!d.valid)}catch(e){say('qrStatus',e.message)}
         poll();
     }
-    async function poll(){try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';showLocalAddress(d.local_hostname);$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
+    async function poll(){if(joystickPointer!==null){setTimeout(poll,2500);return}try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';showLocalAddress(d.local_hostname);$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
     function updateMotionLimit(){const delayMs=Number($('delay').value),stepsInput=$('steps'),note=$('motionLimitNote');if(!Number.isInteger(delayMs)||delayMs<1||delayMs>100){note.textContent='Thời gian mỗi đơn vị phải từ 1 đến 100 ms.';return null}const maxSteps=Math.floor(10000/delayMs),requested=Number(stepsInput.value);if(!Number.isInteger(requested)||requested<1){note.textContent='Độ dài lệnh phải là số nguyên dương.';return null}const limited=requested>maxSteps,steps=limited?maxSteps:requested;if(limited)stepsInput.value=String(steps);stepsInput.max=String(maxSteps);note.textContent=limited?'Đã giới hạn từ '+requested+' xuống '+steps+' đơn vị để không vượt quá 10 giây. Lưu cấu hình motor để ghi lại.':'Thời lượng ước tính: '+(steps*delayMs)+' ms · tối đa '+maxSteps+' đơn vị ở mức này (10 giây).';return {steps,delay_ms:delayMs,limited}}
     $('steps').addEventListener('input',updateMotionLimit);$('delay').addEventListener('input',updateMotionLimit);
     async function simulateTouch(gesture) {
@@ -291,7 +291,7 @@ static constexpr char kIndexHtml[] =
         const started = performance.now();
         try {
             const send = () => fetch('/api/joystick', {
-                method:'POST', headers:{'Content-Type':'application/json'},
+                method:'POST', headers:{'Content-Type':'application/json', 'X-Joystick-Ack':'empty'},
                 body:JSON.stringify({x:joystickX,y:joystickY}),
                 signal:AbortSignal.timeout(500)
             });

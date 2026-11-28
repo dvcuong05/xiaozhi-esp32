@@ -173,6 +173,19 @@ private:
     std::weak_ptr<SdMusicPlaylistSession> sd_playlist_;
     std::unique_ptr<kynangso::RobotController> controller_;
     WebServer* web_server_ = nullptr;
+    std::mutex wifi_power_mutex_;
+    PowerSaveLevel requested_wifi_power_ = PowerSaveLevel::BALANCED;
+    unsigned joystick_wifi_sessions_ = 0;
+
+    void SetJoystickWifiActive(bool active) {
+        std::lock_guard<std::mutex> lock(wifi_power_mutex_);
+        if (active) {
+            if (++joystick_wifi_sessions_ == 1)
+                WifiBoard::SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+        } else if (joystick_wifi_sessions_ && --joystick_wifi_sessions_ == 0) {
+            WifiBoard::SetPowerSaveLevel(requested_wifi_power_);
+        }
+    }
     bool web_server_started_ = false;
     esp_timer_handle_t ip_display_timer_ = nullptr;
 
@@ -437,7 +450,6 @@ private:
                 if (event == NetworkEvent::Connected) {
                     ESP_LOGI(TAG, "WiFi da ket noi, dang khoi dong web server");
                     Application::GetInstance().Schedule([this]() {
-                        SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
                         if (web_server_ != nullptr) {
                             if (!web_server_started_) {
                                 ESP_LOGI(TAG, "Dang khoi dong web server tren cong 80");
@@ -482,10 +494,12 @@ protected:
     const char* GetWifiConfigSsidPrefix() const override { return "KyNangSo-Robot"; }
 
 public:
-    void SetPowerSaveLevel(PowerSaveLevel) override {
-        // The LAN dashboard can steer at any time, including when the
-        // conversation is idle. Modem sleep can exceed the motor watchdog.
-        WifiBoard::SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+    void SetPowerSaveLevel(PowerSaveLevel level) override {
+        std::lock_guard<std::mutex> lock(wifi_power_mutex_);
+        // Keep discovery and the first joystick handshake responsive at idle.
+        requested_wifi_power_ = level == PowerSaveLevel::LOW_POWER ? PowerSaveLevel::BALANCED : level;
+        if (joystick_wifi_sessions_ == 0)
+            WifiBoard::SetPowerSaveLevel(requested_wifi_power_);
     }
 
     bool HandleDeviceBridgeCommand(const std::string& payload_json, std::string* result_json,
@@ -1057,7 +1071,7 @@ public:
                         HandleTouchHold();
                         break;
                 }
-            });
+            }, [this](bool active) { SetJoystickWifiActive(active); });
         tv_controller_->SetBeforePlay([this]() {
             web_server_->StopSdSlideshow();
             ClearSdPlaylist();

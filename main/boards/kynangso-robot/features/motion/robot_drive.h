@@ -34,7 +34,7 @@ public:
             Stop();
     }
     void SetSpeed(int delay_ms);
-    bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power);
+    bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power, bool swap_channels);
     void ConfigureEmotionMotion(bool enabled, int intensity);
     void SetSpeaking(bool speaking);
     bool PlayEmotion(int preset, bool preview = false);
@@ -48,6 +48,7 @@ private:
     SemaphoreHandle_t mutex_ = nullptr;
     esp_timer_handle_t stop_timer_ = nullptr;
     int delay_ms_ = 1;
+    bool swap_channels_ = false;
     bool left_inverted_ = false;
     bool right_inverted_ = true;
     int left_power_ = 100;

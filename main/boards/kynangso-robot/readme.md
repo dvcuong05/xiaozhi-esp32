@@ -15,8 +15,9 @@ muộn không khởi động lại bánh xe. Khi thả tay,
 Dashboard gửi vị trí trung tâm rồi đóng kết nối. Nếu mất kết nối, cần nhấn lại
 để lái. Cấu hình số bước và thời gian mỗi bước chỉ áp dụng cho lệnh di chuyển
 theo bước. Với Hiếu động hoặc Dancing, bấm **Dừng hành vi**.
-Board giữ Wi-Fi ở chế độ hiệu năng cả khi hội thoại đang rảnh để nhận lệnh lái
-đúng hạn. Việc này có thể tăng mức tiêu thụ pin khi robot chờ.
+Khi rảnh, Wi-Fi dùng chế độ tiết kiệm cân bằng. Bấm **Chuẩn bị lái** để mở kết nối
+và chuyển Wi-Fi sang hiệu năng trước khi kéo. Trang đóng kết nối khi thả joystick
+hoặc nếu chưa kéo sau 5 giây. Robot sau đó trả Wi-Fi về chế độ ứng dụng đang yêu cầu.
 Thử lần đầu với bánh nhấc khỏi mặt bàn.
 
 
@@ -25,6 +26,8 @@ Thử lần đầu với bánh nhấc khỏi mặt bàn.
 Trong **Cấu hình motor**, chỉnh công suất trái/phải từ 0 đến 100%. Bắt đầu
 ở 100% cả hai bên, sau đó giảm bánh chạy nhanh hơn từng 5 điểm phần trăm.
 Ví dụ nếu robot lệch trái khi tiến, thử giảm bánh phải từ 100% xuống 95%.
+Nếu kênh A nối bánh phải và kênh B nối bánh trái, bật **Kênh A bên phải, kênh B bên trái**.
+Đảo chiều và công suất áp dụng cho bánh vật lý sau khi chọn cách đấu.
 Mức bù dùng PWM, áp dụng cho các lệnh motor và được lưu qua khởi động lại.
 Đây là mức công suất, tốc độ thực vẫn phụ thuộc tải và mặt sàn.
 
@@ -106,7 +109,7 @@ Phần mở rộng OLED và touch mặc định tắt trong NVS `robot_ext`. C�
 
 > Module microSD mini mới nối CS48, MOSI38, CLK39, MISO40, VCC3,3 V và GND chung. GPIO48 được dành cho SD CS nên LED tích hợp không dùng; firmware cũng không dùng các nút âm lượng vật lý, có thể chỉnh âm lượng qua dashboard. Không dùng GPIO35–37 cho SD vì cấu hình hiện tại bật Octal PSRAM và các chân này dành cho bộ nhớ. Module microSD đời trước dùng map MISO39 và từng được thử với VCC5 V; không áp dụng pin map hoặc mức nguồn của module cũ cho module mini mới.
 
-Sơ đồ đấu dây hiện tại: [`PNG`](docs/circuit_diagram.png), [`SVG`](docs/circuit_diagram.svg), cập nhật ngày 15/11/2026 (OLED SDA1/SCL2, nguồn D1 3,3 V, LED Edison GPIO19). Bản trực tuyến tham khảo tại https://app.cirkitdesigner.com/project/68109f8c-2d1c-428a-bdca-f183fb424fa7. Sơ đồ trong repo là tham chiếu đấu dây hiện tại và có minh họa OLED SSD1306; OLED là ngoại vi tùy chọn, firmware không khởi tạo hay chiếm GPIO khi chưa bật và gán chân. Firmware giả định motor A ở bên trái, motor B ở bên phải; sơ đồ mạch chỉ cho biết cặp dây, không xác nhận vị trí thực tế trên thân robot. Motor B đảo chiều theo mặc định để hai bánh cùng tiến khi bấm Forward. Nếu lắp motor trái/phải khác giả định, dùng hai ô Reverse trên web để hiệu chỉnh. Không đổi GPIO của board hiện có chỉ để hỗ trợ phần cứng khác; board identity ảnh hưởng OTA.
+Sơ đồ đấu dây hiện tại: [`PNG`](docs/circuit_diagram.png), [`SVG`](docs/circuit_diagram.svg), cập nhật ngày 15/11/2026 (OLED SDA1/SCL2, nguồn D1 3,3 V, LED Edison GPIO19). Bản trực tuyến tham khảo tại https://app.cirkitdesigner.com/project/68109f8c-2d1c-428a-bdca-f183fb424fa7. Sơ đồ trong repo là tham chiếu đấu dây hiện tại và có minh họa OLED SSD1306; OLED là ngoại vi tùy chọn, firmware không khởi tạo hay chiếm GPIO khi chưa bật và gán chân. Mặc định firmware gán motor A ở bên trái, motor B ở bên phải; sơ đồ mạch chỉ cho biết cặp dây, không xác nhận vị trí thực tế trên thân robot. Motor B đảo chiều theo mặc định để hai bánh cùng tiến khi bấm Forward. Nếu đấu A bên phải, bật tùy chọn đổi bên A/B rồi hiệu chỉnh hai ô đảo chiều. Không đổi GPIO của board hiện có chỉ để hỗ trợ phần cứng khác; board identity ảnh hưởng OTA.
 
 Phần hướng dẫn chạm dưới đây chỉ áp dụng khi đã bật TTP223 và gán GPIO trong Kconfig.
 TTP223 dùng ngõ ra trực tiếp (chạm thì LED sáng, thả thì tắt). Khi bảng Bluetooth đang hiển thị, chạm đơn chọn loa tiếp theo theo vòng, chạm đôi kết nối loa đang chọn hoặc quét lại khi danh sách trống; giữ chạm đóng bảng đồng thời dừng motor. Các thao tác bên dưới áp dụng ngoài bảng Bluetooth. Chạm đơn khi robot rảnh chuyển qua vòng 21 biểu cảm và phát âm báo tương ứng. Biểu cảm idle được lưu trong NVS; ô Đang nói chỉ hiện thử trong 5 giây rồi trả lại mặt idle. Không chạy bánh xe. Khi phát danh sách album/ca sĩ từ SD, chạm đơn chuyển ngay sang bài kế trong cùng danh sách; chạm đơn khi phát track riêng, nhạc online hoặc radio không đổi bài. Chạm đôi khi rảnh bắt đầu hội thoại như nút BOOT; chạm đôi lần nữa khi đang nghe sẽ gửi lệnh dừng nghe và kết thúc phiên về trạng thái chờ. Chạm đôi khi robot đang nói sẽ ngắt lời và chuyển sang nghe thủ công. Khi đang phát nhạc online/SD hoặc radio, chạm đôi dừng player tương ứng và đưa robot về `idle`. Chạm đôi ở các trạng thái khác không làm gì. Nhấn giữ 1,2 giây dừng motor ngay, kể cả routine hoặc nhịp chuyển động cảm xúc; không dừng nhạc hay đổi bài. Thư viện nút bấm lọc nhiễu và chờ 350 ms để phân biệt chạm đơn/chạm đôi. Khi robot khởi động, chạm đơn/đôi không điều khiển player hay thay đổi màn hình. Việc dừng motor vẫn có hiệu lực ở mọi trạng thái.
@@ -579,7 +582,7 @@ khi kết thúc bài. Khi thêm file `.cc` hoặc `.c` mới vào board, khai b�
 
 ## Cần xác nhận trên phần cứng
 
-- Nâng bánh khỏi mặt đất, kiểm tra Forward/Backward và Left/Right với lệnh ngắn, Stop và timeout. Xác nhận motor A thực sự nằm bên trái; nếu không, điều chỉnh hai cờ đảo chiều theo thực tế. Kiểm tra nhiệt độ driver/motor và nguồn cấp riêng cho motor.
+- Nâng bánh khỏi mặt đất, kiểm tra Forward/Backward và Left/Right với lệnh ngắn, Stop và timeout. Chọn ánh xạ A/B theo cách đấu, rồi điều chỉnh hai cờ đảo chiều theo thực tế. Kiểm tra nhiệt độ driver/motor và nguồn cấp riêng cho motor.
 - Kiểm tra góc OLED 0/180 và TFT 0/90/180/270, sau khi khởi động lại, cả khi NVS có cấu hình lỗi. TFT 240×240 vẫn vuông ở mọi góc.
 - Kiểm tra micro, loa, wake/VAD, phát/ngắt audio, reconnect Wi-Fi/protocol và WebSocket/MQTT-UDP; kiểm tra partition và OTA trên board thật. Build thành công không thay thế kiểm thử phần cứng.
 

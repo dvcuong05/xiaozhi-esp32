@@ -117,9 +117,11 @@ void RobotDrive::SetOutputsLocked(int left, int right) {
         left = -left;
     if (right_inverted_)
         right = -right;
+    if (swap_channels_)
+        std::swap(left, right);
     if (pwm_ready_) {
-        const uint32_t left_duty = left_power_ * 256 / 100;
-        const uint32_t right_duty = right_power_ * 256 / 100;
+        const uint32_t left_duty = (swap_channels_ ? right_power_ : left_power_) * 256 / 100;
+        const uint32_t right_duty = (swap_channels_ ? left_power_ : right_power_) * 256 / 100;
         const uint32_t duty[] = {left > 0 ? left_duty : 0, left < 0 ? left_duty : 0,
                                  right > 0 ? right_duty : 0, right < 0 ? right_duty : 0};
         // The drive mutex serializes these channels. Clearing inactive outputs
@@ -369,7 +371,7 @@ void RobotDrive::SetSpeed(int delay_ms) {
 }
 
 bool RobotDrive::SetCalibration(bool left_inverted, bool right_inverted, int left_power,
-                                int right_power) {
+                                int right_power, bool swap_channels) {
     if (!mutex_ || left_power < 0 || left_power > 100 || right_power < 0 || right_power > 100)
         return false;
     xSemaphoreTake(mutex_, portMAX_DELAY);
@@ -388,6 +390,7 @@ bool RobotDrive::SetCalibration(bool left_inverted, bool right_inverted, int lef
     }
     left_power_ = left_power;
     right_power_ = right_power;
+    swap_channels_ = swap_channels;
     left_inverted_ = left_inverted;
     right_inverted_ = right_inverted;
     xSemaphoreGive(mutex_);

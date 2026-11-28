@@ -92,9 +92,9 @@ static constexpr char kIndexHtml[] =
                 <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Giữ và kéo để lái; kéo chéo để vào cua. Thả tay để dừng.</p></div><span class="tag">MOTOR</span></div><div class="joystick" id="joystick" role="group" aria-label="Joystick điều khiển robot">
                     <span class="joystick-axis up" aria-hidden="true">↑</span><span class="joystick-axis left" aria-hidden="true">←</span><span class="joystick-axis right" aria-hidden="true">→</span><span class="joystick-axis down" aria-hidden="true">↓</span>
                     <span class="joystick-stick" id="joystickStick"></span>
-                </div><div id="moveStatus" class="statusline">Sẵn sàng.</div>
+                </div><button type="button" class="secondary" id="prepareJoystick">Chuẩn bị lái</button><div id="moveStatus" class="statusline">Sẵn sàng.</div>
 <div class="routine-control"><span class="routine-label">Hành vi nhanh</span><div class="row"><button class="primary" onclick="runRoutine('lively')">Hiếu động</button><button class="primary" onclick="runRoutine('dance')">Dancing</button><button class="danger" onclick="stopRobot()">Dừng hành vi</button></div><div id="routineStatus" class="statusline">Sẵn sàng.</div></div></article>
-                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="swap_motor_channels" type="checkbox"> Kênh A bên phải, kênh B bên trái</label><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
 
             </div>
         </section>
@@ -229,7 +229,7 @@ static constexpr char kIndexHtml[] =
         loadVolume();
         loadFace();
         loadInfoShuttle();
-        try{const d=await json('/api/config');$('steps').value=d.steps;$('delay').value=d.delay_ms;$('left_inv').checked=!!d.left_inverted;$('right_inv').checked=!!d.right_inverted;$('left_power').value=d.left_power??100;$('right_power').value=d.right_power??100;const motion=updateMotionLimit();if(motion&&motion.limited)say('motorStatus','Cấu hình cũ vượt 10 giây; đã giới hạn độ dài trên trang. Lưu cấu hình để ghi lại giá trị an toàn.')}catch(e){say('motorStatus',e.message)}
+        try{const d=await json('/api/config');$('steps').value=d.steps;$('delay').value=d.delay_ms;$('swap_motor_channels').checked=!!d.swap_motor_channels;$('left_inv').checked=!!d.left_inverted;$('right_inv').checked=!!d.right_inverted;$('left_power').value=d.left_power??100;$('right_power').value=d.right_power??100;const motion=updateMotionLimit();if(motion&&motion.limited)say('motorStatus','Cấu hình cũ vượt 10 giây; đã giới hạn độ dài trên trang. Lưu cấu hình để ghi lại giá trị an toàn.')}catch(e){say('motorStatus',e.message)}
         try{const d=await json('/api/oled_config');$('oled_addr').value=d.addr;$('oled_sda').value=d.sda;$('oled_scl').value=d.scl;$('oled_width').value=d.width;$('oled_height').value=d.height;$('oled_rotation').value=d.rotation;$('oled_text').value=d.text||'';$('oled_speed').value=d.speed||2;$('oled_font').value=d.font_size||0;$('oled_contrast').value=d.contrast??255;$('contrastValue').textContent=$('oled_contrast').value;$('oled_invert').checked=!!d.invert;chooseMode(Number(d.mode||0));showOledConnection(d)}catch(e){say('oledStatus',e.message)}
         try{const d=await json('/api/tft_config');$('tft_rotation').value=d.rotation}catch(e){say('tftStatus',e.message)}
         try{const d=await json('/api/boot_config');$('boot_enabled').checked=!!d.enabled;$('boot_volume').value=d.volume;$('boot_volume_value').textContent=d.volume}catch(e){say('bootStatus',e.message)}
@@ -257,8 +257,10 @@ static constexpr char kIndexHtml[] =
     let joystickX = 0, joystickY = 0;
     const joystickPending = [];
     let joystickConnectDeadline = 0;
+    let joystickReadyDeadline = 0;
     function releaseJoystick(message = 'Đã nhả joystick.') {
-        if (joystickPointer === null) return;
+        if (joystickPointer === null && !joystickSocket) return;
+        const wasDriving = joystickPointer !== null;
         joystickPointer = null;
         clearInterval(joystickTimer);
         joystickStick.style.transform = 'translate(-50%,-50%)';
@@ -266,7 +268,7 @@ static constexpr char kIndexHtml[] =
         const socket = joystickSocket;
         joystickSocket = null;
         if (socket) {
-            if (socket.readyState === WebSocket.OPEN)
+            if (wasDriving && socket.readyState === WebSocket.OPEN)
                 socket.send(new Uint8Array([100, 100]));
             socket.close();
         }
@@ -286,12 +288,17 @@ static constexpr char kIndexHtml[] =
     function refreshJoystick(socket) {
         if (joystickSocket !== socket) return;
         const now = performance.now();
+        if (joystickPointer === null && socket.readyState === WebSocket.OPEN &&
+            now >= joystickReadyDeadline) {
+            releaseJoystick('Chế độ lái đã nghỉ.');
+            return;
+        }
         if (socket.readyState === WebSocket.CONNECTING && now >= joystickConnectDeadline ||
             joystickPending.length > 0 && now - joystickPending[0] >= 300) {
             releaseJoystick('Robot không phản hồi joystick. Hãy giữ lại để lái.');
             return;
         }
-        if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount !== 0 ||
+        if (joystickPointer === null || socket.readyState !== WebSocket.OPEN || socket.bufferedAmount !== 0 ||
             joystickPending.length >= 3) return;
         joystickPending.push(now);
         socket.send(new Uint8Array([joystickX + 100, joystickY + 100]));
@@ -310,6 +317,9 @@ static constexpr char kIndexHtml[] =
         socket.addEventListener('close', disconnected);
         socket.addEventListener('open', () => {
             if (joystickSocket !== socket) return;
+            joystickReadyDeadline = performance.now() + 5000;
+            if (joystickPointer === null)
+                say('moveStatus', 'Sẵn sàng lái. Giữ và kéo joystick.', true);
             refreshJoystick(socket);
         });
         socket.addEventListener('message', event => {
@@ -324,6 +334,11 @@ static constexpr char kIndexHtml[] =
         joystickTimer = setInterval(() => refreshJoystick(socket), 100);
     }
     joystick.addEventListener('contextmenu', event => event.preventDefault());
+    $('prepareJoystick').addEventListener('click', () => {
+        if (joystickSocket) return;
+        say('moveStatus', 'Đang bật chế độ lái…');
+        connectJoystick();
+    });
     joystick.addEventListener('dragstart', event => event.preventDefault());
     joystick.addEventListener('pointerdown', event => {
         if (event.button !== 0 || joystickPointer !== null) return;
@@ -332,7 +347,8 @@ static constexpr char kIndexHtml[] =
         joystick.setPointerCapture(event.pointerId);
         positionJoystick(event);
         say('moveStatus', 'Đang kết nối joystick…');
-        connectJoystick();
+        if (joystickSocket) refreshJoystick(joystickSocket);
+        else connectJoystick();
     });
     joystick.addEventListener('pointermove', event => {
         if (event.pointerId === joystickPointer) positionJoystick(event);
@@ -353,7 +369,7 @@ static constexpr char kIndexHtml[] =
     });
     async function runRoutine(routine){say('routineStatus','Đang chạy '+routine+'...');try{const d=await json('/api/routine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({routine})});say('routineStatus',d.result||'Đã bắt đầu',true)}catch(e){say('routineStatus',e.message)}}
     async function stopRobot(){releaseJoystick();try{await json('/api/stop',{method:'POST'});say('routineStatus','Đã dừng hành vi.',true)}catch(e){say('routineStatus',e.message)}}
-    async function saveMotor(){const command=updateMotionLimit();if(!command){say('motorStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}if(!$('left_power').reportValidity()||!$('right_power').reportValidity())return;try{const d=await json('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:command.steps,delay_ms:command.delay_ms,left_inverted:$('left_inv').checked,right_inverted:$('right_inv').checked,left_power:Number($('left_power').value),right_power:Number($('right_power').value)})});say('motorStatus',d.result||'Đã lưu',true)}catch(e){say('motorStatus',e.message)}}
+    async function saveMotor(){const command=updateMotionLimit();if(!command){say('motorStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}if(!$('left_power').reportValidity()||!$('right_power').reportValidity())return;try{const d=await json('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:command.steps,delay_ms:command.delay_ms,swap_motor_channels:$('swap_motor_channels').checked,left_inverted:$('left_inv').checked,right_inverted:$('right_inv').checked,left_power:Number($('left_power').value),right_power:Number($('right_power').value)})});say('motorStatus',d.result||'Đã lưu',true)}catch(e){say('motorStatus',e.message)}}
     function useOledWiring(){$('oled_sda').value=1;$('oled_scl').value=2;say('oledStatus','Đã chọn SDA GPIO1 / SCL GPIO2. Bấm Lưu cài đặt để áp dụng.')}
     function oledPayload(){return {addr:$('oled_addr').value.toUpperCase(),sda:Number($('oled_sda').value),scl:Number($('oled_scl').value),width:Number($('oled_width').value),height:Number($('oled_height').value),rotation:Number($('oled_rotation').value),mode:selectedMode,text:$('oled_text').value,speed:Number($('oled_speed').value),font_size:Number($('oled_font').value),contrast:Number($('oled_contrast').value),invert:$('oled_invert').checked}}
     function showOledConnection(d){if(d.enabled===undefined)return;if(!d.enabled){say('oledStatus','OLED đang tắt trong phần mở rộng.');return}if(d.available){say('oledStatus',Number(d.mode)===3?'OLED đã kết nối; chế độ hiển thị đang tắt.':'OLED đã kết nối và sẵn sàng.',true);return}const address='0x'+d.addr+', SDA '+d.sda+', SCL '+d.scl;if(d.last_error==='ESP_OK')say('oledStatus','OLED đang khởi tạo hoặc chưa sẵn sàng ('+address+').');else say('oledStatus','OLED chưa phản hồi ('+address+'). Lỗi: '+d.last_error+'. Kiểm tra nguồn, dây SDA/SCL và điện trở kéo lên.')}

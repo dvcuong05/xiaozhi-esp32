@@ -480,10 +480,11 @@ WebServer* GetServer(httpd_req_t* req) { return static_cast<WebServer*>(req->use
 }  // namespace
 
 WebServer::WebServer(kynangso::RobotController& controller, kynangso::RobotTvController& tv,
-                     TouchHandler touch_handler)
+                     TouchHandler touch_handler, std::function<void(bool)> joystick_power)
     : server_(nullptr),
       controller_(controller),
       touch_handler_(std::move(touch_handler)),
+      joystick_power_(std::move(joystick_power)),
       log_stream_(std::make_unique<WebServerLogStream>()),
       sd_web_(std::make_unique<kynangso::SdWebServer>(controller.Storage())),
       tv_web_(std::make_unique<kynangso::TvWebServer>(tv)) {
@@ -1205,6 +1206,13 @@ esp_err_t WebServer::ApiMoveHandler(httpd_req_t* req) {
 }
 
 #if CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
+namespace {
+struct JoystickSession {
+    std::function<void(bool)>* power;
+    int64_t last_command_us = 0;
+};
+}  // namespace
+
 esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
     char host[128];
     char origin[144];
@@ -1221,11 +1229,30 @@ esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
         ESP_LOGW(TAG, "Joystick WebSocket: cannot set TCP_NODELAY");
         return ESP_FAIL;
     }
-    auto* last_command_us = static_cast<int64_t*>(std::calloc(1, sizeof(int64_t)));
-    if (!last_command_us)
+    auto* server = GetServer(req);
+    if (!server)
+        return ESP_FAIL;
+    const int keep_alive = 1;
+    const int keep_idle = 3;
+    const int keep_interval = 1;
+    const int keep_count = 2;
+    const int fd = httpd_req_to_sockfd(req);
+    if (setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &keep_alive, sizeof(keep_alive)) != 0 ||
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &keep_idle, sizeof(keep_idle)) != 0 ||
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &keep_interval, sizeof(keep_interval)) != 0 ||
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &keep_count, sizeof(keep_count)) != 0) {
+        return ESP_FAIL;
+    }
+    auto* session = new (std::nothrow) JoystickSession{&server->joystick_power_};
+    if (!session)
         return ESP_ERR_NO_MEM;
-    req->sess_ctx = last_command_us;
-    req->free_ctx = std::free;
+    req->sess_ctx = session;
+    req->free_ctx = [](void* context) {
+        auto* session = static_cast<JoystickSession*>(context);
+        (*session->power)(false);
+        delete session;
+    };
+    server->joystick_power_(true);
     return ESP_OK;
 }
 
@@ -1242,21 +1269,21 @@ esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
         axes[0] > 200 || axes[1] > 200) {
         return ESP_FAIL;
     }
-    auto* last_command_us = static_cast<int64_t*>(req->sess_ctx);
+    auto* session = static_cast<JoystickSession*>(req->sess_ctx);
     const int64_t now_us = esp_timer_get_time();
     // Once the motor watchdog expires, buffered commands cannot restart this gesture.
-    if (!last_command_us)
+    if (!session)
         return ESP_FAIL;
-    if (*last_command_us != 0 && now_us - *last_command_us >= 300000) {
+    if (session->last_command_us != 0 && now_us - session->last_command_us >= 300000) {
         ESP_LOGW(TAG, "Joystick: command arrived %lld ms after the previous one",
-                 static_cast<long long>((now_us - *last_command_us) / 1000));
+                 static_cast<long long>((now_us - session->last_command_us) / 1000));
         return ESP_FAIL;
     }
     if (!server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
         ESP_LOGW(TAG, "Joystick: motor controller rejected command");
         return ESP_FAIL;
     }
-    *last_command_us = now_us;
+    session->last_command_us = now_us;
     uint8_t ack[] = {'1'};
     httpd_ws_frame_t reply = {};
     reply.type = HTTPD_WS_TYPE_TEXT;
@@ -1421,6 +1448,7 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
         if (response != nullptr) {
             cJSON_AddNumberToObject(response, "steps", config.steps);
             cJSON_AddNumberToObject(response, "delay_ms", config.delay_ms);
+            cJSON_AddBoolToObject(response, "swap_motor_channels", config.swap_motor_channels);
             cJSON_AddBoolToObject(response, "left_inverted", config.left_inverted);
             cJSON_AddBoolToObject(response, "right_inverted", config.right_inverted);
             cJSON_AddNumberToObject(response, "left_power", config.left_power);
@@ -1444,7 +1472,9 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
     }
     const cJSON* left_item = cJSON_GetObjectItemCaseSensitive(root, "left_inverted");
     const cJSON* right_item = cJSON_GetObjectItemCaseSensitive(root, "right_inverted");
-    if ((left_item != nullptr && !cJSON_IsBool(left_item)) ||
+    const cJSON* swap_item = cJSON_GetObjectItemCaseSensitive(root, "swap_motor_channels");
+    if ((swap_item != nullptr && !cJSON_IsBool(swap_item)) ||
+        (left_item != nullptr && !cJSON_IsBool(left_item)) ||
         (right_item != nullptr && !cJSON_IsBool(right_item))) {
         cJSON_Delete(root);
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid motor inversion");
@@ -1459,6 +1489,8 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
         cJSON_Delete(root);
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Motor power must be 0 to 100");
     }
+    if (swap_item != nullptr)
+        config.swap_motor_channels = cJSON_IsTrue(swap_item);
     config.left_power = left_power;
     config.right_power = right_power;
     config.steps = steps;

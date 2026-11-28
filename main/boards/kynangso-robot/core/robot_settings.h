@@ -30,6 +30,7 @@ struct ExtensionConfig {
 struct MotorConfig {
     int32_t steps = 512;
     int32_t delay_ms = 1;
+    bool swap_motor_channels = false;
     bool left_inverted = false;
     bool right_inverted = true;
     int32_t left_power = 100;

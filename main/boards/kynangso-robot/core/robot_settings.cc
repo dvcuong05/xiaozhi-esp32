@@ -97,6 +97,7 @@ MotorConfig RobotSettings::LoadMotor() const {
     if (handle.error == ESP_OK) {
         nvs_get_i32(handle.value, "steps", &config.steps);
         nvs_get_i32(handle.value, "delay_ms", &config.delay_ms);
+        config.swap_motor_channels = ReadBool(handle.value, "swap_ab", false);
         config.left_inverted = ReadBool(handle.value, "left_inv", false);
         config.right_inverted = ReadBool(handle.value, "right_inv", true);
         nvs_get_i32(handle.value, "left_power", &config.left_power);
@@ -119,6 +120,8 @@ esp_err_t RobotSettings::SaveMotor(const MotorConfig& config) {
         esp_err_t error = nvs_set_i32(handle, "steps", config.steps);
         if (error == ESP_OK)
             error = nvs_set_i32(handle, "delay_ms", config.delay_ms);
+        if (error == ESP_OK)
+            error = nvs_set_u8(handle, "swap_ab", config.swap_motor_channels);
         if (error == ESP_OK)
             error = nvs_set_u8(handle, "left_inv", config.left_inverted);
         if (error == ESP_OK)

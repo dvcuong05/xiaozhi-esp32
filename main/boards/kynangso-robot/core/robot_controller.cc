@@ -166,8 +166,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
 #endif
     const auto config = settings_.LoadMotor();
     if (!drive_.SetCalibration(config.left_inverted, config.right_inverted, config.left_power,
-                               config.right_power)) {
-        drive_.SetCalibration(config.left_inverted, config.right_inverted, 100, 100);
+                               config.right_power, config.swap_motor_channels)) {
+        drive_.SetCalibration(config.left_inverted, config.right_inverted, 100, 100, config.swap_motor_channels);
     }
     drive_.SetSpeed(config.delay_ms);
     const auto face = settings_.LoadFace();
@@ -482,12 +482,12 @@ bool RobotController::ConfigureMotor(const MotorConfig& config) {
     std::lock_guard<std::mutex> lock(config_mutex_);
     if (!RobotSettings::ValidateMotor(config) ||
         !drive_.SetCalibration(config.left_inverted, config.right_inverted, config.left_power,
-                               config.right_power))
+                               config.right_power, config.swap_motor_channels))
         return false;
     if (settings_.SaveMotor(config) != ESP_OK) {
         const auto previous = settings_.LoadMotor();
         drive_.SetCalibration(previous.left_inverted, previous.right_inverted, previous.left_power,
-                              previous.right_power);
+                              previous.right_power, previous.swap_motor_channels);
         return false;
     }
     drive_.SetSpeed(config.delay_ms);

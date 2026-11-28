@@ -13,6 +13,7 @@
 #include "web/ui/web_ui.h"
 
 #include <lwip/sockets.h>
+#include <esp_timer.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1220,6 +1221,11 @@ esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
         ESP_LOGW(TAG, "Joystick WebSocket: cannot set TCP_NODELAY");
         return ESP_FAIL;
     }
+    auto* last_command_us = static_cast<int64_t*>(std::calloc(1, sizeof(int64_t)));
+    if (!last_command_us)
+        return ESP_ERR_NO_MEM;
+    req->sess_ctx = last_command_us;
+    req->free_ctx = std::free;
     return ESP_OK;
 }
 
@@ -1233,10 +1239,17 @@ esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
     }
     frame.payload = axes;
     if (httpd_ws_recv_frame(req, &frame, sizeof(axes)) != ESP_OK ||
-        axes[0] > 200 || axes[1] > 200 ||
+        axes[0] > 200 || axes[1] > 200) {
+        return ESP_FAIL;
+    }
+    auto* last_command_us = static_cast<int64_t*>(req->sess_ctx);
+    const int64_t now_us = esp_timer_get_time();
+    // Once the motor watchdog expires, buffered commands cannot restart this gesture.
+    if (!last_command_us || (*last_command_us != 0 && now_us - *last_command_us >= 300000) ||
         !server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
         return ESP_FAIL;
     }
+    *last_command_us = now_us;
     uint8_t ack[] = {'1'};
     httpd_ws_frame_t reply = {};
     reply.type = HTTPD_WS_TYPE_TEXT;

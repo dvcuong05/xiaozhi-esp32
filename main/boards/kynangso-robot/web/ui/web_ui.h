@@ -288,13 +288,30 @@ static constexpr char kIndexHtml[] =
     async function refreshJoystick() {
         if (joystickPointer === null || joystickBusy) return;
         joystickBusy = true;
+        const started = performance.now();
         try {
-            const response = await fetch('/api/joystick', {
+            const send = () => fetch('/api/joystick', {
                 method:'POST', headers:{'Content-Type':'application/json'},
                 body:JSON.stringify({x:joystickX,y:joystickY}),
                 signal:AbortSignal.timeout(500)
             });
-            if (!response.ok) throw Error('Robot không nhận lệnh joystick.');
+            let response;
+            try {
+                response = await send();
+            } catch (error) {
+                // Retry a quick connection failure once while the pointer is still held.
+                // A timeout or a rejected command must end the gesture.
+                if (joystickPointer === null || performance.now() - started >= 100) throw error;
+                response = await send();
+            }
+            if (!response.ok) {
+                const status = response.status;
+                void response.body?.cancel().catch(() => {});
+                releaseJoystick();
+                say('moveStatus', 'Robot từ chối lệnh joystick (HTTP ' + status + ').');
+                return;
+            }
+            await response.text();
         } catch (error) {
             releaseJoystick();
             say('moveStatus', 'Mất điều khiển. Hãy thả tay rồi thử lại.');

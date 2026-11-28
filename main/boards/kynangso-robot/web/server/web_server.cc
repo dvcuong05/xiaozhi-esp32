@@ -554,6 +554,10 @@ bool WebServer::Start(int port) {
         {"/api/time", HTTP_POST, TimeApiHandler, this},
         {"/", HTTP_GET, RootHandler, this},
         {"/api/logs", HTTP_GET, LogWebSocketHandler, this, true, true},
+#if CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
+        {"/api/joystick/stream", HTTP_GET, JoystickWebSocketHandler, this, true, false,
+         nullptr, CheckJoystickOrigin},
+#endif
         {"/api/diagnostics", HTTP_GET, ApiDiagnosticsHandler, this},
         {"/api/diagnostics", HTTP_POST, ApiDiagnosticsHandler, this},
         {"/api/notify", HTTP_POST, ApiNotifyHandler, this},
@@ -1196,6 +1200,41 @@ esp_err_t WebServer::ApiMoveHandler(httpd_req_t* req) {
     }
     return SendJson(req, response);
 }
+
+#if CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
+esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
+    char host[128];
+    char origin[144];
+    if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK ||
+        httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin)) != ESP_OK ||
+        std::string(origin) != std::string("http://") + host) {
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
+    auto* server = GetServer(req);
+    uint8_t axes[2] = {};
+    httpd_ws_frame_t frame = {};
+    if (!server || httpd_ws_recv_frame(req, &frame, 0) != ESP_OK ||
+        frame.type != HTTPD_WS_TYPE_BINARY || !frame.final || frame.len != sizeof(axes)) {
+        return ESP_FAIL;
+    }
+    frame.payload = axes;
+    if (httpd_ws_recv_frame(req, &frame, sizeof(axes)) != ESP_OK ||
+        axes[0] > 200 || axes[1] > 200 ||
+        !server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
+        return ESP_FAIL;
+    }
+    uint8_t ack[] = {'1'};
+    httpd_ws_frame_t reply = {};
+    reply.type = HTTPD_WS_TYPE_TEXT;
+    reply.payload = ack;
+    reply.len = sizeof(ack);
+    return httpd_ws_send_frame(req, &reply);
+}
+#endif
 
 esp_err_t WebServer::ApiJoystickHandler(httpd_req_t* req) {
     auto* server = GetServer(req);

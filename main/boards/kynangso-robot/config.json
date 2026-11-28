@@ -8,6 +8,7 @@
                 "CONFIG_LV_USE_QRCODE=y",
                 "CONFIG_LV_USE_GIF=y",
                 "CONFIG_HTTPD_WS_SUPPORT=y",
+                "CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT=y",
                 "CONFIG_FATFS_API_ENCODING_UTF_8=y",
                 "CONFIG_FATFS_API_ENCODING_ANSI_OEM=n",
                 "CONFIG_FATFS_FS_LOCK=4",

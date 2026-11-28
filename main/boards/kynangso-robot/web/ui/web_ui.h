@@ -253,26 +253,22 @@ static constexpr char kIndexHtml[] =
     }
     const joystick = $('joystick');
     const joystickStick = $('joystickStick');
-    let joystickPointer = null, joystickTimer = 0, joystickBusy = false;
+    let joystickPointer = null, joystickTimer = 0, joystickSocket = null;
     let joystickX = 0, joystickY = 0;
-    let joystickStopPending = null;
-    function joystickStop() {
-        if (joystickStopPending) return joystickStopPending;
-        const request = fetch('/api/stop', {
-            method:'POST', keepalive:true, signal:AbortSignal.timeout(800)
-        }).catch(() => {}).finally(() => {
-            if (joystickStopPending === request) joystickStopPending = null;
-        });
-        joystickStopPending = request;
-        return request;
-    }
+    let joystickAckDeadline = 0;
     function releaseJoystick(message = 'Đã nhả joystick.') {
         if (joystickPointer === null) return;
         joystickPointer = null;
         clearInterval(joystickTimer);
         joystickStick.style.transform = 'translate(-50%,-50%)';
         say('moveStatus', message);
-        void joystickStop();
+        const socket = joystickSocket;
+        joystickSocket = null;
+        if (socket) {
+            if (socket.readyState === WebSocket.OPEN)
+                socket.send(new Uint8Array([100, 100]));
+            socket.close();
+        }
     }
     function positionJoystick(event) {
         const area = joystick.getBoundingClientRect();
@@ -286,54 +282,49 @@ static constexpr char kIndexHtml[] =
         joystickStick.style.transform = 'translate(-50%,-50%) translate(' +
             (x * radius) + 'px,' + (y * radius) + 'px)';
     }
-    async function refreshJoystick() {
-        if (joystickPointer === null || joystickBusy) return;
-        joystickBusy = true;
-        const started = performance.now();
-        let phase = 'gửi lệnh';
-        try {
-            const send = () => fetch('/api/joystick', {
-                method:'POST', headers:{'Content-Type':'application/json', 'X-Joystick-Ack':'empty'},
-                body:JSON.stringify({x:joystickX,y:joystickY}),
-                signal:AbortSignal.timeout(500)
-            });
-            let response;
-            try {
-                response = await send();
-            } catch (error) {
-                // Retry a quick connection failure once while the pointer is still held.
-                // A timeout or a rejected command must end the gesture.
-                if (joystickPointer === null || performance.now() - started >= 100) throw error;
-                response = await send();
-            }
-            if (!response.ok) {
-                const status = response.status;
-                void response.body?.cancel().catch(() => {});
-                releaseJoystick('Robot từ chối lệnh joystick (HTTP ' + status + ').');
-                return;
-            }
-            phase = 'đọc phản hồi';
-            await response.text();
-        } catch (error) {
-            releaseJoystick(error.name === 'TimeoutError'
-                ? 'Robot không phản hồi lệnh joystick trong 500 ms.'
-                : 'Kết nối joystick bị ngắt khi ' + phase + ' (' + error.name + ').');
-        } finally {
-            if (joystickPointer === null) await joystickStop();
-            joystickBusy = false;
+    function refreshJoystick(socket) {
+        if (joystickSocket !== socket) return;
+        if (performance.now() >= joystickAckDeadline && joystickAckDeadline !== 0) {
+            releaseJoystick('Robot không phản hồi joystick. Hãy giữ lại để lái.');
+            return;
         }
+        if (socket.readyState !== WebSocket.OPEN || joystickAckDeadline !== 0) return;
+        joystickAckDeadline = performance.now() + 300;
+        socket.send(new Uint8Array([joystickX + 100, joystickY + 100]));
+    }
+
+    function connectJoystick() {
+        const socket = new WebSocket('ws://' + location.host + '/api/joystick/stream');
+        joystickSocket = socket;
+        joystickAckDeadline = performance.now() + 1500;
+        const disconnected = () => {
+            if (joystickSocket === socket)
+                releaseJoystick('Mất kết nối joystick. Hãy giữ lại để lái.');
+        };
+        socket.addEventListener('error', disconnected);
+        socket.addEventListener('close', disconnected);
+        socket.addEventListener('open', () => {
+            if (joystickSocket !== socket) return;
+            joystickAckDeadline = 0;
+            refreshJoystick(socket);
+        });
+        socket.addEventListener('message', event => {
+            if (joystickSocket !== socket || event.data !== '1') return;
+            joystickAckDeadline = 0;
+            say('moveStatus', 'Đang điều khiển joystick.', true);
+        });
+        joystickTimer = setInterval(() => refreshJoystick(socket), 75);
     }
     joystick.addEventListener('contextmenu', event => event.preventDefault());
     joystick.addEventListener('dragstart', event => event.preventDefault());
     joystick.addEventListener('pointerdown', event => {
-        if (event.button !== 0 || joystickPointer !== null || joystickBusy || joystickStopPending) return;
+        if (event.button !== 0 || joystickPointer !== null) return;
         event.preventDefault();
         joystickPointer = event.pointerId;
         joystick.setPointerCapture(event.pointerId);
         positionJoystick(event);
-        say('moveStatus', 'Đang điều khiển joystick.', true);
-        joystickTimer = setInterval(refreshJoystick, 100);
-        void refreshJoystick();
+        say('moveStatus', 'Đang kết nối joystick…');
+        connectJoystick();
     });
     joystick.addEventListener('pointermove', event => {
         if (event.pointerId === joystickPointer) positionJoystick(event);

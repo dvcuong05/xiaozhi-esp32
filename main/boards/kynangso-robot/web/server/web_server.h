@@ -50,6 +50,10 @@ private:
     static esp_err_t ApiTouchHandler(httpd_req_t* req);
     static esp_err_t ApiMoveHandler(httpd_req_t* req);
     static esp_err_t ApiJoystickHandler(httpd_req_t* req);
+#if CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
+    static esp_err_t CheckJoystickOrigin(httpd_req_t* req);
+    static esp_err_t JoystickWebSocketHandler(httpd_req_t* req);
+#endif
     static esp_err_t ApiStopHandler(httpd_req_t* req);
     static esp_err_t ApiRoutineHandler(httpd_req_t* req);
     static esp_err_t ApiMotionStatusHandler(httpd_req_t* req);

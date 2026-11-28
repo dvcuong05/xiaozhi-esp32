@@ -8,7 +8,11 @@
 Trong **Dashboard → Chuyển động**, giữ và kéo joystick để tiến, lùi,
 quay tại chỗ hoặc vào cua khi kéo chéo. Khi vào cua, bánh phía trong dừng,
 bánh phía ngoài chạy theo hướng tiến hoặc lùi. Thả tay để dừng. Firmware ngắt motor sau
-300 ms nếu không nhận lệnh gia hạn. Với Hiếu động hoặc Dancing, bấm **Dừng hành vi**.
+300 ms nếu không nhận lệnh gia hạn. Dashboard mở một WebSocket khi bắt đầu giữ
+joystick và chỉ gửi lệnh tiếp theo sau khi robot xác nhận lệnh trước. Khi thả tay,
+Dashboard gửi vị trí trung tâm rồi đóng kết nối. Nếu mất kết nối, cần nhấn lại
+để lái. Cấu hình số bước và thời gian mỗi bước chỉ áp dụng cho lệnh di chuyển
+theo bước. Với Hiếu động hoặc Dancing, bấm **Dừng hành vi**.
 Thử lần đầu với bánh nhấc khỏi mặt bàn.
 
 

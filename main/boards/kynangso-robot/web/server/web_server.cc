@@ -1245,8 +1245,15 @@ esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
     auto* last_command_us = static_cast<int64_t*>(req->sess_ctx);
     const int64_t now_us = esp_timer_get_time();
     // Once the motor watchdog expires, buffered commands cannot restart this gesture.
-    if (!last_command_us || (*last_command_us != 0 && now_us - *last_command_us >= 300000) ||
-        !server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
+    if (!last_command_us)
+        return ESP_FAIL;
+    if (*last_command_us != 0 && now_us - *last_command_us >= 300000) {
+        ESP_LOGW(TAG, "Joystick: command arrived %lld ms after the previous one",
+                 static_cast<long long>((now_us - *last_command_us) / 1000));
+        return ESP_FAIL;
+    }
+    if (!server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
+        ESP_LOGW(TAG, "Joystick: motor controller rejected command");
         return ESP_FAIL;
     }
     *last_command_us = now_us;

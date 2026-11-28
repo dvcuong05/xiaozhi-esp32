@@ -437,6 +437,7 @@ private:
                 if (event == NetworkEvent::Connected) {
                     ESP_LOGI(TAG, "WiFi da ket noi, dang khoi dong web server");
                     Application::GetInstance().Schedule([this]() {
+                        SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
                         if (web_server_ != nullptr) {
                             if (!web_server_started_) {
                                 ESP_LOGI(TAG, "Dang khoi dong web server tren cong 80");
@@ -481,6 +482,12 @@ protected:
     const char* GetWifiConfigSsidPrefix() const override { return "KyNangSo-Robot"; }
 
 public:
+    void SetPowerSaveLevel(PowerSaveLevel) override {
+        // The LAN dashboard can steer at any time, including when the
+        // conversation is idle. Modem sleep can exceed the motor watchdog.
+        WifiBoard::SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+    }
+
     bool HandleDeviceBridgeCommand(const std::string& payload_json, std::string* result_json,
                                    std::string* error) override {
         auto reject = [error](const char* message) {

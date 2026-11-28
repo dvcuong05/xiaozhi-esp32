@@ -15,6 +15,8 @@ muộn không khởi động lại bánh xe. Khi thả tay,
 Dashboard gửi vị trí trung tâm rồi đóng kết nối. Nếu mất kết nối, cần nhấn lại
 để lái. Cấu hình số bước và thời gian mỗi bước chỉ áp dụng cho lệnh di chuyển
 theo bước. Với Hiếu động hoặc Dancing, bấm **Dừng hành vi**.
+Board giữ Wi-Fi ở chế độ hiệu năng cả khi hội thoại đang rảnh để nhận lệnh lái
+đúng hạn. Việc này có thể tăng mức tiêu thụ pin khi robot chờ.
 Thử lần đầu với bánh nhấc khỏi mặt bàn.
 
 

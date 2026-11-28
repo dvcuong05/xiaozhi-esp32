@@ -1213,7 +1213,8 @@ esp_err_t WebServer::ApiJoystickHandler(httpd_req_t* req) {
     char ack[6] = {};
     if (httpd_req_get_hdr_value_str(req, "X-Joystick-Ack", ack, sizeof(ack)) == ESP_OK &&
         std::strcmp(ack, "empty") == 0) {
-        httpd_resp_set_status(req, "204 No Content");
+        // ESP-IDF emits Content-Length even for empty responses. Use 200 so
+        // the browser can reuse this connection with an explicit zero length.
         return httpd_resp_send(req, nullptr, 0);
     }
     httpd_resp_set_type(req, "application/json");

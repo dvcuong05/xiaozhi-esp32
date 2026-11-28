@@ -257,6 +257,7 @@ static constexpr char kIndexHtml[] =
     let joystickX = 0, joystickY = 0;
     let joystickStopPending = null;
     function joystickStop() {
+        if (joystickStopPending) return joystickStopPending;
         const request = fetch('/api/stop', {
             method:'POST', keepalive:true, signal:AbortSignal.timeout(800)
         }).catch(() => {}).finally(() => {
@@ -289,6 +290,7 @@ static constexpr char kIndexHtml[] =
         if (joystickPointer === null || joystickBusy) return;
         joystickBusy = true;
         const started = performance.now();
+        let phase = 'gửi lệnh';
         try {
             const send = () => fetch('/api/joystick', {
                 method:'POST', headers:{'Content-Type':'application/json', 'X-Joystick-Ack':'empty'},
@@ -310,11 +312,12 @@ static constexpr char kIndexHtml[] =
                 releaseJoystick('Robot từ chối lệnh joystick (HTTP ' + status + ').');
                 return;
             }
+            phase = 'đọc phản hồi';
             await response.text();
         } catch (error) {
             releaseJoystick(error.name === 'TimeoutError'
                 ? 'Robot không phản hồi lệnh joystick trong 500 ms.'
-                : 'Kết nối gửi lệnh joystick bị ngắt.');
+                : 'Kết nối joystick bị ngắt khi ' + phase + ' (' + error.name + ').');
         } finally {
             if (joystickPointer === null) await joystickStop();
             joystickBusy = false;

@@ -334,17 +334,18 @@ std::string RobotController::FocusNote(const cJSON* command, bool show_on_tft) {
     UpcomingScheduleList view;
     view.clock_ready = true;
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "active"))) {
-        for (const auto& field : {std::pair{"title", ""}, std::pair{"progress", "Đã làm: "},
-                                  std::pair{"next_step", "Tiếp theo: "}}) {
+        for (const auto& field : {std::pair{"next_step", "Bước tiếp theo"},
+                                  std::pair{"progress", "Đã làm đến đâu"},
+                                  std::pair{"title", "Tên việc"}}) {
             const char* value = cJSON_GetStringValue(
                 cJSON_GetObjectItemCaseSensitive(parsed.get(), field.first));
             if (value && value[0])
-                view.events.push_back({{}, {}, std::string(field.second) + value, {}});
+                view.events.push_back({{}, field.second, value, {}});
         }
     } else {
         view.events.push_back({{}, {}, "Chưa có dự án đang theo dõi", {}});
     }
-    display_.StartDailyBriefing(std::move(view), true, "Đang làm");
+    display_.StartDailyBriefing(std::move(view), true, "Ghi chú tiến độ", true);
     return result;
 }
 

@@ -832,7 +832,8 @@ std::string KyNangSoRobotDisplay::BriefingWeather() {
 }
 
 bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules,
-                                             bool single_card, const char* heading) {
+                                             bool single_card, const char* heading,
+                                             bool page_each_item) {
     DisplayLockGuard lock(this);
     if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
         return false;
@@ -842,6 +843,7 @@ bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList sch
         return false;
 
     single_briefing_card_ = single_card;
+    briefing_page_each_item_ = page_each_item && !schedules.events.empty();
     briefing_heading_ = heading ? heading : single_card ? "Kịp giờ" : "Hôm nay";
     daily_schedules_ = std::move(schedules);
     daily_briefing_stage_ = 1;
@@ -857,8 +859,11 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
     auto* self = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
     const bool has_prep = !self->daily_schedules_.events.empty() &&
                           !self->daily_schedules_.events.front().prepare_at.empty();
+    const int page_count = self->briefing_page_each_item_
+                               ? static_cast<int>(self->daily_schedules_.events.size())
+                               : self->single_briefing_card_ ? 1 : has_prep ? 3 : 2;
     if (lv_tick_elaps(self->daily_briefing_started_at_) >= 90000 ||
-        self->daily_briefing_stage_ > (self->single_briefing_card_ ? 1 : has_prep ? 3 : 2)) {
+        self->daily_briefing_stage_ > page_count) {
         lv_timer_delete(timer);
         self->daily_briefing_timer_ = nullptr;
         self->daily_briefing_stage_ = 0;
@@ -873,7 +878,11 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
 
     const int stage = self->daily_briefing_stage_;
     if (stage != self->daily_briefing_rendered_stage_) {
-        if (stage == 1) {
+        if (self->briefing_page_each_item_) {
+            const auto page = std::to_string(stage) + "/" + std::to_string(page_count);
+            self->info_shuttle_view_->ShowSchedule(
+                {true, {self->daily_schedules_.events[stage - 1]}}, page.c_str(), "Tiến độ");
+        } else if (stage == 1) {
             self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
                                                    self->briefing_heading_.c_str());
         } else if (stage == 2) {
@@ -890,7 +899,7 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
         self->ApplyUiMode();
     }
 
-    if (++self->daily_briefing_ticks_ >= 7) {
+    if (++self->daily_briefing_ticks_ >= (self->briefing_page_each_item_ ? 12 : 7)) {
         self->daily_briefing_ticks_ = 0;
         ++self->daily_briefing_stage_;
     }

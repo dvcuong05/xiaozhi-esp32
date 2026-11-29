@@ -576,6 +576,11 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     mcp.AddTool(
         "self.time.schedule",
         "Quản lý báo thức, nhắc việc theo giờ Việt Nam UTC+7 và một dự án đang theo dõi. "
+        "Với 'Có công việc gì cần tôi tiếp tục không?', 'Tôi cần làm tiếp việc gì?', "
+        "'Lần trước làm đến đâu?' hoặc 'What's my next step?', luôn gọi op=focus_status trước "
+        "khi trả lời. Đây là truy vấn ghi chú tiến độ kể cả khi người dùng không gọi tên mục. "
+        "Chỉ dùng lịch khi người dùng hỏi rõ lịch, giờ hẹn hoặc nhắc việc đến hạn. "
+        "Chỉ báo chưa có ghi chú sau khi focus_status trả active=false. "
         "Khi người dùng giao việc dài hạn, yêu cầu ghi lại tiến độ, hoặc hỏi 'tôi đang làm đến đâu?', "
         "dùng focus_status/focus_save/focus_close. focus_save lưu title, progress (đã làm đến đâu) "
         "và next_step (việc cụ thể tiếp theo). Trước khi cập nhật, gọi focus_status để giữ lại "

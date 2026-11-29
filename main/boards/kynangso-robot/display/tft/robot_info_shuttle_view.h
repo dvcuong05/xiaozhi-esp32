@@ -23,7 +23,8 @@ public:
     void SetFont(const lv_font_t* font);
     void SetColorThemes(int calendar_theme, int weather_theme);
     void ShowFace();
-    void ShowSchedule(const UpcomingScheduleList& schedules, const char* heading = "- TODO");
+    void ShowSchedule(const UpcomingScheduleList& schedules, const char* heading = "- TODO",
+                      const char* title = "Calendar");
     void ShowWeather(const std::string& summary, const std::string& configured_location,
                      int icon_kind = -1);
     void SetVisible(bool visible);

@@ -11,6 +11,7 @@ lên TFT.
 | --- | --- |
 | “Ghi nhớ dự án nâng cấp robot. Tôi đã thay pin và bước tiếp theo là kiểm tra motor.” | Lưu dự án, tiến độ và bước tiếp theo. |
 | “Tôi đang làm đến đâu?” | Đọc ba thông tin đã lưu và trình bày trên TFT. |
+| “Có công việc gì cần tôi tiếp tục không?” | Đọc ghi chú tiến độ và ưu tiên bước tiếp theo. |
 | “Cập nhật tiến độ, tôi đã kiểm tra motor, tiếp theo thử joystick.” | Cập nhật bản ghi hiện tại. |
 | “Kết thúc dự án nâng cấp robot.” | Xóa ghi nhớ dự án đang theo dõi. |
 
@@ -23,6 +24,9 @@ Nhắc việc tiếp tục xử lý nội dung có thời điểm đến hạn. 
 một dự án dài hơn, không có giờ hẹn. Bản ghi nằm trong NVS của robot, giới hạn
 80 byte cho tên, 160 byte cho tiến độ và 120 byte cho bước kế tiếp. Nó vẫn còn
 sau khi robot khởi động lại và không cần microSD.
+
+TFT hiển thị bước tiếp theo trước, sau đó đến phần đã làm và tên việc. Mỗi
+trang hiển thị khoảng 12 giây. Trang dài tự cuộn khi nội dung vượt màn hình.
 
 ## Kiểm tra sau khi nạp
 

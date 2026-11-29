@@ -332,7 +332,9 @@ void RobotInfoShuttleView::SelectPage(lv_obj_t* page) {
 
 void RobotInfoShuttleView::ShowFace() { SelectPage(face_page_); }
 
-void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, const char* heading) {
+void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, const char* heading,
+                                       const char* title) {
+    lv_label_set_text(schedule_title_, title);
     lv_label_set_text(schedule_heading_, heading);
     StopScheduleScroll();
     schedule_rows_.clear();
@@ -388,7 +390,7 @@ void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, c
 }
 
 void RobotInfoShuttleView::StartScheduleScroll() {
-    if (schedule_scroll_timer_ != nullptr || schedule_list_ == nullptr || schedule_rows_.size() < 2)
+    if (schedule_scroll_timer_ != nullptr || schedule_list_ == nullptr || schedule_rows_.empty())
         return;
 
     lv_obj_update_layout(schedule_list_);
@@ -427,6 +429,16 @@ void RobotInfoShuttleView::OnScheduleScrollTimer(lv_timer_t* timer) {
     if (self->schedule_scroll_index_ >= self->schedule_rows_.size()) {
         lv_obj_scroll_to_y(self->schedule_list_, 0, LV_ANIM_ON);
         self->schedule_scroll_index_ = self->schedule_first_scroll_index_;
+        return;
+    }
+    if (self->schedule_rows_.size() == 1) {
+        const int32_t remaining = lv_obj_get_scroll_bottom(self->schedule_list_);
+        if (remaining > 0) {
+            const int32_t step = std::max<int32_t>(1, lv_obj_get_height(self->schedule_list_) - 20);
+            lv_obj_scroll_by(self->schedule_list_, 0, -std::min(step, remaining), LV_ANIM_ON);
+        } else {
+            ++self->schedule_scroll_index_;
+        }
         return;
     }
     lv_obj_scroll_to_view(self->schedule_rows_[self->schedule_scroll_index_++], LV_ANIM_ON);

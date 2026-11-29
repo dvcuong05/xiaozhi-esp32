@@ -41,7 +41,7 @@ public:
     ~RobotController();
     cJSON* DailyBriefing();
     std::string ArrivalPlan(const cJSON* command);
-    std::string WorkChecklist(const cJSON* command, bool show_on_tft);
+    std::string FocusNote(const cJSON* command, bool show_on_tft);
     RobotTimeService& TimeService() { return *time_service_; }
     BluetoothService& Bluetooth() { return bluetooth_; }
     bool HandleBluetoothButton(int action);  // -1 previous, 1 next, 0 connect, 2 close

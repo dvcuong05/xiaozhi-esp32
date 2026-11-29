@@ -319,7 +319,7 @@ std::string RobotController::ArrivalPlan(const cJSON* command) {
     return result;
 }
 
-std::string RobotController::WorkChecklist(const cJSON* command, bool show_on_tft) {
+std::string RobotController::FocusNote(const cJSON* command, bool show_on_tft) {
     auto result = time_service_->Command(command);
     if (!show_on_tft)
         return result;
@@ -328,17 +328,18 @@ std::string RobotController::WorkChecklist(const cJSON* command, bool show_on_tf
         return result;
     UpcomingScheduleList view;
     view.clock_ready = true;
-    const cJSON* item = nullptr;
-    cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(parsed.get(), "items")) {
-        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "done")))
-            continue;
-        const char* title = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "title"));
-        if (title)
-            view.events.push_back({{}, {}, title, {}});
+    if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "active"))) {
+        for (const auto& field : {std::pair{"title", ""}, std::pair{"progress", "Đã làm: "},
+                                  std::pair{"next_step", "Tiếp theo: "}}) {
+            const char* value = cJSON_GetStringValue(
+                cJSON_GetObjectItemCaseSensitive(parsed.get(), field.first));
+            if (value && value[0])
+                view.events.push_back({{}, {}, std::string(field.second) + value, {}});
+        }
+    } else {
+        view.events.push_back({{}, {}, "Chưa có dự án đang theo dõi", {}});
     }
-    if (view.events.empty())
-        view.events.push_back({{}, {}, "Không còn việc đang mở", {}});
-    display_.StartDailyBriefing(std::move(view), true, "Việc cần tiếp tục");
+    display_.StartDailyBriefing(std::move(view), true, "Đang làm");
     return result;
 }
 

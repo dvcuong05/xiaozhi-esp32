@@ -575,12 +575,15 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         });
     mcp.AddTool(
         "self.time.schedule",
-        "Quản lý báo thức, nhắc việc theo giờ Việt Nam UTC+7 và danh sách việc cần tiếp tục. "
-        "Với việc cần nhớ không có giờ hẹn, dùng work_add với title, mỗi việc một lần gọi. "
-        "Khi hỏi 'còn việc gì chưa xong?', dùng work_list, đọc các mục done=false. "
-        "Để đánh dấu xong hoặc mở lại, gọi work_list trước để tìm id rồi dùng work_done "
-        "hoặc work_reopen với id và title từ kết quả. Nếu tên trùng, hỏi lại. "
-        "Chỉ ghi việc khi người dùng yêu cầu. "
+        "Quản lý báo thức, nhắc việc theo giờ Việt Nam UTC+7 và một dự án đang theo dõi. "
+        "Khi người dùng giao việc dài hạn, yêu cầu ghi lại tiến độ, hoặc hỏi 'tôi đang làm đến đâu?', "
+        "dùng focus_status/focus_save/focus_close. focus_save lưu title, progress (đã làm đến đâu) "
+        "và next_step (việc cụ thể tiếp theo). Trước khi cập nhật, gọi focus_status để giữ lại "
+        "thông tin cũ mà người dùng không nhắc đến. Chỉ cập nhật khi được yêu cầu hoặc người dùng vừa "
+        "nêu rõ tiến độ. Khi status được hỏi, gọi focus_status và đọc đúng ba trường. Nếu thiếu "
+        "bước tiếp theo, hỏi người dùng thay vì tự bịa. Chỉ giữ một dự án hoạt động; focus_close "
+        "xóa ghi nhớ khi người dùng kết thúc dự án. Không dùng ghi nhớ này cho việc có giờ hẹn, "
+        "hãy tạo reminder bằng schedule. Chỉ ghi khi người dùng yêu cầu. "
         "Khi hỏi lịch, dùng op=status/list để lấy toàn bộ lịch, op=today để lấy lịch đến hạn hôm nay, op=next để lấy "
         "lịch kế tiếp; kết quả sắp theo giờ và due_local là giờ Việt Nam. Chỉ dùng lịch "
         "enabled=true. "
@@ -605,18 +608,20 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                       Property("minute", kPropertyTypeInteger, 0, 0, 59),
                       Property("days", kPropertyTypeInteger, 0, 0, 127),
                       Property("repeat_days", kPropertyTypeInteger, -1, -1, 127),
-                      Property("id", kPropertyTypeInteger, 1, 1, 12)}),
+                      Property("id", kPropertyTypeInteger, 1, 1, 8),
+                      Property("progress", kPropertyTypeString, std::string{}),
+                      Property("next_step", kPropertyTypeString, std::string{})}),
         [&controller](const PropertyList& p) -> ToolResult {
             auto* j = cJSON_CreateObject();
-            for (const char* key : {"op", "kind", "title", "at"})
+            for (const char* key : {"op", "kind", "title", "at", "progress", "next_step"})
                 cJSON_AddStringToObject(j, key, p[key].value<std::string>().c_str());
             for (const char* key : {"hour", "minute", "id"})
                 cJSON_AddNumberToObject(j, key, p[key].value<int>());
             const auto op = p["op"].value<std::string>();
             cJSON_AddNumberToObject(
                 j, "days", op == "repeat" ? p["repeat_days"].value<int>() : p["days"].value<int>());
-            auto result = op.starts_with("work_")
-                              ? controller.WorkChecklist(j, op == "work_list")
+            auto result = op.starts_with("focus_")
+                              ? controller.FocusNote(j, op == "focus_status")
                               : controller.TimeService().Command(j);
             cJSON_Delete(j);
             return result;

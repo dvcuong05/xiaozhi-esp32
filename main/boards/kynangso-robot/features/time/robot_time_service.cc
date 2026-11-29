@@ -55,91 +55,102 @@ std::string Print(cJSON* j) {
     return result;
 }
 
-std::string ChecklistCommand(const cJSON* request, const std::string& op) {
-    constexpr int capacity = 12;
+std::string FocusNoteCommand(const cJSON* request, const std::string& op) {
     auto error = [](const char* message) {
         auto* response = cJSON_CreateObject();
+        if (!response)
+            return std::string("{\"ok\":false,\"error\":\"Không đủ bộ nhớ.\"}");
         cJSON_AddBoolToObject(response, "ok", false);
         cJSON_AddStringToObject(response, "error", message);
         return Print(response);
     };
-    if (op != "work_list" && op != "work_add" && op != "work_done" &&
-        op != "work_reopen" && op != "work_delete")
-        return error("Thao tác danh sách việc không hợp lệ.");
+    if (op != "focus_status" && op != "focus_save" && op != "focus_close")
+        return error("Thao tác ghi nhớ tiến độ không hợp lệ.");
 
     nvs_handle_t handle;
     if (nvs_open("robot_work", NVS_READWRITE, &handle) != ESP_OK)
-        return error("Không mở được bộ nhớ danh sách việc.");
-    std::array<std::string, capacity> items;
-    esp_err_t result = ESP_OK;
-    char key[12];
-    for (int i = 0; i < capacity; ++i) {
-        snprintf(key, sizeof(key), "item%d", i + 1);
-        char value[122];
-        size_t size = sizeof(value);
-        result = nvs_get_str(handle, key, value, &size);
-        if (result == ESP_ERR_NVS_NOT_FOUND)
-            continue;
-        if (result != ESP_OK) {
-            nvs_close(handle);
-            return error("Không đọc được danh sách việc.");
-        }
-        items[i] = value;
+        return error("Không mở được bộ nhớ tiến độ.");
+    char stored[512] = {};
+    size_t size = sizeof(stored);
+    auto result = nvs_get_str(handle, "focus_v1", stored, &size);
+    cJSON* state = result == ESP_OK ? cJSON_Parse(stored) : cJSON_CreateObject();
+    if (!state || (result != ESP_OK && result != ESP_ERR_NVS_NOT_FOUND)) {
+        cJSON_Delete(state);
+        nvs_close(handle);
+        return error("Không đọc được ghi nhớ tiến độ.");
     }
-    if (op != "work_list") {
-        const bool add = op == "work_add";
-        const int id = add ? static_cast<int>(std::find(items.begin(), items.end(), "") -
-                                               items.begin()) + 1
-                           : Number(request, "id", -1, 1, capacity);
+    if (op == "focus_save") {
         auto title = Text(request, "title");
-        if (add) {
-            const auto first = title.find_first_not_of(" \t\r\n");
-            title = first == std::string::npos
-                        ? "" : title.substr(first, title.find_last_not_of(" \t\r\n") - first + 1);
-        }
-        if (id < 1 || id > capacity || (add && (title.empty() || title.size() > 120)) ||
-            (!add && items[id - 1].empty())) {
+        auto progress = Text(request, "progress");
+        auto next = Text(request, "next_step");
+        const auto* active = cJSON_GetObjectItemCaseSensitive(state, "active");
+        const char* previous_title = cJSON_GetStringValue(
+            cJSON_GetObjectItemCaseSensitive(state, "title"));
+        const char* previous_progress = cJSON_GetStringValue(
+            cJSON_GetObjectItemCaseSensitive(state, "progress"));
+        const char* previous_next = cJSON_GetStringValue(
+            cJSON_GetObjectItemCaseSensitive(state, "next_step"));
+        if (cJSON_IsTrue(active) && previous_title && title != previous_title) {
+            cJSON_Delete(state);
             nvs_close(handle);
-            return error(id > capacity ? "Danh sách đã đủ 12 việc. Xóa một việc để thêm."
-                         : add ? "Tên việc cần từ 1 đến 120 byte UTF-8."
-                               : "Không tìm thấy việc đã chọn.");
+            return error("Đang theo dõi dự án khác. Hãy kết thúc dự án đó trước khi bắt đầu dự án mới.");
         }
-        auto& item = items[id - 1];
-        if (!add && !title.empty() && title != item.c_str() + 1) {
+        if (progress.empty() && previous_progress)
+            progress = previous_progress;
+        if (next.empty() && previous_next)
+            next = previous_next;
+        if (title.empty() || title.size() > 80 || progress.size() > 160 || next.size() > 120) {
+            cJSON_Delete(state);
             nvs_close(handle);
-            return error("Việc đã thay đổi. Làm mới danh sách rồi thử lại.");
+            return error("Tên dự án tối đa 80 byte, tiến độ 160 byte và bước tiếp theo 120 byte UTF-8.");
         }
-        snprintf(key, sizeof(key), "item%d", id);
-        if (op == "work_delete") {
-            result = nvs_erase_key(handle, key);
-            item.clear();
-        } else {
-            if (add)
-                item = "0" + title;
-            else
-                item[0] = op == "work_done" ? '1' : '0';
-            result = nvs_set_str(handle, key, item.c_str());
-        }
-        if (result != ESP_OK || nvs_commit(handle) != ESP_OK) {
-            nvs_close(handle);
-            return error("Không lưu được thay đổi vào bộ nhớ robot.");
-        }
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "title");
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "progress");
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "next_step");
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "active");
+        cJSON_DeleteItemFromObjectCaseSensitive(state, "updated_at");
+        cJSON_AddStringToObject(state, "title", title.c_str());
+        cJSON_AddStringToObject(state, "progress", progress.c_str());
+        cJSON_AddStringToObject(state, "next_step", next.c_str());
+        cJSON_AddBoolToObject(state, "active", true);
+        cJSON_AddNumberToObject(state, "updated_at", ClockNow());
+        char* serialized = cJSON_PrintUnformatted(state);
+        result = serialized ? nvs_set_str(handle, "focus_v1", serialized) : ESP_ERR_NO_MEM;
+        cJSON_free(serialized);
+    } else if (op == "focus_close") {
+        result = nvs_erase_key(handle, "focus_v1");
+        if (result == ESP_ERR_NVS_NOT_FOUND)
+            result = ESP_OK;
+        cJSON_Delete(state);
+        state = cJSON_CreateObject();
+    }
+    if (!state) {
+        nvs_close(handle);
+        return error("Không đủ bộ nhớ để hoàn tất thao tác.");
+    }
+    if ((op != "focus_status" && (result != ESP_OK || nvs_commit(handle) != ESP_OK))) {
+        cJSON_Delete(state);
+        nvs_close(handle);
+        return error("Không lưu được ghi nhớ tiến độ.");
     }
     nvs_close(handle);
     auto* response = cJSON_CreateObject();
-    cJSON_AddBoolToObject(response, "ok", true);
-    auto* entries = cJSON_AddArrayToObject(response, "items");
-    for (int i = 0; entries && i < capacity; ++i) {
-        if (items[i].empty())
-            continue;
-        auto* entry = cJSON_CreateObject();
-        if (!entry)
-            break;
-        cJSON_AddNumberToObject(entry, "id", i + 1);
-        cJSON_AddStringToObject(entry, "title", items[i].c_str() + 1);
-        cJSON_AddBoolToObject(entry, "done", items[i][0] == '1');
-        cJSON_AddItemToArray(entries, entry);
+    if (!response) {
+        cJSON_Delete(state);
+        return error("Không đủ bộ nhớ để trả kết quả.");
     }
+    cJSON_AddBoolToObject(response, "ok", true);
+    cJSON_AddBoolToObject(response, "active",
+                          op == "focus_close" ? false :
+                          cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(state, "active")));
+    for (const char* key : {"title", "progress", "next_step"}) {
+        const char* value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(state, key));
+        cJSON_AddStringToObject(response, key, value ? value : "");
+    }
+    const auto* updated = cJSON_GetObjectItemCaseSensitive(state, "updated_at");
+    if (cJSON_IsNumber(updated))
+        cJSON_AddNumberToObject(response, "updated_at", updated->valuedouble);
+    cJSON_Delete(state);
     return Print(response);
 }
 std::string LocalTime(int64_t epoch) {
@@ -585,8 +596,8 @@ std::string RobotTimeService::ArrivalCommand(const cJSON* command, const std::st
 std::string RobotTimeService::Command(const cJSON* j) {
     std::lock_guard lock(mutex_);
     const auto op = Text(j, "op");
-    if (op.starts_with("work_"))
-        return ChecklistCommand(j, op);
+    if (op.starts_with("focus_"))
+        return FocusNoteCommand(j, op);
     if (op.starts_with("arrival_"))
         return ArrivalCommand(j, op);
     if (op == "status" || op == "list")

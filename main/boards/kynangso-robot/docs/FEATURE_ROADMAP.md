@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 20/11/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 30/11/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -66,9 +66,9 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
-| [Việc cần tiếp tục](features/work-checklist/README.md) | Chờ nghiệm thu trên robot | Ghi việc bằng giọng nói, xem trên TFT và theo dõi tiến độ trong `/time`. |
+| [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
-| Kịp giờ | Đã triển khai, chờ thử trên robot | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
+| Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
 
 ### Kịp giờ · Lập kế hoạch ngược
@@ -122,9 +122,16 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 💬 Trải nghiệm hội thoại
 
-- [ ] **Gia sư học tập**: gom Toán, Lý, Hóa, Văn, Sinh, Sử (Việt Nam và thế giới)
-  vào một trải nghiệm; xác định cách hỏi/giải thích theo độ tuổi và dùng MCP cho
-  nội dung cần tra cứu.
+- [ ] **Học nhanh cùng robot** *(đề xuất làm tiếp)*: phiên hỏi đáp bằng giọng nói
+  theo môn/chủ đề và mức độ người học chọn; robot hỏi từng câu, chờ câu trả lời,
+  giải thích ngắn và điều chỉnh độ khó theo kết quả trong phiên. Bắt đầu với
+  kiến thức phổ thông ổn định, không đòi hỏi dữ liệu trực tuyến. Trước khi thêm
+  tool MCP cần kiểm tra trần tool của backend hiện tại; ưu tiên một luồng hội
+  thoại có cấu trúc qua khả năng sẵn có. Nghiệm thu gồm ngắt lời, thoát phiên,
+  nghe/nói liên tục và câu trả lời sai/không rõ. [Kế hoạch](features/quick-learning/PLAN.md).
+- [ ] **Gia sư học tập**: mở rộng Học nhanh cùng robot sang Toán, Lý, Hóa, Văn,
+  Sinh, Sử Việt Nam và thế giới; chốt giải thích theo độ tuổi và cách tra cứu
+  cho nội dung cần cập nhật.
 - [ ] **Gia sư ngôn ngữ**: Anh, Pháp, Trung, Hàn, Nhật, Thái, Nga và Việt; chốt
   các chế độ luyện nói, sửa câu và bài tập thay vì chỉ liệt kê ngôn ngữ.
 - [ ] **Kể chuyện và hài hước cho trẻ**: xác định nhóm tuổi, độ dài, giọng đọc,
@@ -165,6 +172,8 @@ nguồn cấp và cách điều khiển để kiểm tra trên robot.
 
 ## ⏸️ Tạm hoãn và quyết định đã chốt
 
+- Tạm dừng phát triển thêm Kịp giờ theo ưu tiên mới. Giữ hành vi hiện có và
+  không mở rộng cho đến khi được ưu tiên lại.
 - Tạm hoãn pause nhạc/radio bằng TTP223. Chạm đôi hiện dừng playback và đưa
   robot về `idle`; chạm đơn chuyển bài chỉ áp dụng trong playlist album/ca sĩ
   từ SD.

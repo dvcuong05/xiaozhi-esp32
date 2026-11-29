@@ -689,14 +689,25 @@ esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
         if (!body)
             return ESP_FAIL;
         const auto* enabled = cJSON_GetObjectItemCaseSensitive(body.get(), "enabled");
-        if (!cJSON_IsBool(enabled))
+        const auto* warm = cJSON_GetObjectItemCaseSensitive(body.get(), "warm_enabled");
+        const auto* cool = cJSON_GetObjectItemCaseSensitive(body.get(), "cool_enabled");
+        if ((!enabled && !warm && !cool) || (enabled && !cJSON_IsBool(enabled)) ||
+            (warm && !cJSON_IsBool(warm)) || (cool && !cJSON_IsBool(cool)))
             return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid LED setting");
-        if (!edison.Enable(cJSON_IsTrue(enabled)))
+        if (enabled && !edison.Enable(cJSON_IsTrue(enabled)))
             return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "LED unavailable");
+        if (warm)
+            edison.SetChannelEnabled(true, cJSON_IsTrue(warm));
+        if (cool)
+            edison.SetChannelEnabled(false, cJSON_IsTrue(cool));
     }
     auto* response = cJSON_CreateObject();
-    if (response)
-        cJSON_AddBoolToObject(response, "enabled", edison.Enabled());
+    if (response) {
+        const auto config = edison.GetConfig();
+        cJSON_AddBoolToObject(response, "enabled", config.enabled);
+        cJSON_AddBoolToObject(response, "warm_enabled", config.warm_enabled);
+        cJSON_AddBoolToObject(response, "cool_enabled", config.cool_enabled);
+    }
     return SendJson(req, response);
 }
 

@@ -39,13 +39,15 @@ void RobotEdison::Init() {
         gpio_set_level(pin, 0);
     }
     Settings settings("edison");
+    config_.warm_enabled = settings.GetBool("warm_enabled", true);
+    config_.cool_enabled = settings.GetBool("cool_enabled", true);
     if (settings.GetBool("enabled"))
         Enable(true);
 }
 
 bool RobotEdison::Enable(bool enabled) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (enabled_ == enabled)
+    if (config_.enabled == enabled)
         return true;
     if (enabled) {
         if (!pwm_ready_) {
@@ -86,20 +88,36 @@ bool RobotEdison::Enable(bool enabled) {
     effect_end_ = 0;
     mode_ = Mode::Auto;
     mode_end_ = 0;
-    enabled_ = enabled;
+    config_.enabled = enabled;
     Settings settings("edison", true);
     settings.SetBool("enabled", enabled);
     return true;
 }
 
-bool RobotEdison::Enabled() {
+RobotEdison::Config RobotEdison::GetConfig() {
     std::lock_guard<std::mutex> lock(mutex_);
-    return enabled_;
+    return config_;
+}
+
+void RobotEdison::SetChannelEnabled(bool warm, bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    bool& channel = warm ? config_.warm_enabled : config_.cool_enabled;
+    if (channel == enabled)
+        return;
+    channel = enabled;
+    if (pwm_ready_ && !enabled)
+        Output(warm_ > 0 ? warm_ : 0, cool_ > 0 ? cool_ : 0);
+    Settings settings("edison", true);
+    settings.SetBool(warm ? "warm_enabled" : "cool_enabled", enabled);
 }
 
 bool RobotEdison::SetMode(std::string_view mode) {
     if (mode == "on" || mode == "off")
         return Enable(mode == "on");
+    if (mode == "warm_on" || mode == "warm_off" || mode == "cool_on" || mode == "cool_off") {
+        SetChannelEnabled(mode.starts_with("warm"), mode.ends_with("_on"));
+        return true;
+    }
     if (mode == "warm") return Play(Effect::Warm);
     if (mode == "cool") return Play(Effect::Cool);
     if (mode == "celebrate") return Play(Effect::Celebrate);
@@ -112,7 +130,7 @@ bool RobotEdison::SetMode(std::string_view mode) {
     else if (mode == "beacon") next = Mode::Beacon;
     else return false;
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!enabled_)
+    if (!config_.enabled)
         return false;
     mode_ = next;
     effect_end_ = 0;
@@ -126,7 +144,7 @@ bool RobotEdison::SetMode(std::string_view mode) {
 
 void RobotEdison::OnMusicFrame(const AudioPlaybackFrame& frame) {
     std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock || !enabled_ || mode_ != Mode::Music)
+    if (!lock || !config_.enabled || mode_ != Mode::Music)
         return;
     music_level_ = RobotSpectrum::SpeechLevel(frame);
     music_frame_at_ = esp_timer_get_time();
@@ -134,7 +152,7 @@ void RobotEdison::OnMusicFrame(const AudioPlaybackFrame& frame) {
 
 bool RobotEdison::Play(Effect effect) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!enabled_)
+    if (!config_.enabled)
         return false;
     if (effect != Effect::Stop && mode_ != Mode::Auto)
         return false;
@@ -149,7 +167,7 @@ bool RobotEdison::Play(Effect effect) {
 void RobotEdison::Tick(void* context) {
     auto* led = static_cast<RobotEdison*>(context);
     if (led->mutex_.try_lock()) {
-        if (led->enabled_)
+        if (led->config_.enabled)
             led->Render();
         led->mutex_.unlock();
     }
@@ -209,7 +227,7 @@ void RobotEdison::Output(int warm, int cool) {
             applied = duty;
         }
     };
-    update(kChannels[0], warm, warm_);
-    update(kChannels[1], cool, cool_);
+    update(kChannels[0], config_.warm_enabled ? warm : 0, warm_);
+    update(kChannels[1], config_.cool_enabled ? cool : 0, cool_);
 }
 }  // namespace kynangso

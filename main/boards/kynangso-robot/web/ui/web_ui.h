@@ -64,6 +64,16 @@ static constexpr char kIndexHtml[] =
         .joystick-axis.down{bottom:5%;left:50%;transform:translateX(-50%)}
         .joystick-axis.left{left:6%;top:50%;transform:translateY(-50%)}
         .joystick-axis.right{right:6%;top:50%;transform:translateY(-50%)}
+.edison-panel{margin-top:16px;padding:16px;border:1px solid #60513a;border-radius:16px;background:linear-gradient(135deg,#231f20,#0e1c30 65%)}
+.edison-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.edison-head h3{margin:0;font-size:1rem}.edison-head p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
+.edison-head>div{flex:1 1 170px}.edison-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#3d3123;color:#ffc36e}.edison-icon svg{width:24px;height:24px}
+.edison-channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:8px;margin-top:12px}
+.edison-toggle{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border-radius:10px;background:#0b1728;border:1px solid var(--line);cursor:pointer}
+.edison-toggle input{appearance:none;flex:none;width:36px;height:21px;border-radius:99px;background:#3a4a60;margin:0;position:relative;cursor:pointer}
+.edison-toggle input::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#ecf4ff;left:3px;top:3px}
+.edison-toggle input:checked{background:#138775}.edison-toggle input:checked::after{left:18px}.edison-toggle input:focus-visible{outline:2px solid #ffc36e;outline-offset:3px}.edison-toggle input:disabled{opacity:.5}
+.edison-dot{width:9px;height:9px;border-radius:50%;flex:none}.edison-warm{background:#ffc36e}.edison-cool{background:#65bbff}
 </style>
 </head>
 <body>
@@ -112,7 +122,18 @@ static constexpr char kIndexHtml[] =
                         <details class="advanced"><summary>Chuyển động theo cảm xúc · tùy chọn</summary><div class="advanced-body"><label class="check"><input id="faceMotion" type="checkbox"> Cho phép robot cử động khi đang nói</label><div class="row" style="margin-top:10px"><button class="primary" onclick="setEmotionMotion(true)">Bật chuyển động</button><button class="ghost" onclick="setEmotionMotion(false)">Tắt chuyển động</button></div><div class="field" style="margin-top:12px"><label for="faceIntensity">Cường độ chuyển động: <span id="faceIntensityValue">60</span>%</label><input id="faceIntensity" class="range" type="range" min="20" max="100" value="60" oninput="$('faceIntensityValue').textContent=this.value"></div><p class="mini-note">Lệnh điều khiển tay luôn được ưu tiên. Chưa có cảm biến chống rơi; hãy kê bánh xe khỏi mặt bàn khi thử.</p><div class="divider"></div><p>Chạy thử từng preset; dùng cường độ đã lưu.</p><div class="modes"><button onclick="previewEmotion(0)">Lắc lư</button><button onclick="previewEmotion(1)">Xoay vòng</button><button onclick="previewEmotion(2)">Lùi và lắc</button><button onclick="previewEmotion(3)">Giật mình</button><button onclick="previewEmotion(4)">Buồn</button><button onclick="previewEmotion(5)">Suy nghĩ</button><button onclick="previewEmotion(6)">Ngủ gật</button><button onclick="previewEmotion(7)">Tự tin</button></div><button class="danger" onclick="stopEmotionMotion()">Dừng robot</button></div></details>
                         <div class="row" style="margin-top:14px"><button class="primary" onclick="saveFace()">Lưu & áp dụng</button></div>
                     </fieldset><div id="faceStatus" class="statusline">Đang tải cấu hình…</div>
-                    <div class="row"><label class="check"><input id="edisonEnabled" type="checkbox" disabled onchange="saveEdison()"> Bật đèn Edison</label><span id="edisonStatus" class="statusline">Bỏ chọn để tắt cả hai đèn và dừng mọi hiệu ứng.</span></div>
+                    <section class="edison-panel" aria-labelledby="edisonTitle">
+                        <div class="edison-head">
+                            <span class="edison-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 4h4M8 14c-1.3-1.2-2-2.7-2-4.4a6 6 0 1 1 12 0c0 1.7-.7 3.2-2 4.4-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2Z"/></svg></span>
+                            <div><h3 id="edisonTitle">Đèn Edison</h3><p>Tắt công tắc tổng để ngừng cả hai đèn và tiết kiệm pin.</p></div>
+                            <label class="edison-toggle"><input id="edisonEnabled" type="checkbox" role="switch" disabled onchange="saveEdison(this,'enabled')"> Công tắc tổng</label>
+                        </div>
+                        <div class="edison-channels">
+                            <label class="edison-toggle"><span class="edison-dot edison-warm" aria-hidden="true"></span><input id="edisonWarm" type="checkbox" role="switch" disabled onchange="saveEdison(this,'warm_enabled')"> Vàng cam · bên trái</label>
+                            <label class="edison-toggle"><span class="edison-dot edison-cool" aria-hidden="true"></span><input id="edisonCool" type="checkbox" role="switch" disabled onchange="saveEdison(this,'cool_enabled')"> Xanh dương · bên phải</label>
+                        </div>
+                        <div id="edisonStatus" class="statusline" role="status">Đang tải cấu hình đèn…</div>
+                    </section>
                 </article>
             </div>
         </section>
@@ -254,29 +275,37 @@ static constexpr char kIndexHtml[] =
         }
     }
     const joystick = $('joystick');
+    const edisonControls = {enabled:'edisonEnabled', warm_enabled:'edisonWarm', cool_enabled:'edisonCool'};
+    function showEdison(config) {
+        for (const [field, id] of Object.entries(edisonControls))
+            $(id).checked = config[field];
+        say('edisonStatus', config.enabled ? 'Công tắc tổng đang bật.' : 'Cả hai đèn đang tắt.', true);
+    }
+    function lockEdison(locked) {
+        for (const id of Object.values(edisonControls))
+            $(id).disabled = locked;
+    }
     async function loadEdison() {
         try {
-            $('edisonEnabled').checked = (await json('/api/edison')).enabled;
-            $('edisonEnabled').disabled = false;
+            showEdison(await json('/api/edison'));
+            lockEdison(false);
         } catch (error) {
             say('edisonStatus', error.message);
         }
     }
-    async function saveEdison() {
-        const toggle = $('edisonEnabled');
-        toggle.disabled = true;
+    async function saveEdison(toggle, field) {
+        lockEdison(true);
         try {
             const result = await json('/api/edison', {
                 method:'POST', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({enabled:toggle.checked})
+                body:JSON.stringify({[field]:toggle.checked})
             });
-            toggle.checked = result.enabled;
-            say('edisonStatus', result.enabled ? 'Đã bật.' : 'Đã tắt.', true);
+            showEdison(result);
         } catch (error) {
             toggle.checked = !toggle.checked;
             say('edisonStatus', error.message);
         } finally {
-            toggle.disabled = false;
+            lockEdison(false);
         }
     }
     const joystickStick = $('joystickStick');

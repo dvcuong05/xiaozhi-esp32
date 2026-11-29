@@ -498,7 +498,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     edison_mode.SetMaxLength(16);
     mcp.AddUserOnlyTool(
         "self.robot.edison", "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
-                            "mode: on, off, auto, police, hazard, music, night, beacon, warm, cool, celebrate.",
+                            "mode: on, off, warm_on, warm_off, cool_on, cool_off, auto, police, "
+                            "hazard, music, night, beacon, warm, cool, celebrate.",
         PropertyList({edison_mode}), [&controller](const PropertyList& properties) -> ToolResult {
             auto& edison = controller.Edison();
             return edison.SetMode(properties["mode"].value<std::string>());
@@ -758,7 +759,9 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "playful, listening, speaking. Sad là buồn; crying là khóc. "
         "Không dùng công cụ này để đổi trạng thái hội thoại; listening/speaking chỉ đổi khuôn mặt. "
         "Nếu người dùng yêu cầu điều khiển đèn Edison, chỉ gửi led_mode: "
-        "on=bật đèn, off=tắt hẳn, auto=về tự động, police=đèn kiểu cảnh sát, "
+        "on=bật công tắc tổng, off=tắt cả hai đèn, "
+        "warm_on/warm_off=bật/tắt riêng đèn vàng cam, cool_on/cool_off=bật/tắt riêng đèn xanh dương, "
+        "auto=về tự động, police=đèn kiểu cảnh sát, "
         "hazard=cảnh báo nguy hiểm, music=chớp theo nhạc, night=đèn ngủ, beacon=đèn định vị.",
         PropertyList({emotion, voice_edison}), [&controller](const PropertyList& properties) -> ToolResult {
             const auto mode = properties["led_mode"].value<std::string>();

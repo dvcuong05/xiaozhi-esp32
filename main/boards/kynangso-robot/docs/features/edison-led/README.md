@@ -13,8 +13,10 @@ GPIO47 theo biến thể ESP32‑S3 trước khi chọn driver.
 ## Sử dụng
 
 Trong **Dashboard → Biểu cảm robot → Gương mặt & cảm xúc**, bật
-**Bật đèn Edison**. Mặc định tắt, lựa chọn được nhớ sau khi khởi động lại.
-Khi tắt, hai ngõ ra về mức thấp và timer hiệu ứng dừng.
+**Công tắc tổng** trong bảng **Đèn Edison**. Mặc định tắt, lựa chọn được nhớ
+sau khi khởi động lại. Khi tắt tổng, hai ngõ ra về mức thấp và timer hiệu ứng
+dừng. Hai công tắc theo màu lưu riêng và quyết định đèn nào được phép tham gia
+hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng màu.
 
 | Tín hiệu | Hiệu ứng |
 | --- | --- |
@@ -29,7 +31,8 @@ Khi tắt, hai ngõ ra về mức thấp và timer hiệu ứng dừng.
 | Dừng qua lệnh Stop hoặc giữ cảm biến chạm | Hai đèn nháy cùng lúc |
 
 `GET /api/edison` đọc trạng thái. `POST /api/edison` nhận JSON
-`{"enabled":true}` hoặc `{"enabled":false}`. MCP user-only
+`{"enabled":true}` hoặc `{"enabled":false}`, và các trường tùy chọn
+`warm_enabled`, `cool_enabled` để điều khiển từng đèn. MCP user-only
 `self.robot.edison` nhận `mode` là `on`, `off`, `warm`, `cool` hoặc
 `celebrate`, cùng các chế độ dưới đây. Chế độ thử hoạt động khi đèn đang bật.
 
@@ -38,7 +41,9 @@ Khi tắt, hai ngõ ra về mức thấp và timer hiệu ứng dừng.
 Trợ lý dùng trường `led_mode` trên công cụ `self.robot.set_emotion` hiện có
 để giữ nguyên số lượng công cụ hội thoại. Khi đèn đang tắt, bật bằng
 “Bật đèn Edison” (`on`) trước khi chọn chế độ. “Tắt hẳn đèn Edison” (`off`)
-tương đương bỏ chọn trên Dashboard. “Cho đèn về tự động” (`auto`) khôi phục
+tương đương tắt công tắc tổng trên Dashboard. “Tắt đèn vàng cam” (`warm_off`)
+và “Tắt đèn xanh dương” (`cool_off`) chỉ tắt một đèn. Bật lại từng đèn bằng
+`warm_on` hoặc `cool_on`. “Cho đèn về tự động” (`auto`) khôi phục
 tín hiệu trạng thái và biểu cảm.
 
 | Khẩu lệnh | Mã | Hiệu ứng |

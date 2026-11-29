@@ -17,7 +17,13 @@ public:
     void Init();
     bool Enable(bool enabled);
     bool Play(Effect effect);
-    bool Enabled();
+    struct Config {
+        bool enabled = false;
+        bool warm_enabled = true;
+        bool cool_enabled = true;
+    };
+    Config GetConfig();
+    void SetChannelEnabled(bool warm, bool enabled);
     bool SetMode(std::string_view mode);
     void OnMusicFrame(const AudioPlaybackFrame& frame);
 
@@ -28,7 +34,7 @@ private:
 
     std::mutex mutex_;
     esp_timer_handle_t timer_ = nullptr;
-    bool enabled_ = false;
+    Config config_;
     bool pwm_ready_ = false;
     enum class Mode { Auto, Police, Hazard, Music, Night, Beacon };
     Mode mode_ = Mode::Auto;

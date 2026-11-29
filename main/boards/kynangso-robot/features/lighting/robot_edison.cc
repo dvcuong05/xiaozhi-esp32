@@ -201,11 +201,15 @@ void RobotEdison::Render() {
 }
 
 void RobotEdison::Output(int warm, int cool) {
-    if (warm_ == warm && cool_ == cool)
-        return;
-    warm_ = warm;
-    cool_ = cool;
-    ledc_set_duty_and_update(kMode, kChannels[0], warm, 0);
-    ledc_set_duty_and_update(kMode, kChannels[1], cool, 0);
+    // The Edison mutex serializes writes. Set duty directly because the
+    // combined ESP-IDF API requires the hardware fade service.
+    const auto update = [](ledc_channel_t channel, int duty, int& applied) {
+        if (applied != duty && ledc_set_duty(kMode, channel, duty) == ESP_OK &&
+            ledc_update_duty(kMode, channel) == ESP_OK) {
+            applied = duty;
+        }
+    };
+    update(kChannels[0], warm, warm_);
+    update(kChannels[1], cool, cool_);
 }
 }  // namespace kynangso

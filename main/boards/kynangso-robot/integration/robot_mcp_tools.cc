@@ -575,8 +575,13 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         });
     mcp.AddTool(
         "self.time.schedule",
-        "Quản lý báo thức và nhắc việc theo giờ Việt Nam UTC+7. Khi người dùng hỏi lịch, gọi "
-        "op=status/list để lấy toàn bộ lịch, op=today để lấy lịch đến hạn hôm nay, op=next để lấy "
+        "Quản lý báo thức, nhắc việc theo giờ Việt Nam UTC+7 và danh sách việc cần tiếp tục. "
+        "Với việc cần nhớ không có giờ hẹn, dùng work_add với title, mỗi việc một lần gọi. "
+        "Khi hỏi 'còn việc gì chưa xong?', dùng work_list, đọc các mục done=false. "
+        "Để đánh dấu xong hoặc mở lại, gọi work_list trước để tìm id rồi dùng work_done "
+        "hoặc work_reopen với id và title từ kết quả. Nếu tên trùng, hỏi lại. "
+        "Chỉ ghi việc khi người dùng yêu cầu. "
+        "Khi hỏi lịch, dùng op=status/list để lấy toàn bộ lịch, op=today để lấy lịch đến hạn hôm nay, op=next để lấy "
         "lịch kế tiếp; kết quả sắp theo giờ và due_local là giờ Việt Nam. Chỉ dùng lịch "
         "enabled=true. "
         "id dùng cho thao tác tiếp theo. Với tên lịch trùng/không rõ, hỏi lại thay vì đoán id. "
@@ -600,7 +605,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                       Property("minute", kPropertyTypeInteger, 0, 0, 59),
                       Property("days", kPropertyTypeInteger, 0, 0, 127),
                       Property("repeat_days", kPropertyTypeInteger, -1, -1, 127),
-                      Property("id", kPropertyTypeInteger, 1, 1, 8)}),
+                      Property("id", kPropertyTypeInteger, 1, 1, 12)}),
         [&controller](const PropertyList& p) -> ToolResult {
             auto* j = cJSON_CreateObject();
             for (const char* key : {"op", "kind", "title", "at"})
@@ -610,7 +615,9 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             const auto op = p["op"].value<std::string>();
             cJSON_AddNumberToObject(
                 j, "days", op == "repeat" ? p["repeat_days"].value<int>() : p["days"].value<int>());
-            auto result = controller.TimeService().Command(j);
+            auto result = op.starts_with("work_")
+                              ? controller.WorkChecklist(j, op == "work_list")
+                              : controller.TimeService().Command(j);
             cJSON_Delete(j);
             return result;
         });

@@ -319,6 +319,29 @@ std::string RobotController::ArrivalPlan(const cJSON* command) {
     return result;
 }
 
+std::string RobotController::WorkChecklist(const cJSON* command, bool show_on_tft) {
+    auto result = time_service_->Command(command);
+    if (!show_on_tft)
+        return result;
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()), cJSON_Delete);
+    if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "ok")))
+        return result;
+    UpcomingScheduleList view;
+    view.clock_ready = true;
+    const cJSON* item = nullptr;
+    cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(parsed.get(), "items")) {
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "done")))
+            continue;
+        const char* title = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "title"));
+        if (title)
+            view.events.push_back({{}, {}, title, {}});
+    }
+    if (view.events.empty())
+        view.events.push_back({{}, {}, "Không còn việc đang mở", {}});
+    display_.StartDailyBriefing(std::move(view), true, "Việc cần tiếp tục");
+    return result;
+}
+
 cJSON* RobotController::DailyBriefing() {
     auto schedules = time_service_->UpcomingSchedules(true);
     const auto weather = display_.BriefingWeather();

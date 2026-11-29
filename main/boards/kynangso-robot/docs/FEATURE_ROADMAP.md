@@ -66,6 +66,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
+| [Việc cần tiếp tục](features/work-checklist/README.md) | Chờ nghiệm thu trên robot | Ghi việc bằng giọng nói, xem trên TFT và theo dõi tiến độ trong `/time`. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Đã triển khai, chờ thử trên robot | Tính ngược giờ chuẩn bị và giờ xuất phát từ giờ cần có mặt. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |

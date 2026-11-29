@@ -380,7 +380,8 @@ void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, c
         add_row("", "Chưa có lịch sắp tới", true);
     } else {
         for (const auto& event : schedules.events)
-            add_row(event.date + " · " + event.time, event.title, false);
+            add_row(event.date.empty() ? event.time : event.date + " · " + event.time,
+                    event.title, event.date.empty() && event.time.empty());
     }
 
     SelectPage(schedule_page_);

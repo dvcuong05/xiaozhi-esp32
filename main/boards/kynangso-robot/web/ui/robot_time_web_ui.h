@@ -81,6 +81,12 @@ inline constexpr char kRobotTimePage[] =
     #phase { margin: 7px 0 0; color: #93a4c2; font-size: 12px; }
     .session-controls { flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 340px; }
     .section { padding: 22px; }
+    .work-form, .work-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+    .work-form input, .work-title { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
+    .work-row { padding:10px 0; border-bottom:1px solid var(--line); }
+    .work-row[data-done="true"] .work-title { color:var(--muted); text-decoration:line-through; }
+    #workProgress { width:100%; accent-color:#a78bfa; }
+    #workItems { max-height:320px; overflow:auto; }
     .section-heading { justify-content: space-between; gap: 16px; margin-bottom: 18px; }
     .section-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
     .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
@@ -230,6 +236,21 @@ inline constexpr char kRobotTimePage[] =
         <button class="primary" id="visibility" data-op="hide">Ẩn trên TFT</button>
       </div>
     </div>
+  </section>
+
+  <section class="panel section" aria-labelledby="workHeading">
+    <div class="section-heading">
+      <div><h2 id="workHeading">Việc cần tiếp tục</h2><p>Ghi lại việc chưa xong để quay lại đúng chỗ.</p></div>
+      <button type="button" class="subtle" id="workRefresh">Làm mới</button>
+    </div>
+    <label id="workCount" for="workProgress">Đang tải danh sách…</label>
+    <progress id="workProgress" max="1" value="0"></progress>
+    <form id="workForm" class="work-form">
+      <input name="title" aria-label="Tên việc" placeholder="Ví dụ: Kiểm tra nguồn thẻ SD" required>
+      <button type="submit">Thêm việc</button>
+    </form>
+    <div id="workItems"></div>
+    <p id="workStatus" role="status"></p>
   </section>
 
   <section class="panel form-card lunar-converter">
@@ -382,6 +403,79 @@ inline constexpr char kRobotTimePage[] =
   <footer>Giờ robot theo múi giờ Việt Nam · Chạm robot để xác nhận báo thức · Âm báo dùng âm lượng loa hiện tại</footer>
 
   <script>
+    {
+      const form = document.getElementById('workForm');
+      const list = document.getElementById('workItems');
+      const status = document.getElementById('workStatus');
+      const refresh = document.getElementById('workRefresh');
+      let busy = false;
+      function render(items) {
+        const done = items.filter(item => item.done).length;
+        document.getElementById('workCount').textContent =
+          items.length ? `${done}/${items.length} việc đã xong` : 'Chưa có việc nào';
+        const progress = document.getElementById('workProgress');
+        progress.max = items.length || 1;
+        progress.value = done;
+        list.replaceChildren();
+        for (const item of [...items].sort((a,b) => Number(a.done) - Number(b.done))) {
+          const row = document.createElement('div');
+          row.className = 'work-row';
+          row.dataset.done = item.done;
+          const title = document.createElement('span');
+          title.className = 'work-title';
+          title.textContent = item.title;
+          row.append(title);
+          for (const [op, label] of [[item.done ? 'work_reopen' : 'work_done',
+                                     item.done ? 'Mở lại' : 'Đánh dấu xong'], ['work_delete', 'Xóa']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'subtle';
+            button.textContent = label;
+            button.setAttribute('aria-label', label + ' ' + item.title);
+            button.onclick = () => {
+              if (op !== 'work_delete' || confirm('Xóa việc “' + item.title + '”?'))
+                request({op, id:item.id, title:item.title});
+            };
+            row.append(button);
+          }
+          list.append(row);
+        }
+      }
+      async function request(body) {
+        if (busy) return;
+        busy = true;
+        status.textContent = '';
+        const buttons = [refresh, form.querySelector('button'), ...list.querySelectorAll('button')];
+        buttons.forEach(button => button.disabled = true);
+        try {
+          const response = await fetch('/api/time', {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+          });
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.error || 'Không tải được danh sách.');
+          render(data.items);
+          if (body.op === 'work_add' && form.elements.title.value.trim() === body.title)
+            form.reset();
+          if (body.op !== 'work_list') status.textContent = 'Đã lưu thay đổi.';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          buttons.forEach(button => button.disabled = false);
+          busy = false;
+        }
+      }
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const title = form.elements.title.value.trim();
+        if (!title || new TextEncoder().encode(title).length > 120) {
+          status.textContent = 'Nhập tên việc ngắn hơn (tối đa 120 byte UTF-8).';
+          return;
+        }
+        request({op:'work_add', title});
+      });
+      refresh.onclick = () => request({op:'work_list'});
+      request({op:'work_list'});
+    }
     const $ = selector => document.querySelector(selector);
     const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
     let busy = false;

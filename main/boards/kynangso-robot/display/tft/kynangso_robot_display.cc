@@ -832,7 +832,7 @@ std::string KyNangSoRobotDisplay::BriefingWeather() {
 }
 
 bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules,
-                                             bool arrival_preview) {
+                                             bool single_card, const char* heading) {
     DisplayLockGuard lock(this);
     if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
         return false;
@@ -841,7 +841,8 @@ bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList sch
     if (!daily_briefing_timer_)
         return false;
 
-    arrival_preview_ = arrival_preview;
+    single_briefing_card_ = single_card;
+    briefing_heading_ = heading ? heading : single_card ? "Kịp giờ" : "Hôm nay";
     daily_schedules_ = std::move(schedules);
     daily_briefing_stage_ = 1;
     daily_briefing_ticks_ = 0;
@@ -857,7 +858,7 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
     const bool has_prep = !self->daily_schedules_.events.empty() &&
                           !self->daily_schedules_.events.front().prepare_at.empty();
     if (lv_tick_elaps(self->daily_briefing_started_at_) >= 90000 ||
-        self->daily_briefing_stage_ > (self->arrival_preview_ ? 1 : has_prep ? 3 : 2)) {
+        self->daily_briefing_stage_ > (self->single_briefing_card_ ? 1 : has_prep ? 3 : 2)) {
         lv_timer_delete(timer);
         self->daily_briefing_timer_ = nullptr;
         self->daily_briefing_stage_ = 0;
@@ -874,7 +875,7 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
     if (stage != self->daily_briefing_rendered_stage_) {
         if (stage == 1) {
             self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
-                                                   self->arrival_preview_ ? "Kịp giờ" : "Hôm nay");
+                                                   self->briefing_heading_.c_str());
         } else if (stage == 2) {
             const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
             self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",

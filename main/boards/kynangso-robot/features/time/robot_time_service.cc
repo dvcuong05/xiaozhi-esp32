@@ -54,6 +54,94 @@ std::string Print(cJSON* j) {
     cJSON_Delete(j);
     return result;
 }
+
+std::string ChecklistCommand(const cJSON* request, const std::string& op) {
+    constexpr int capacity = 12;
+    auto error = [](const char* message) {
+        auto* response = cJSON_CreateObject();
+        cJSON_AddBoolToObject(response, "ok", false);
+        cJSON_AddStringToObject(response, "error", message);
+        return Print(response);
+    };
+    if (op != "work_list" && op != "work_add" && op != "work_done" &&
+        op != "work_reopen" && op != "work_delete")
+        return error("Thao tác danh sách việc không hợp lệ.");
+
+    nvs_handle_t handle;
+    if (nvs_open("robot_work", NVS_READWRITE, &handle) != ESP_OK)
+        return error("Không mở được bộ nhớ danh sách việc.");
+    std::array<std::string, capacity> items;
+    esp_err_t result = ESP_OK;
+    char key[12];
+    for (int i = 0; i < capacity; ++i) {
+        snprintf(key, sizeof(key), "item%d", i + 1);
+        char value[122];
+        size_t size = sizeof(value);
+        result = nvs_get_str(handle, key, value, &size);
+        if (result == ESP_ERR_NVS_NOT_FOUND)
+            continue;
+        if (result != ESP_OK) {
+            nvs_close(handle);
+            return error("Không đọc được danh sách việc.");
+        }
+        items[i] = value;
+    }
+    if (op != "work_list") {
+        const bool add = op == "work_add";
+        const int id = add ? static_cast<int>(std::find(items.begin(), items.end(), "") -
+                                               items.begin()) + 1
+                           : Number(request, "id", -1, 1, capacity);
+        auto title = Text(request, "title");
+        if (add) {
+            const auto first = title.find_first_not_of(" \t\r\n");
+            title = first == std::string::npos
+                        ? "" : title.substr(first, title.find_last_not_of(" \t\r\n") - first + 1);
+        }
+        if (id < 1 || id > capacity || (add && (title.empty() || title.size() > 120)) ||
+            (!add && items[id - 1].empty())) {
+            nvs_close(handle);
+            return error(id > capacity ? "Danh sách đã đủ 12 việc. Xóa một việc để thêm."
+                         : add ? "Tên việc cần từ 1 đến 120 byte UTF-8."
+                               : "Không tìm thấy việc đã chọn.");
+        }
+        auto& item = items[id - 1];
+        if (!add && !title.empty() && title != item.c_str() + 1) {
+            nvs_close(handle);
+            return error("Việc đã thay đổi. Làm mới danh sách rồi thử lại.");
+        }
+        snprintf(key, sizeof(key), "item%d", id);
+        if (op == "work_delete") {
+            result = nvs_erase_key(handle, key);
+            item.clear();
+        } else {
+            if (add)
+                item = "0" + title;
+            else
+                item[0] = op == "work_done" ? '1' : '0';
+            result = nvs_set_str(handle, key, item.c_str());
+        }
+        if (result != ESP_OK || nvs_commit(handle) != ESP_OK) {
+            nvs_close(handle);
+            return error("Không lưu được thay đổi vào bộ nhớ robot.");
+        }
+    }
+    nvs_close(handle);
+    auto* response = cJSON_CreateObject();
+    cJSON_AddBoolToObject(response, "ok", true);
+    auto* entries = cJSON_AddArrayToObject(response, "items");
+    for (int i = 0; entries && i < capacity; ++i) {
+        if (items[i].empty())
+            continue;
+        auto* entry = cJSON_CreateObject();
+        if (!entry)
+            break;
+        cJSON_AddNumberToObject(entry, "id", i + 1);
+        cJSON_AddStringToObject(entry, "title", items[i].c_str() + 1);
+        cJSON_AddBoolToObject(entry, "done", items[i][0] == '1');
+        cJSON_AddItemToArray(entries, entry);
+    }
+    return Print(response);
+}
 std::string LocalTime(int64_t epoch) {
     time_t local = epoch + kZone;
     tm t{};
@@ -497,6 +585,8 @@ std::string RobotTimeService::ArrivalCommand(const cJSON* command, const std::st
 std::string RobotTimeService::Command(const cJSON* j) {
     std::lock_guard lock(mutex_);
     const auto op = Text(j, "op");
+    if (op.starts_with("work_"))
+        return ChecklistCommand(j, op);
     if (op.starts_with("arrival_"))
         return ArrivalCommand(j, op);
     if (op == "status" || op == "list")

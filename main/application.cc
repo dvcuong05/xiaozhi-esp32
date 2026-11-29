@@ -1296,7 +1296,7 @@ void Application::HandleStopListeningEvent() {
 }
 
 void Application::HandleWakeWordDetectedEvent() {
-    if (!protocol_) {
+    if (!protocol_ || !audio_service_.IsWakeWordAllowed()) {
         return;
     }
 
@@ -1506,6 +1506,8 @@ void Application::HandleStateChangedEvent() {
 }
 
 void Application::ShowStartupWakeWordHint() {
+    if (!audio_service_.IsWakeWordAllowed())
+        return;
     // A coalesced activation/state event can queue another idle UI cleanup.
     // Wait for it before adding the hint, or ClearChatMessages() would erase it.
     if (!pending_startup_wake_word_hint_ ||

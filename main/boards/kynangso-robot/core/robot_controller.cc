@@ -3,6 +3,7 @@
 #include "application.h"
 #include "assets/lang_config.h"
 #include "board.h"
+#include "settings.h"
 #include "display/oled/secondary_display.h"
 #include "display/tft/kynangso_robot_display.h"
 #include "features/storage/sd_storage.h"
@@ -34,6 +35,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
       display_(display),
       storage_(storage),
       apply_tft_rotation_(std::move(apply_tft_rotation)) {
+    Application::GetInstance().GetAudioService().SetWakeWordAllowed(WakeWordEnabled());
     face_themes_ = std::make_unique<FaceThemeService>(
         settings_, storage_, [alive = face_theme_alive_, view = &display_](const FaceTheme& theme) {
             Application::GetInstance().Schedule([alive, view, theme]() {
@@ -728,9 +730,40 @@ bool RobotController::SetBootAudioConfig(const BootAudioConfig& config) {
 bool RobotController::QueueWebPrompt(std::string prompt) {
     return web_chat_.Queue(std::move(prompt));
 }
+bool RobotController::WakeWordEnabled() const {
+    return Settings("robot_voice").GetBool("wake_enabled", true);
+}
+void RobotController::ConfigureWakeWord(bool enabled) {
+    {
+        Settings settings("robot_voice", true);
+        settings.SetBool("wake_enabled", enabled);
+    }
+    auto& app = Application::GetInstance();
+    app.GetAudioService().SetWakeWordAllowed(enabled);
+    app.Schedule([enabled] {
+        auto& app = Application::GetInstance();
+        if (!enabled || app.GetDeviceState() == kDeviceStateIdle)
+            app.GetAudioService().EnableWakeWordDetection(enabled);
+    });
+}
+std::string RobotController::ConversationLanguage() const {
+    return Settings("robot_voice").GetString("language", "vi");
+}
+bool RobotController::ConfigureConversationLanguage(const std::string& language) {
+    if (language != "vi" && language != "en")
+        return false;
+    Settings settings("robot_voice", true);
+    settings.SetString("language", language);
+    return true;
+}
 const char* RobotController::WebPromptStatus() { return web_chat_.Status(); }
 std::expected<std::string, std::string> RobotController::ConsumeWebPrompt() {
-    return web_chat_.Consume();
+    auto prompt = web_chat_.Consume();
+    if (prompt)
+        *prompt = (ConversationLanguage() == "en"
+                       ? "Default to English unless the user requests another language.\n"
+                       : "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n") + *prompt;
+    return prompt;
 }
 
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT

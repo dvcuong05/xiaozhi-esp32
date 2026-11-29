@@ -707,8 +707,16 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "self.web_chat.consume_pending",
         "Khi văn bản kích hoạt ngắn chính xác là 'web_chat', gọi công cụ này trước khi trả lời. "
         "Kết quả là nội dung thật người dùng gửi từ trang web robot. Hãy trả lời nội dung đó, "
-        "không trả lời từ khóa kích hoạt. Chỉ gọi khi có tin nhắn web chat đang chờ.",
-        PropertyList(), [&controller](const PropertyList&) -> ToolResult {
+        "không trả lời từ khóa kích hoạt. Với yêu cầu đổi ngôn ngữ, truyền language=vi hoặc en, "
+        "sau đó trả lời bằng ngôn ngữ người dùng vừa chọn trong cuộc trò chuyện này.",
+        PropertyList({Property("language", kPropertyTypeString, std::string{})}),
+        [&controller](const PropertyList& properties) -> ToolResult {
+            const auto language = properties["language"].value<std::string>();
+            if (!language.empty()) {
+                if (!controller.ConfigureConversationLanguage(language))
+                    return std::unexpected("Chỉ hỗ trợ vi và en.");
+                return language == "en" ? "English selected." : "Đã chọn tiếng Việt.";
+            }
             auto result = controller.ConsumeWebPrompt();
             if (!result) {
                 return std::unexpected(result.error());

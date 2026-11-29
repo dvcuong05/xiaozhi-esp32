@@ -1120,6 +1120,20 @@ esp_err_t WebServer::ApiPromptHandler(httpd_req_t* req) {
     if (root == nullptr) {
         return ESP_FAIL;
     }
+    const char* op = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "op"));
+    if (op && std::strcmp(op, "voice_settings") == 0) {
+        auto& controller = GetServer(req)->controller_;
+        const char* language = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "language"));
+        const cJSON* wake = cJSON_GetObjectItemCaseSensitive(root, "wake_enabled");
+        const bool valid = language && cJSON_IsBool(wake) &&
+                           controller.ConfigureConversationLanguage(language);
+        if (valid)
+            controller.ConfigureWakeWord(cJSON_IsTrue(wake));
+        cJSON_Delete(root);
+        auto* response = cJSON_CreateObject();
+        cJSON_AddBoolToObject(response, "ok", valid);
+        return SendJson(req, response);
+    }
     const cJSON* prompt = cJSON_GetObjectItem(root, "prompt");
     if (!cJSON_IsString(prompt) || prompt->valuestring == nullptr ||
         prompt->valuestring[0] == '\0' || std::strlen(prompt->valuestring) > 1000) {
@@ -1146,6 +1160,9 @@ esp_err_t WebServer::ApiPromptStatusHandler(httpd_req_t* req) {
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
         cJSON_AddStringToObject(response, "status", GetServer(req)->controller_.WebPromptStatus());
+        auto& controller = GetServer(req)->controller_;
+        cJSON_AddBoolToObject(response, "wake_enabled", controller.WakeWordEnabled());
+        cJSON_AddStringToObject(response, "language", controller.ConversationLanguage().c_str());
     }
     return SendJson(req, response);
 }

@@ -658,6 +658,30 @@ static constexpr char kIndexHtml[] =
     async function clearOled(){try{const d=await json('/api/oled_clear',{method:'POST'});chooseMode(3);say('oledStatus',d.result||'Đã xóa OLED',true)}catch(e){say('oledStatus',e.message)}}
     async function testOled(){try{const d=await json('/api/oled_test',{method:'POST'});say('oledStatus',d.result||'Đã yêu cầu khởi tạo lại',true);setTimeout(refreshOledStatus,800)}catch(e){say('oledStatus',e.message)}}
     async function saveTft(){try{const d=await json('/api/tft_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rotation:Number($('tft_rotation').value)})});say('tftStatus',d.result||'Đã áp dụng',true)}catch(e){say('tftStatus',e.message)}}
+    {
+      const form = document.createElement('form');
+      form.className = 'row';
+      form.innerHTML = '<label>Ngôn ngữ trả lời lệnh web <select name="language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label> <label>Từ đánh thức <select name="wake"><option value="on">Hi Lily</option><option value="off">Tắt</option></select></label> <button type="submit" class="secondary" disabled>Lưu giọng nói</button> <span role="status"></span>';
+      $('prompt').before(form);
+      const button = form.querySelector('button'), status = form.querySelector('[role="status"]');
+      json('/api/prompt_status').then(data => {
+        form.elements.language.value = data.language;
+        form.elements.wake.value = data.wake_enabled ? 'on' : 'off';
+        button.disabled = false;
+      }).catch(() => { status.textContent = 'Không đọc được cấu hình giọng nói.'; });
+      form.onsubmit = async event => {
+        event.preventDefault();
+        button.disabled = true;
+        try {
+          const data = await json('/api/prompt', {method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({op:'voice_settings', language:form.elements.language.value,
+              wake_enabled:form.elements.wake.value === 'on'})});
+          if (!data.ok) throw new Error();
+          status.textContent = 'Đã lưu.';
+        } catch { status.textContent = 'Không lưu được cấu hình.'; }
+        finally { button.disabled = false; }
+      };
+    }
     $('prompt').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')sendPrompt()});
     async function sendPrompt(){const input=$('prompt'),button=$('sendPromptButton'),text=input.value.trim();if(!text)return;button.disabled=true;say('promptStatus','Đang xếp hàng...');try{await json('/api/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text})});say('promptStatus','Đã xếp hàng; chờ MCP consume_pending...');for(let i=0;i<70;i++){await new Promise(r=>setTimeout(r,500));const d=await json('/api/prompt_status');if(d.status==='consumed'){say('promptStatus','MCP đã nhận câu lệnh; chờ XiaoZhi trả lời.',true);input.value='';return}if(d.status==='failed'||d.status==='timeout')throw new Error('Server trả về '+d.status)}throw new Error('Hết thời gian chờ MCP')}catch(e){say('promptStatus',e.message)}finally{button.disabled=false}}
     async function saveBoot(){try{const d=await json('/api/boot_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('boot_enabled').checked,volume:Number($('boot_volume').value)})});say('bootStatus',d.result||'Boot sequence saved',true)}catch(e){say('bootStatus',e.message)}}

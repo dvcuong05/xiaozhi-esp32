@@ -22,6 +22,10 @@ public:
     virtual void EnableVoiceProcessing(bool enable) = 0;
     virtual void EnableDeviceAec(bool enable) = 0;
 
+    // Set before Initialize() to select one bundled detector model. Engines
+    // that cannot switch models may keep the default no-op behavior.
+    virtual void SetPreferredWakeWordModel(const std::string&) {}
+
     virtual bool HasWakeWord() const = 0;
     virtual bool IsWakeWordDetectionEnabled() const = 0;
     virtual bool IsVoiceProcessingEnabled() const = 0;

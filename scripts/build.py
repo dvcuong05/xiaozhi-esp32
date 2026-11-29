@@ -1671,6 +1671,15 @@ def build_board(
             )
         user_options.extend(wake_word_options)
         validation_symbols.append((wake_word_symbols, "--wake-word"))
+        if board_type_config == "CONFIG_BOARD_TYPE_KYNANGSO_ROBOT":
+            default_wake_word = (
+                selected_wake_word
+                if selected_wake_word != "disabled"
+                else "wn9_hilili_tts"
+            )
+            user_options.append(
+                f'CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD="{default_wake_word}"'
+            )
 
         # A build entry may carry semantic defaults to preserve an existing
         # board-specific behavior after it moves out of hardcoded C++.

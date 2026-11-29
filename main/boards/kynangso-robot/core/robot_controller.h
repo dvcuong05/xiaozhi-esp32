@@ -22,6 +22,7 @@
 #include <string>
 #include <thread>
 #include <atomic>
+#include <utility>
 #include <vector>
 
 class KyNangSoRobotDisplay;
@@ -110,6 +111,10 @@ public:
     bool QueueWebPrompt(std::string prompt);
     bool WakeWordEnabled() const;
     void ConfigureWakeWord(bool enabled);
+    std::string WakeWordModel() const;
+    std::vector<std::pair<std::string, std::string>> SupportedWakeWords() const;
+    bool IsSupportedWakeWordModel(const std::string& model) const;
+    bool ConfigureWakeWordModel(const std::string& model);
     std::string ConversationLanguage() const;
     bool ConfigureConversationLanguage(const std::string& language);
     const char* WebPromptStatus();

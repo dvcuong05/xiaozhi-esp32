@@ -18,6 +18,14 @@ config KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
         Include the D1 Mini Bluetooth control path in the S3 firmware.
         Runtime activation remains separately disabled until enabled in robot settings.
 
+config KYNANGSO_ROBOT_DEFAULT_WAKE_WORD
+    string "Default KyNangSo Robot wake-word model"
+    depends on BOARD_TYPE_KYNANGSO_ROBOT
+    default "wn9_hilili_tts"
+    help
+        Bundled WakeNet model selected on first boot. The user can later choose
+        another bundled model from the robot webserver without reinstalling firmware.
+
 config KYNANGSO_ROBOT_BLUETOOTH_UART_TX_GPIO
     int "Bluetooth extension UART TX GPIO (-1 = use suggested pin)"
     depends on BOARD_TYPE_KYNANGSO_ROBOT

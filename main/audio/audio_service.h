@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -165,6 +166,7 @@ public:
     bool ReadAudioData(std::vector<int16_t>& data, int sample_rate, int samples);
     void ResetDecoder();
     void SetModelsList(srmodel_list_t* models_list);
+    bool SetPreferredWakeWordModel(std::string model);
 
 private:
     AudioCodec* codec_ = nullptr;
@@ -189,6 +191,7 @@ private:
     DebugStatistics debug_statistics_;
     int64_t last_encode_drop_log_time_ = 0;
     srmodel_list_t* models_list_ = nullptr;
+    std::string preferred_wake_word_model_;
 
     EventGroupHandle_t event_group_;
 

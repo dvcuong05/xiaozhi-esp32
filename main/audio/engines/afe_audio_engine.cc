@@ -145,19 +145,33 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
     afe_config->wakenet_model_name_2 = nullptr;
     if (wake_detector_ == WakeDetector::kWakeNet && models_ != nullptr) {
         std::vector<char*> wakenet_models;
+        char* preferred_model = nullptr;
         for (int i = 0; i < models_->num; ++i) {
             char* name = models_->model_name[i];
             if (name != nullptr && strncmp(name, ESP_WN_PREFIX, strlen(ESP_WN_PREFIX)) == 0) {
                 wakenet_models.push_back(name);
+                if (!preferred_wake_word_model_.empty() &&
+                    preferred_wake_word_model_ == name) {
+                    preferred_model = name;
+                }
             }
         }
-        if (!wakenet_models.empty()) {
+        if (preferred_model != nullptr) {
+            // Keep only one model active to avoid the extra AFE cost of
+            // parallel WakeNet detectors. Other bundled models remain in flash.
+            afe_config->wakenet_model_name = preferred_model;
+        } else if (!preferred_wake_word_model_.empty()) {
+            ESP_LOGW(TAG, "Configured WakeNet model '%s' is not bundled; using the first model",
+                     preferred_wake_word_model_.c_str());
+        }
+        if (afe_config->wakenet_model_name == nullptr && !wakenet_models.empty()) {
             afe_config->wakenet_model_name = wakenet_models[0];
         }
-        if (wakenet_models.size() > 1) {
+        if (preferred_wake_word_model_.empty() && wakenet_models.size() > 1) {
             afe_config->wakenet_model_name_2 = wakenet_models[1];
         }
-        // Only the two models selected above are active in the AFE.
+        // For the selectable robot profile, expose only the chosen model.
+        // Keep legacy dual-model behavior for other boards without a preference.
         wake_words_.clear();
         for (auto name : {afe_config->wakenet_model_name, afe_config->wakenet_model_name_2}) {
             if (name == nullptr) {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #define RATE_CVT_CFG(_src_rate, _dest_rate, _channel)                                        \
     (esp_ae_rate_cvt_cfg_t) {                                                                \
@@ -86,6 +87,7 @@ void AudioService::Initialize(AudioCodec* codec) {
 #else
     audio_engine_ = std::make_unique<LiteAudioEngine>();
 #endif
+    audio_engine_->SetPreferredWakeWordModel(preferred_wake_word_model_);
     audio_engine_->OnOutput([this](std::vector<int16_t>&& data) {
         PushTaskToEncodeQueue(kAudioTaskTypeEncodeToSendQueue, std::move(data));
     });
@@ -912,6 +914,18 @@ void AudioService::SetModelsList(srmodel_list_t* models_list) {
     models_list_ = models_list;
 }
 
+bool AudioService::SetPreferredWakeWordModel(std::string model) {
+    if (audio_engine_initialized_) {
+        ESP_LOGW(TAG, "Wake-word model selection is fixed after audio engine initialization");
+        return false;
+    }
+    preferred_wake_word_model_ = std::move(model);
+    if (audio_engine_ != nullptr) {
+        audio_engine_->SetPreferredWakeWordModel(preferred_wake_word_model_);
+    }
+    return true;
+}
+
 bool AudioService::IsAfeWakeWord() {
     return audio_engine_initialized_ && audio_engine_->IsAfeWakeWord();
 }
@@ -923,6 +937,7 @@ bool AudioService::InitializeAudioEngine() {
     if (audio_engine_initialized_) {
         return true;
     }
+    audio_engine_->SetPreferredWakeWordModel(preferred_wake_word_model_);
     if (!audio_engine_->Initialize(codec_, OPUS_FRAME_DURATION_MS, models_list_)) {
         ESP_LOGE(TAG, "Failed to initialize audio engine");
         return false;

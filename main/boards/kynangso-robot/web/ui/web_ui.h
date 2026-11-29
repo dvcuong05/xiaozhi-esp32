@@ -661,23 +661,33 @@ static constexpr char kIndexHtml[] =
     {
       const form = document.createElement('form');
       form.className = 'row';
-      form.innerHTML = '<label>Ngôn ngữ trả lời lệnh web <select name="language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label> <label>Từ đánh thức <select name="wake"><option value="on">Hi Lily</option><option value="off">Tắt</option></select></label> <button type="submit" class="secondary" disabled>Lưu giọng nói</button> <span role="status"></span>';
+      form.innerHTML = '<label>Ngôn ngữ trả lời lệnh web <select name="language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label> <label>Từ đánh thức <select name="wake_model"></select></label> <label>Nhận diện wake word <select name="wake"><option value="on">Bật</option><option value="off">Tắt</option></select></label> <button type="submit" class="secondary" disabled>Lưu giọng nói</button> <span role="status"></span><small class="mini-note" style="flex-basis:100%">Có thể đổi giữa các wake word đã tích hợp. Mô hình mới được nạp sau khi khởi động lại robot; không cần nạp lại firmware.</small>';
       $('prompt').before(form);
       const button = form.querySelector('button'), status = form.querySelector('[role="status"]');
+      let savedWakeModel = '';
       json('/api/prompt_status').then(data => {
         form.elements.language.value = data.language;
         form.elements.wake.value = data.wake_enabled ? 'on' : 'off';
+        for (const model of data.wake_models || []) {
+          form.elements.wake_model.add(new Option(model.label, model.id));
+        }
+        savedWakeModel = data.wake_model;
+        form.elements.wake_model.value = savedWakeModel;
         button.disabled = false;
       }).catch(() => { status.textContent = 'Không đọc được cấu hình giọng nói.'; });
       form.onsubmit = async event => {
         event.preventDefault();
         button.disabled = true;
         try {
+          const wakeModelChanged = form.elements.wake_model.value !== savedWakeModel;
           const data = await json('/api/prompt', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({op:'voice_settings', language:form.elements.language.value,
-              wake_enabled:form.elements.wake.value === 'on'})});
+              wake_enabled:form.elements.wake.value === 'on', wake_model:form.elements.wake_model.value})});
           if (!data.ok) throw new Error();
-          status.textContent = 'Đã lưu.';
+          savedWakeModel = form.elements.wake_model.value;
+          status.textContent = wakeModelChanged
+            ? 'Đã lưu. Khởi động lại robot để áp dụng wake word mới.'
+            : 'Đã lưu.';
         } catch { status.textContent = 'Không lưu được cấu hình.'; }
         finally { button.disabled = false; }
       };

@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <cctype>
+#include <iterator>
 #include <utility>
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
 #include <freertos/FreeRTOS.h>
@@ -24,6 +26,44 @@
 namespace kynangso {
 namespace {
 constexpr char kTag[] = "RobotController";
+struct WakeWordProfile {
+    const char* model;
+    const char* label;
+    const char* aliases[5];
+};
+constexpr WakeWordProfile kWakeWordProfiles[] = {
+    {"wn9_hilili_tts", "Hi Lily", {"hi lily", "hilily", "lily", "hi,莉莉", nullptr}},
+    {"wn9_jarvis_tts", "Jarvis", {"jarvis", nullptr, nullptr, nullptr, nullptr}},
+    {"wn9_heyivy_tts2", "Ivy (Hey Ivy)", {"hey ivy", "hi ivy", "ivy", nullptr, nullptr}},
+};
+
+std::string NormalizeWakeWordName(std::string value) {
+    value.erase(std::remove_if(value.begin(), value.end(), [](unsigned char ch) {
+                    return std::isspace(ch) || ch == ',' || ch == '-' || ch == '_';
+                }),
+                value.end());
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::tolower(ch));
+    });
+    return value;
+}
+
+const WakeWordProfile* FindWakeWordProfile(const std::string& value) {
+    const auto normalized = NormalizeWakeWordName(value);
+    for (const auto& profile : kWakeWordProfiles) {
+        if (normalized == NormalizeWakeWordName(profile.model) ||
+            normalized == NormalizeWakeWordName(profile.label)) {
+            return &profile;
+        }
+        for (const char* alias : profile.aliases) {
+            if (alias == nullptr)
+                break;
+            if (normalized == NormalizeWakeWordName(alias))
+                return &profile;
+        }
+    }
+    return nullptr;
+}
 }  // namespace
 
 RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
@@ -35,7 +75,13 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
       display_(display),
       storage_(storage),
       apply_tft_rotation_(std::move(apply_tft_rotation)) {
-    Application::GetInstance().GetAudioService().SetWakeWordAllowed(WakeWordEnabled());
+    auto& audio_service = Application::GetInstance().GetAudioService();
+    audio_service.SetWakeWordAllowed(WakeWordEnabled());
+    const auto selected_wake_word = WakeWordModel();
+    if (!audio_service.SetPreferredWakeWordModel(selected_wake_word)) {
+        ESP_LOGW(kTag, "Wake word '%s' will be selected after reboot",
+                 selected_wake_word.c_str());
+    }
     face_themes_ = std::make_unique<FaceThemeService>(
         settings_, storage_, [alive = face_theme_alive_, view = &display_](const FaceTheme& theme) {
             Application::GetInstance().Schedule([alive, view, theme]() {
@@ -733,6 +779,33 @@ bool RobotController::QueueWebPrompt(std::string prompt) {
 }
 bool RobotController::WakeWordEnabled() const {
     return Settings("robot_voice").GetBool("wake_enabled", true);
+}
+std::string RobotController::WakeWordModel() const {
+#ifndef CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD
+#define CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD "wn9_hilili_tts"
+#endif
+    const auto configured = Settings("robot_voice").GetString(
+        "wake_model", CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
+    const auto* profile = FindWakeWordProfile(configured);
+    return profile == nullptr ? "wn9_hilili_tts" : profile->model;
+}
+std::vector<std::pair<std::string, std::string>> RobotController::SupportedWakeWords() const {
+    std::vector<std::pair<std::string, std::string>> result;
+    result.reserve(std::size(kWakeWordProfiles));
+    for (const auto& profile : kWakeWordProfiles)
+        result.emplace_back(profile.model, profile.label);
+    return result;
+}
+bool RobotController::IsSupportedWakeWordModel(const std::string& model) const {
+    return FindWakeWordProfile(model) != nullptr;
+}
+bool RobotController::ConfigureWakeWordModel(const std::string& model) {
+    const auto* profile = FindWakeWordProfile(model);
+    if (profile == nullptr)
+        return false;
+    Settings settings("robot_voice", true);
+    settings.SetString("wake_model", profile->model);
+    return true;
 }
 void RobotController::ConfigureWakeWord(bool enabled) {
     {

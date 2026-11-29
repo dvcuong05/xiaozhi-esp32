@@ -1124,11 +1124,18 @@ esp_err_t WebServer::ApiPromptHandler(httpd_req_t* req) {
     if (op && std::strcmp(op, "voice_settings") == 0) {
         auto& controller = GetServer(req)->controller_;
         const char* language = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "language"));
+        const char* wake_model =
+            cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "wake_model"));
         const cJSON* wake = cJSON_GetObjectItemCaseSensitive(root, "wake_enabled");
         const bool valid = language && cJSON_IsBool(wake) &&
-                           controller.ConfigureConversationLanguage(language);
-        if (valid)
+                           (std::strcmp(language, "vi") == 0 || std::strcmp(language, "en") == 0) &&
+                           (!wake_model || controller.IsSupportedWakeWordModel(wake_model));
+        if (valid) {
+            controller.ConfigureConversationLanguage(language);
             controller.ConfigureWakeWord(cJSON_IsTrue(wake));
+            if (wake_model)
+                controller.ConfigureWakeWordModel(wake_model);
+        }
         cJSON_Delete(root);
         auto* response = cJSON_CreateObject();
         cJSON_AddBoolToObject(response, "ok", valid);
@@ -1163,6 +1170,19 @@ esp_err_t WebServer::ApiPromptStatusHandler(httpd_req_t* req) {
         auto& controller = GetServer(req)->controller_;
         cJSON_AddBoolToObject(response, "wake_enabled", controller.WakeWordEnabled());
         cJSON_AddStringToObject(response, "language", controller.ConversationLanguage().c_str());
+        cJSON_AddStringToObject(response, "wake_model", controller.WakeWordModel().c_str());
+        cJSON* wake_models = cJSON_CreateArray();
+        if (wake_models != nullptr) {
+            for (const auto& [model, label] : controller.SupportedWakeWords()) {
+                cJSON* item = cJSON_CreateObject();
+                if (item == nullptr)
+                    continue;
+                cJSON_AddStringToObject(item, "id", model.c_str());
+                cJSON_AddStringToObject(item, "label", label.c_str());
+                cJSON_AddItemToArray(wake_models, item);
+            }
+            cJSON_AddItemToObject(response, "wake_models", wake_models);
+        }
     }
     return SendJson(req, response);
 }

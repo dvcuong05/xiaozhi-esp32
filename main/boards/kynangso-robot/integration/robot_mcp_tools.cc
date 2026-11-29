@@ -710,17 +710,42 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     // Register AI interaction tools
     mcp.AddTool(
         "self.web_chat.consume_pending",
-        "Khi văn bản kích hoạt ngắn chính xác là 'web_chat', gọi công cụ này trước khi trả lời. "
-        "Kết quả là nội dung thật người dùng gửi từ trang web robot. Hãy trả lời nội dung đó, "
-        "không trả lời từ khóa kích hoạt. Với yêu cầu đổi ngôn ngữ, truyền language=vi hoặc en, "
-        "sau đó trả lời bằng ngôn ngữ người dùng vừa chọn trong cuộc trò chuyện này.",
-        PropertyList({Property("language", kPropertyTypeString, std::string{})}),
+        "Dùng công cụ này ở hai trường hợp. Với văn bản kích hoạt chính xác 'web_chat', "
+        "gọi với language và wake_word để trống, rồi trả lời nội dung người dùng gửi từ trang web, "
+        "không trả lời từ khóa kích hoạt. Khi người dùng yêu cầu đổi ngôn ngữ lệnh web, truyền "
+        "language=vi hoặc en. Khi người dùng yêu cầu đổi từ đánh thức, truyền wake_word bằng tên "
+        "hoặc model ID: Hi Lily (wn9_hilili_tts), Jarvis (wn9_jarvis_tts), "
+        "hoặc Ivy (wn9_heyivy_tts2; cụm từ được nhận diện là 'Hey Ivy'). Cấu hình mới có hiệu lực sau khi khởi động lại robot; "
+        "không cần nạp lại firmware.",
+        PropertyList({Property("language", kPropertyTypeString, std::string{}),
+                      Property("wake_word", kPropertyTypeString, std::string{})}),
         [&controller](const PropertyList& properties) -> ToolResult {
             const auto language = properties["language"].value<std::string>();
-            if (!language.empty()) {
-                if (!controller.ConfigureConversationLanguage(language))
+            const auto wake_word = properties["wake_word"].value<std::string>();
+            if (!language.empty() || !wake_word.empty()) {
+                if (!wake_word.empty() && !controller.IsSupportedWakeWordModel(wake_word))
+                    return std::unexpected("Wake word không hỗ trợ. Hãy chọn Hi Lily, Jarvis hoặc Ivy (Hey Ivy).");
+                if (!language.empty() && !controller.ConfigureConversationLanguage(language))
                     return std::unexpected("Chỉ hỗ trợ vi và en.");
-                return language == "en" ? "English selected." : "Đã chọn tiếng Việt.";
+                if (!wake_word.empty() && !controller.ConfigureWakeWordModel(wake_word))
+                    return std::unexpected("Không lưu được wake word.");
+                std::string result;
+                if (!language.empty())
+                    result = language == "en" ? "English selected." : "Đã chọn tiếng Việt.";
+                if (!wake_word.empty()) {
+                    const auto selected = controller.WakeWordModel();
+                    const auto profiles = controller.SupportedWakeWords();
+                    const auto profile = std::find_if(
+                        profiles.begin(), profiles.end(), [&selected](const auto& item) {
+                            return item.first == selected;
+                        });
+                    if (!result.empty())
+                        result += " ";
+                    result += "Đã lưu từ đánh thức " +
+                              (profile == profiles.end() ? selected : profile->second) +
+                              ". Khởi động lại robot để áp dụng; không cần nạp lại firmware.";
+                }
+                return result;
             }
             auto result = controller.ConsumeWebPrompt();
             if (!result) {

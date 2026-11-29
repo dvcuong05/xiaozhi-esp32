@@ -42,7 +42,7 @@ void RobotEdison::Init() {
     config_.warm_enabled = settings.GetBool("warm_enabled", true);
     config_.cool_enabled = settings.GetBool("cool_enabled", true);
     const int saved_mode = settings.GetInt("mode", static_cast<int>(Mode::Auto));
-    if (saved_mode >= static_cast<int>(Mode::Auto) && saved_mode <= static_cast<int>(Mode::Beacon))
+    if (saved_mode >= static_cast<int>(Mode::Auto) && saved_mode <= static_cast<int>(Mode::Sweep))
         mode_ = static_cast<Mode>(saved_mode);
     if (settings.GetBool("enabled"))
         Enable(true);
@@ -133,6 +133,10 @@ bool RobotEdison::SetMode(std::string_view mode) {
     else if (mode == "music") next = Mode::Music;
     else if (mode == "night") next = Mode::Night;
     else if (mode == "beacon") next = Mode::Beacon;
+    else if (mode == "strobe") next = Mode::Strobe;
+    else if (mode == "double") next = Mode::Double;
+    else if (mode == "triple") next = Mode::Triple;
+    else if (mode == "sweep") next = Mode::Sweep;
     else return false;
     std::lock_guard<std::mutex> lock(mutex_);
     if (!config_.enabled)
@@ -204,6 +208,22 @@ void RobotEdison::Render() {
             const auto phase = elapsed % 1100;
             const int duty = phase < 500 && phase % 200 < 100 ? 105 : 0;
             return Output(duty, duty);
+        }
+        case Mode::Strobe: {
+            const int duty = elapsed % 200 < 100 ? 105 : 0;
+            return Output(duty, duty);
+        }
+        case Mode::Double:
+        case Mode::Triple: {
+            const int side_ms = mode_ == Mode::Double ? 400 : 600;
+            const auto phase = elapsed % (2 * side_ms + 300);
+            const bool flash = phase < 2 * side_ms && phase % 200 < 100;
+            return Output(flash && phase < side_ms ? 105 : 0,
+                          flash && phase >= side_ms ? 105 : 0);
+        }
+        case Mode::Sweep: {
+            const auto phase = elapsed % 1000;
+            return Output(phase < 400 ? 105 : 0, phase >= 250 && phase < 650 ? 105 : 0);
         }
         case Mode::Hazard: return Output(elapsed % 700 < 250 ? 125 : 0, 0);
         case Mode::Beacon: return Output(0, elapsed % 1200 < 180 ? 105 : 0);

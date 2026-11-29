@@ -37,7 +37,10 @@ private:
     Config config_;
     bool pwm_ready_ = false;
     // Persisted in NVS. Keep numeric values stable.
-    enum class Mode { Auto = 0, Police = 1, Burst = 2, Hazard = 3, Music = 4, Night = 5, Beacon = 6 };
+    enum class Mode {
+        Auto = 0, Police = 1, Burst = 2, Hazard = 3, Music = 4, Night = 5, Beacon = 6,
+        Strobe = 7, Double = 8, Triple = 9, Sweep = 10
+    };
     Mode mode_ = Mode::Auto;
     int64_t mode_start_ = 0;
     int64_t music_frame_at_ = 0;

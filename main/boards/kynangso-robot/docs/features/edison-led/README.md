@@ -50,6 +50,10 @@ tín hiệu trạng thái và biểu cảm.
 | --- | --- | --- |
 | Bật chế độ cảnh sát 1 | `police` | Vàng cam và xanh dương chớp luân phiên |
 | Bật chế độ cảnh sát 2 | `burst` | Hai đèn chớp đồng thời ba lần, nghỉ 600 ms rồi lặp |
+| Bật đèn chớp nhanh liên tục | `strobe` | Cả hai đèn bật 100 ms, tắt 100 ms rồi lặp |
+| Bật đèn chớp đôi luân phiên | `double` | Vàng cam chớp hai lần, xanh dương chớp hai lần, rồi nghỉ |
+| Bật đèn chớp ba luân phiên | `triple` | Vàng cam chớp ba lần, xanh dương chớp ba lần, rồi nghỉ |
+| Bật đèn chạy quét | `sweep` | Vàng cam → cả hai → xanh dương → nghỉ, mô phỏng quét bằng hai đèn |
 | Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy theo chu kỳ |
 | Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
 | Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |

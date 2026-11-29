@@ -114,7 +114,20 @@ static constexpr char kIndexHtml[] =
 <details id="scriptStudio"><summary>🎬 Xưởng kịch bản</summary>
 <style>
 #scriptStudio{margin-top:18px;padding:14px;border:1px solid #364866;border-radius:16px;background:linear-gradient(140deg,#202543,#111e30)}
-#scriptStudio summary{font-weight:750;cursor:pointer}
+#scriptStudio summary{font-weight:750;cursor:pointer;font-size:1.15rem;padding:5px}
+#scriptPalette{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+#scriptPalette button{display:grid;gap:4px;text-align:left;min-height:78px;padding:12px;border:1px solid var(--block);border-radius:14px;background:#18243a;color:var(--block)}
+#scriptPalette button span{font-size:1.45rem}
+#scriptPalette button:hover{background:#293858}
+#scriptPalette button:focus-visible,#scriptBlocks button:focus-visible{outline:2px solid white;outline-offset:2px}
+#scriptStudio [data-block="move"]{--block:#67dbff}
+#scriptStudio [data-block="face"]{--block:#ffb1d5}
+#scriptStudio [data-block="light"]{--block:#ffdd81}
+#scriptStudio [data-block="wait"]{--block:#bcaaff}
+.script-controls{padding:12px;background:#101a2b;border-radius:12px}
+.script-controls button,#scriptBlocks button{min-height:42px}
+.script-step{display:inline-grid;place-items:center;width:26px;height:26px;margin-right:6px;border-radius:50%;background:var(--block);color:#172035}
+#scriptSavedPanel{margin-top:14px;padding-top:10px;border-top:1px solid #526079}
 #scriptBlocks{list-style:none;padding:0;margin:12px 0;display:grid;gap:7px}
 #scriptBlocks li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid #526079;border-left:5px solid var(--block);border-radius:10px;background:#141e33}
 #scriptBlocks strong{color:var(--block);min-width:90px}
@@ -122,21 +135,25 @@ static constexpr char kIndexHtml[] =
 #scriptBlocks button{padding:6px 9px}
 #scriptStudio .row{margin:9px 0}
 </style>
-<p>Chọn khối, xếp theo thứ tự rồi lưu bài diễn vào thẻ nhớ. Đặt robot trên sàn trống trước khi phát bài có bánh xe.</p>
+<p>Bấm một khối để thêm vào bài diễn. Đặt robot trên sàn trống trước khi chạy bài có bánh xe.</p>
 <div id="scriptPalette" class="row">
-<button type="button" data-block="move">🛞 Di chuyển</button>
-<button type="button" data-block="face">😊 Biểu cảm</button>
-<button type="button" data-block="light">✨ Đèn Edison</button>
-<button type="button" data-block="wait">⏳ Chờ</button>
+<button type="button" data-block="move"><span aria-hidden="true">🛞</span>Di chuyển</button>
+<button type="button" data-block="face"><span aria-hidden="true">😊</span>Biểu cảm</button>
+<button type="button" data-block="light"><span aria-hidden="true">✨</span>Đèn Edison</button>
+<button type="button" data-block="wait"><span aria-hidden="true">⏳</span>Chờ</button>
 </div>
+<h3>Bài diễn của bé</h3>
 <ol id="scriptBlocks" aria-label="Các bước kịch bản"></ol>
 <p id="scriptLength"></p>
+<div class="row script-controls"><button type="button" class="primary" id="scriptPreview" disabled>▶ Chạy thử</button><button type="button" class="danger" id="scriptStop">■ Dừng</button></div>
+<p id="scriptStatus" role="status"></p>
+<details id="scriptSavedPanel"><summary>💾 Lưu và mở bài diễn</summary>
 <div class="row"><label>Mã bài <input id="scriptName" maxlength="24" placeholder="vi-du: chao-ban"></label>
 <button type="button" class="primary" id="scriptSave">Lưu bài mới</button></div>
 <div class="row"><label>Bài trên thẻ <select id="scriptSaved"><option value="">Chọn bài</option></select></label>
 <button type="button" id="scriptRefresh">Làm mới</button><button type="button" id="scriptLoad">Mở để sửa</button>
-<button type="button" class="primary" id="scriptPlay">▶ Phát</button><button type="button" class="danger" id="scriptStop">■ Dừng</button></div>
-<p id="scriptStatus" role="status">Bấm một khối để bắt đầu.</p>
+<button type="button" class="primary" id="scriptPlay">▶ Phát bài đã lưu</button></div>
+</details>
 </details></article>
                 <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="swap_motor_channels" type="checkbox"> Kênh A bên phải, kênh B bên trái</label><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
 
@@ -513,9 +530,10 @@ static constexpr char kIndexHtml[] =
       let steps = [];
       function length() {
         const seconds = steps.reduce((sum, step) => sum + step.duration, 0) / 1000;
+        get('scriptPreview').disabled = !steps.length || seconds > 60;
         get('scriptLength').textContent = steps.length
           ? steps.length + ' khối · ' + seconds.toFixed(1) + ' giây'
-          : 'Bài diễn đang trống.';
+          : 'Thêm một khối ở trên để bắt đầu.';
       }
       function render() {
         get('scriptBlocks').replaceChildren(...steps.map((step, index) => {
@@ -523,7 +541,10 @@ static constexpr char kIndexHtml[] =
           const block = document.createElement('li');
           block.style.setProperty('--block', color);
           const title = document.createElement('strong');
-          title.textContent = label;
+          const number = document.createElement('span');
+          number.className = 'script-step';
+          number.textContent = index + 1;
+          title.append(number, label);
           block.append(title);
           if (options.length) {
             const select = document.createElement('select');
@@ -579,7 +600,7 @@ static constexpr char kIndexHtml[] =
         };
       }
       get('scriptPalette').onclick = event => {
-        const action = event.target.dataset.block;
+        const action = event.target.closest('button[data-block]')?.dataset.block;
         if (!kinds[action]) return;
         if (steps.length >= 24) {
           get('scriptStatus').textContent = 'Bài diễn chứa tối đa 24 khối.';
@@ -607,11 +628,22 @@ static constexpr char kIndexHtml[] =
       bind('scriptPlay', async () => {
         get('scriptStatus').textContent = (await command('play', {name:get('scriptSaved').value})).message;
       });
+      get('scriptPreview').onclick = async () => {
+        get('scriptPreview').disabled = true;
+        try {
+          await command('preview', {steps});
+          get('scriptStatus').textContent = 'Robot đang chạy thử bản đang soạn.';
+        } catch (error) {
+          get('scriptStatus').textContent = error.message;
+        } finally {
+          length();
+        }
+      };
       bind('scriptStop', async () => {
         get('scriptStatus').textContent = (await command('stop')).message;
       });
-      get('scriptStudio').addEventListener('toggle', () => {
-        if (get('scriptStudio').open) refresh().catch(error => get('scriptStatus').textContent = error.message);
+      get('scriptSavedPanel').addEventListener('toggle', () => {
+        if (get('scriptSavedPanel').open) refresh().catch(error => get('scriptStatus').textContent = error.message);
       });
       render();
     }

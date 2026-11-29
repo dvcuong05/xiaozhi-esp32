@@ -79,6 +79,12 @@ std::string RobotController::ScriptCommand(const cJSON* request) {
         Stop();
         return Reply("Đã dừng.", true);
     }
+    if (op == "preview") {
+        std::vector<ScriptStep> decoded;
+        if (!DecodeScript(cJSON_GetObjectItemCaseSensitive(request, "steps"), decoded))
+            return Reply("Cần 1–24 khối hợp lệ, tổng thời lượng tối đa 60 giây.");
+        return StartScript(std::move(decoded));
+    }
     if (op == "list") {
         SdStorage::Listing listing;
         auto result = storage_.List(kScriptFolder, 0, listing);
@@ -130,7 +136,10 @@ std::string RobotController::ScriptCommand(const cJSON* request) {
         return Reply("Tệp kịch bản không hợp lệ.");
     if (op == "load")
         return Reply("Đã mở kịch bản.", true, steps.release());
+    return StartScript(std::move(decoded));
+}
 
+std::string RobotController::StartScript(std::vector<ScriptStep> steps) {
     std::lock_guard launch(script_launch_mutex_);
     std::unique_lock lock(script_mutex_);
     if (script_running_ || IsRoutineRunning())
@@ -141,7 +150,7 @@ std::string RobotController::ScriptCommand(const cJSON* request) {
         lock.lock();
     }
     script_running_ = true;
-    script_worker_ = std::thread([this, steps = std::move(decoded)] {
+    script_worker_ = std::thread([this, steps = std::move(steps)] {
             std::unique_lock guard(script_mutex_);
             for (const auto& step : steps) {
                 if (!script_running_)

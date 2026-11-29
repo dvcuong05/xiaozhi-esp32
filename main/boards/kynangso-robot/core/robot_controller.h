@@ -118,6 +118,7 @@ private:
         int duration;
     };
     static bool DecodeScript(const cJSON* steps, std::vector<ScriptStep>& decoded);
+    std::string StartScript(std::vector<ScriptStep> steps);
     void StopScript();
     std::mutex script_mutex_;
     std::mutex script_launch_mutex_;

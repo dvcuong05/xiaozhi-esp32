@@ -18,6 +18,7 @@
 #include <esp_timer.h>
 #endif
 #include <mutex>
+#include <condition_variable>
 #include <string>
 #include <thread>
 #include <atomic>
@@ -76,6 +77,8 @@ public:
     RobotEdison& Edison() { return edison_; }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
+    std::string ScriptCommand(const cJSON* request);
+    std::string PlayScript(const std::string& name);
     bool StartExploration();
     bool IsRoutineRunning() const;
     void SetDurationUnit(int delay_ms);
@@ -109,6 +112,18 @@ public:
     std::expected<std::string, std::string> ConsumeWebPrompt();
 
 private:
+    struct ScriptStep {
+        std::string action;
+        int value;
+        int duration;
+    };
+    static bool DecodeScript(const cJSON* steps, std::vector<ScriptStep>& decoded);
+    void StopScript();
+    std::mutex script_mutex_;
+    std::mutex script_launch_mutex_;
+    std::condition_variable script_wake_;
+    std::thread script_worker_;
+    bool script_running_ = false;
     RobotEdison edison_;
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};

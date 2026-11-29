@@ -219,6 +219,9 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
 }
 
 RobotController::~RobotController() {
+    StopScript();
+    if (script_worker_.joinable())
+        script_worker_.join();
     face_theme_alive_->store(false);
     display_.SetFaceGifRequestCallback({});
     face_themes_.reset();
@@ -537,15 +540,19 @@ bool RobotController::ConfigureMotor(const MotorConfig& config) {
 }
 
 bool RobotController::Move(RobotDrive::Direction direction, int steps, int delay_ms) {
+    StopScript();
     display_.StopExploration();
     return drive_.Move(direction, steps, delay_ms);
 }
 bool RobotController::Step(int steps, int delay_ms) {
+    StopScript();
     if (steps != 0)
         display_.StopExploration();
     return drive_.Step(steps, delay_ms);
 }
 bool RobotController::DriveJoystick(int x, int y) {
+    if (x < -15 || x > 15 || y < -15 || y > 15)
+        StopScript();
     if (x < -15 || x > 15 || y < -15 || y > 15)
         display_.StopExploration();
     int turn;
@@ -555,16 +562,19 @@ bool RobotController::DriveJoystick(int x, int y) {
 }
 
 void RobotController::Stop() {
+    StopScript();
     drive_.Stop();
     display_.StopExploration();
     edison_.SetTurnSignal(0, 0);
     edison_.Play(RobotEdison::Effect::Stop);
 }
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {
+    StopScript();
     display_.StopExploration();
     return drive_.StartRoutine(routine);
 }
 bool RobotController::StartExploration() {
+    StopScript();
     if (drive_.IsRoutineRunning() || !display_.StartExploration())
         return false;
     drive_.Stop();

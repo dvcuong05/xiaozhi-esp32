@@ -110,7 +110,34 @@ static constexpr char kIndexHtml[] =
                     <span class="joystick-axis up" aria-hidden="true">↑</span><span class="joystick-axis left" aria-hidden="true">←</span><span class="joystick-axis right" aria-hidden="true">→</span><span class="joystick-axis down" aria-hidden="true">↓</span>
                     <span class="joystick-stick" id="joystickStick"></span>
                 </div><button type="button" class="secondary" id="prepareJoystick">Chuẩn bị lái</button><div id="moveStatus" class="statusline">Sẵn sàng.</div>
-<div class="routine-control"><span class="routine-label">Hành vi nhanh</span><div class="row"><button class="primary" onclick="runRoutine('lively')">Hiếu động</button><button class="primary" onclick="runRoutine('dance')">Dancing</button><button class="secondary" onclick="runRoutine('explore')">Tự khám phá</button><button class="danger" onclick="stopRobot()">Dừng hành vi</button></div><div id="routineStatus" class="statusline">Tự khám phá mô phỏng bằng mắt và đèn, bánh xe đứng yên.</div></div></article>
+<div class="routine-control"><span class="routine-label">Hành vi nhanh</span><div class="row"><button class="primary" onclick="runRoutine('lively')">Hiếu động</button><button class="primary" onclick="runRoutine('dance')">Dancing</button><button class="secondary" onclick="runRoutine('explore')">Tự khám phá</button><button class="danger" onclick="stopRobot()">Dừng hành vi</button></div><div id="routineStatus" class="statusline">Tự khám phá mô phỏng bằng mắt và đèn, bánh xe đứng yên.</div></div>
+<details id="scriptStudio"><summary>🎬 Xưởng kịch bản</summary>
+<style>
+#scriptStudio{margin-top:18px;padding:14px;border:1px solid #364866;border-radius:16px;background:linear-gradient(140deg,#202543,#111e30)}
+#scriptStudio summary{font-weight:750;cursor:pointer}
+#scriptBlocks{list-style:none;padding:0;margin:12px 0;display:grid;gap:7px}
+#scriptBlocks li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid #526079;border-left:5px solid var(--block);border-radius:10px;background:#141e33}
+#scriptBlocks strong{color:var(--block);min-width:90px}
+#scriptBlocks input{width:76px}
+#scriptBlocks button{padding:6px 9px}
+#scriptStudio .row{margin:9px 0}
+</style>
+<p>Chọn khối, xếp theo thứ tự rồi lưu bài diễn vào thẻ nhớ. Đặt robot trên sàn trống trước khi phát bài có bánh xe.</p>
+<div id="scriptPalette" class="row">
+<button type="button" data-block="move">🛞 Di chuyển</button>
+<button type="button" data-block="face">😊 Biểu cảm</button>
+<button type="button" data-block="light">✨ Đèn Edison</button>
+<button type="button" data-block="wait">⏳ Chờ</button>
+</div>
+<ol id="scriptBlocks" aria-label="Các bước kịch bản"></ol>
+<p id="scriptLength"></p>
+<div class="row"><label>Mã bài <input id="scriptName" maxlength="24" placeholder="vi-du: chao-ban"></label>
+<button type="button" class="primary" id="scriptSave">Lưu bài mới</button></div>
+<div class="row"><label>Bài trên thẻ <select id="scriptSaved"><option value="">Chọn bài</option></select></label>
+<button type="button" id="scriptRefresh">Làm mới</button><button type="button" id="scriptLoad">Mở để sửa</button>
+<button type="button" class="primary" id="scriptPlay">▶ Phát</button><button type="button" class="danger" id="scriptStop">■ Dừng</button></div>
+<p id="scriptStatus" role="status">Bấm một khối để bắt đầu.</p>
+</details></article>
                 <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="swap_motor_channels" type="checkbox"> Kênh A bên phải, kênh B bên trái</label><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
 
             </div>
@@ -475,6 +502,119 @@ static constexpr char kIndexHtml[] =
         if (document.hidden) releaseJoystick('Trang điều khiển đã bị ẩn.');
     });
     async function runRoutine(routine){say('routineStatus','Đang chạy '+routine+'...');try{const d=await json('/api/routine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({routine})});say('routineStatus',d.result||'Đã bắt đầu',true)}catch(e){say('routineStatus',e.message)}}
+    {
+      const get = id => document.getElementById(id);
+      const kinds = {
+        move: ['🛞 Bánh xe','#67dbff',['Tiến','Lùi','Trái','Phải'],1000],
+        face: ['😊 Khuôn mặt','#ffb1d5',['Bình thường','Vui','Buồn','Giận','Ngạc nhiên','Buồn ngủ','Bối rối','Lắng nghe','Cười','Yêu','Chóng mặt','Xao nhãng','Tinh nghịch','Tự tin','Ngáp','Vui đùa','Ngon','Khóc','Ngượng','Ngầu'],5000],
+        light: ['✨ Edison','#ffdd81',['Vàng cam','Xanh dương','Ăn mừng'],5000],
+        wait: ['⏳ Chờ','#bcaaff',[],5000]
+      };
+      let steps = [];
+      function length() {
+        const seconds = steps.reduce((sum, step) => sum + step.duration, 0) / 1000;
+        get('scriptLength').textContent = steps.length
+          ? steps.length + ' khối · ' + seconds.toFixed(1) + ' giây'
+          : 'Bài diễn đang trống.';
+      }
+      function render() {
+        get('scriptBlocks').replaceChildren(...steps.map((step, index) => {
+          const [label, color, options, max] = kinds[step.action];
+          const block = document.createElement('li');
+          block.style.setProperty('--block', color);
+          const title = document.createElement('strong');
+          title.textContent = label;
+          block.append(title);
+          if (options.length) {
+            const select = document.createElement('select');
+            select.setAttribute('aria-label', label);
+            options.forEach((option, value) => select.add(new Option(option, value)));
+            select.value = step.value;
+            select.onchange = () => step.value = Number(select.value);
+            block.append(select);
+          }
+          const duration = document.createElement('input');
+          Object.assign(duration, {type:'number', min:0.1, max:max / 1000, step:0.1, value:step.duration / 1000});
+          duration.setAttribute('aria-label', 'Thời lượng bước ' + (index + 1) + ' tính bằng giây');
+          duration.onchange = () => {
+            step.duration = Math.min(max, Math.max(100, Math.round((Number(duration.value) || 0.1) * 10) * 100));
+            duration.value = step.duration / 1000;
+            length();
+          };
+          block.append(duration, ' giây');
+          for (const [icon, name, offset] of [['↑','Đưa lên',-1],['↓','Đưa xuống',1],['×','Xóa',0]]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = icon;
+            button.setAttribute('aria-label', name + ' khối ' + (index + 1));
+            const next = index + offset;
+            button.disabled = next < 0 || next >= steps.length;
+            button.onclick = () => {
+              if (!offset) steps.splice(index, 1);
+              else [steps[index], steps[next]] = [steps[next], steps[index]];
+              render();
+            };
+            block.append(button);
+          }
+          return block;
+        }));
+        length();
+      }
+      async function command(op, extra = {}) {
+        const data = await json('/api/routine', {method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({routine:'script', op, ...extra})});
+        if (!data.ok) throw new Error(data.message || 'Không thực hiện được.');
+        return data;
+      }
+      async function refresh() {
+        const result = await command('list');
+        get('scriptSaved').replaceChildren(new Option('Chọn bài', ''),
+          ...result.data.map(name => new Option(name, name)));
+      }
+      function bind(id, run) {
+        get(id).onclick = async () => {
+          get(id).disabled = true;
+          try { await run(); } catch (error) { get('scriptStatus').textContent = error.message; }
+          finally { get(id).disabled = false; }
+        };
+      }
+      get('scriptPalette').onclick = event => {
+        const action = event.target.dataset.block;
+        if (!kinds[action]) return;
+        if (steps.length >= 24) {
+          get('scriptStatus').textContent = 'Bài diễn chứa tối đa 24 khối.';
+          return;
+        }
+        steps.push({action, value:0, duration:action === 'move' ? 400 : 1000});
+        render();
+      };
+      bind('scriptRefresh', refresh);
+      bind('scriptSave', async () => {
+        const name = get('scriptName').value.trim();
+        const result = await command('save', {name, steps});
+        get('scriptStatus').textContent = result.message;
+        await refresh();
+        get('scriptSaved').value = name;
+      });
+      bind('scriptLoad', async () => {
+        const name = get('scriptSaved').value;
+        const result = await command('load', {name});
+        steps = result.data;
+        get('scriptName').value = name;
+        get('scriptStatus').textContent = 'Đã mở bài. Đặt mã mới để lưu phiên bản chỉnh sửa.';
+        render();
+      });
+      bind('scriptPlay', async () => {
+        get('scriptStatus').textContent = (await command('play', {name:get('scriptSaved').value})).message;
+      });
+      bind('scriptStop', async () => {
+        get('scriptStatus').textContent = (await command('stop')).message;
+      });
+      get('scriptStudio').addEventListener('toggle', () => {
+        if (get('scriptStudio').open) refresh().catch(error => get('scriptStatus').textContent = error.message);
+      });
+      render();
+    }
     async function stopRobot(){releaseJoystick();try{await json('/api/stop',{method:'POST'});say('routineStatus','Đã dừng hành vi.',true)}catch(e){say('routineStatus',e.message)}}
     async function saveMotor(){const command=updateMotionLimit();if(!command){say('motorStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}if(!$('left_power').reportValidity()||!$('right_power').reportValidity())return;try{const d=await json('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:command.steps,delay_ms:command.delay_ms,swap_motor_channels:$('swap_motor_channels').checked,left_inverted:$('left_inv').checked,right_inverted:$('right_inv').checked,left_power:Number($('left_power').value),right_power:Number($('right_power').value)})});say('motorStatus',d.result||'Đã lưu',true)}catch(e){say('motorStatus',e.message)}}
     function useOledWiring(){$('oled_sda').value=1;$('oled_scl').value=2;say('oledStatus','Đã chọn SDA GPIO1 / SCL GPIO2. Bấm Lưu cài đặt để áp dụng.')}

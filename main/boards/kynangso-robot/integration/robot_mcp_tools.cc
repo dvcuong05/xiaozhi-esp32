@@ -750,10 +750,14 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     mcp.AddTool("self.robot.be_lively",
                 "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
                 "mode=explore khi người dùng nói tự khám phá hoặc tò mò: mô phỏng dò tìm bằng "
-                "mắt và đèn khi robot rảnh, bánh xe đứng yên.",
-                PropertyList({Property("mode", kPropertyTypeString, std::string("lively"))}),
+                "mắt và đèn khi robot rảnh, bánh xe đứng yên. Khi được yêu cầu phát kịch bản đã lưu, "
+                "dùng mode=script và name là mã kịch bản trên thẻ nhớ. Chỉ phát khi người dùng yêu cầu.",
+                PropertyList({Property("mode", kPropertyTypeString, std::string("lively")),
+                              Property("name", kPropertyTypeString, std::string{})}),
                 [&controller](const PropertyList& properties) -> ToolResult {
                     const auto mode = properties["mode"].value<std::string>();
+                    if (mode == "script")
+                        return controller.PlayScript(properties["name"].value<std::string>());
                     if (mode == "explore") {
                         if (controller.StartExploration())
                             return "Robot đang dò tìm bằng mắt, bánh xe đứng yên.";

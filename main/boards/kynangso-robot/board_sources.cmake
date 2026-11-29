@@ -6,6 +6,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/features/bluetooth/bluetooth_service.cc"
     "${CMAKE_CURRENT_LIST_DIR}/kynangso_robot.cc"
     "${CMAKE_CURRENT_LIST_DIR}/core/robot_controller.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/core/robot_script.cc"
     "${CMAKE_CURRENT_LIST_DIR}/core/robot_settings.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/oled/oled_display_controller.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/oled/robot_oled_font_10.c"

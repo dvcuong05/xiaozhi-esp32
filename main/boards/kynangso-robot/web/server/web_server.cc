@@ -1390,6 +1390,11 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
         return ESP_FAIL;
     }
     const cJSON* routine = cJSON_GetObjectItemCaseSensitive(root, "routine");
+    if (cJSON_IsString(routine) && std::strcmp(routine->valuestring, "script") == 0) {
+        const auto result = server->controller_.ScriptCommand(root);
+        cJSON_Delete(root);
+        return SendJson(req, cJSON_Parse(result.c_str()));
+    }
     if (!cJSON_IsString(routine) || routine->valuestring == nullptr) {
         cJSON_Delete(root);
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid routine");

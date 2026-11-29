@@ -346,6 +346,7 @@ inline constexpr char kRobotTimePage[] =
           <label class="field">Số vòng<input name="rounds" type="number" min="1" max="12" value="4" required></label>
         </div>
         <small class="hint">Bắt đầu phiên tập trung mới theo cấu hình trên.</small>
+        <label><input type="checkbox" name="silent"> Im lặng · báo chuyển phiên bằng đèn Edison</label>
         <button class="primary" type="submit">Bắt đầu tập trung</button>
       </form>
     </section>
@@ -882,7 +883,8 @@ inline constexpr char kRobotTimePage[] =
     }));
     form('#pomoForm', values => ({
       op: 'pomodoro', title: values.title, focus_minutes: Number(values.focus_minutes),
-      break_minutes: Number(values.break_minutes), long_break_minutes: Number(values.long_break_minutes), rounds: Number(values.rounds)
+      break_minutes: Number(values.break_minutes), long_break_minutes: Number(values.long_break_minutes),
+      rounds: Number(values.rounds), silent: values.silent === 'on'
     }));
 
     async function poll() {

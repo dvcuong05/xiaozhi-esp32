@@ -44,6 +44,13 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     face_themes_->Start();
     time_service_ =
         std::make_shared<RobotTimeService>([this](const TimeView& view, TimeRingtone ringtone) {
+            using FocusPhase = RobotEdison::FocusPhase;
+            switch (view.focus_light) {
+                case TimeView::FocusLight::None: edison_.SetFocusPhase(FocusPhase::None); break;
+                case TimeView::FocusLight::Focus: edison_.SetFocusPhase(FocusPhase::Focus); break;
+                case TimeView::FocusLight::Break: edison_.SetFocusPhase(FocusPhase::Break); break;
+                case TimeView::FocusLight::Complete: edison_.SetFocusPhase(FocusPhase::Complete); break;
+            }
             display_.SetTimeView(view);
             if (ringtone == TimeRingtone::None)
                 return;
@@ -174,8 +181,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     display_.ConfigureFace(face);
     drive_.ConfigureEmotionMotion(face.motion, face.intensity);
     edison_.Init();
-    display_.SetMusicFrameCallback([this](const AudioPlaybackFrame& frame) {
-        edison_.OnMusicFrame(frame);
+    display_.SetMusicFrameCallback([this](const AudioPlaybackFrame& frame, int bass, int treble) {
+        edison_.OnMusicFrame(frame, bass, treble);
     });
     display_.SetBehaviorCallbacks(
         [this](bool speaking) { drive_.SetSpeaking(speaking); },

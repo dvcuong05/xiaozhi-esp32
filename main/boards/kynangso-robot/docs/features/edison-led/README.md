@@ -56,6 +56,8 @@ tín hiệu trạng thái và biểu cảm.
 | Bật đèn chạy quét | `sweep` | Vàng cam → cả hai → xanh dương → nghỉ, mô phỏng quét bằng hai đèn |
 | Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy theo chu kỳ |
 | Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
+| Bật đèn song tấu theo nhạc | `duet` | Vàng cam theo âm trầm, xanh dương theo âm cao |
+| Robot ơi, bạn ở đâu? | `find` | Hai đèn sáng luân phiên trong 15 giây rồi nhường lại cho chế độ trước |
 | Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |
 | Bật đèn định vị | `beacon` | Xanh dương nháy thưa |
 
@@ -68,6 +70,19 @@ không mở mic hoặc chạy bộ phân tích nhịp riêng. Hoạt động v�
 có khung PCM qua đường này. Chế độ đã chọn được lưu và giữ đến khi chọn chế độ
 khác. Tắt công tắc tổng sẽ dừng hiệu ứng, bật lại sẽ chạy tiếp chế độ đã lưu.
 Sau khi khởi động lại, robot dùng chế độ đã lưu nếu công tắc tổng đang bật.
+
+## Pomodoro im lặng
+
+Trong **Lịch cá nhân → Pomodoro**, chọn **Im lặng · báo chuyển phiên bằng đèn
+Edison**. Bạn cũng có thể nói “Bắt đầu Pomodoro im lặng”; MCP
+`self.time.timer` nhận `{"op":"pomodoro","silent":true}`.
+Đèn xanh sáng nhẹ lúc tập trung, vàng cam lúc nghỉ. Khi bắt đầu, đổi pha hoặc
+hoàn tất, hai đèn sáng ngắn cùng lúc. Tạm dừng, kết thúc hoặc hết phiên trả
+đèn về chế độ đã chọn. Báo thức và nhắc việc riêng vẫn dùng âm báo của chúng.
+Bật công tắc tổng Edison trước nếu muốn nhận tín hiệu đèn.
+
+**Song tấu** dùng các dải tần từ visualizer có sẵn cho nhạc hỗ trợ phân tích.
+Nếu không có khung phổ mới, đèn tắt. Chế độ này không mở mic hoặc tạo FFT thứ hai.
 
 Firmware dành LEDC timer 1 và kênh 1–2 cho đèn, riêng với đèn nền TFT
 và driver motor. Timer hiệu ứng chạy mỗi 50 ms khi bật, đọc trạng thái

@@ -1336,7 +1336,7 @@ void KyNangSoRobotDisplay::OnBootEvent(BootStage stage, const char* detail) {
 }
 
 void KyNangSoRobotDisplay::SetMusicFrameCallback(
-    std::function<void(const AudioPlaybackFrame&)> callback) {
+    std::function<void(const AudioPlaybackFrame&, int, int)> callback) {
     DisplayLockGuard lock(this);
     if (lock)
         music_frame_callback_ = std::move(callback);
@@ -1350,12 +1350,9 @@ void KyNangSoRobotDisplay::OnAudioPlaybackFrame(const AudioPlaybackFrame& frame)
 
     const bool server_music =
         frame.source == AudioPlaybackSource::Conversation && music_session_.IsActive();
-    if (music_frame_callback_ &&
-        (server_music || (frame.source == AudioPlaybackSource::Media && !preserve_media_display_)))
-        music_frame_callback_(frame);
-    if (audio_visualizer_ == nullptr)
-        return;
     if (frame.source == AudioPlaybackSource::Conversation && !server_music) {
+        if (audio_visualizer_ == nullptr)
+            return;
         conversation_active_ = true;
         audio_playback_active_ = false;
         if (robot_eyes_ != nullptr) {
@@ -1364,15 +1361,22 @@ void KyNangSoRobotDisplay::OnAudioPlaybackFrame(const AudioPlaybackFrame& frame)
         ApplyUiMode();
         return;
     }
-    if ((frame.source == AudioPlaybackSource::Media && preserve_media_display_) ||
-        (!server_music && frame.source != AudioPlaybackSource::Media) || spectrum_ == nullptr ||
-        !spectrum_->Analyze(frame)) {
+    if (!server_music && (frame.source != AudioPlaybackSource::Media || preserve_media_display_))
         return;
+    if (audio_visualizer_ == nullptr || spectrum_ == nullptr || !spectrum_->Analyze(frame)) {
+        if (music_frame_callback_)
+            music_frame_callback_(frame, -1, -1);
+        return;
+    }
+    const auto& levels = spectrum_->Levels();
+    if (music_frame_callback_) {
+        const int bass = *std::max_element(levels.begin(), levels.begin() + 4);
+        const int treble = *std::max_element(levels.begin() + 7, levels.end());
+        music_frame_callback_(frame, bass, treble);
     }
     audio_playback_active_ = true;
     ApplyUiMode();
 
-    const auto& levels = spectrum_->Levels();
     const int bar_area_height = std::max(20, height_ / 2 - 48);
     for (size_t index = 0; index < audio_visualizer_bars_.size(); ++index) {
         if (audio_visualizer_bars_[index] == nullptr) {

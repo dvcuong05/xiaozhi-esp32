@@ -698,7 +698,8 @@ esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
             const std::string_view value(mode->valuestring);
             if (value != "police" && value != "burst" && value != "hazard" &&
                 value != "music" && value != "night" && value != "beacon" && value != "auto" &&
-                value != "strobe" && value != "double" && value != "triple" && value != "sweep")
+                value != "strobe" && value != "double" && value != "triple" && value != "sweep" &&
+                value != "find" && value != "duet")
                 return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chế độ đèn không hợp lệ.");
             if (!edison.SetMode(value))
                 return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Hãy bật công tắc tổng trước.");

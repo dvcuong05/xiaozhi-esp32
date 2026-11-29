@@ -63,7 +63,7 @@ public:
     void OnBootEvent(BootStage stage, const char* detail) override;
     bool SupportsAudioVisualization() const override { return true; }
     void OnAudioPlaybackFrame(const AudioPlaybackFrame& frame) override;
-    void SetMusicFrameCallback(std::function<void(const AudioPlaybackFrame&)> callback);
+    void SetMusicFrameCallback(std::function<void(const AudioPlaybackFrame&, int, int)> callback);
     void OnAudioPlaybackStopped() override;
     void SetMediaMetadata(const MediaPlaybackMetadata& metadata) override;
     void SetMediaPlaybackProgress(uint32_t position_ms, uint32_t duration_ms) override;
@@ -205,7 +205,7 @@ private:
     bool conversation_active_ = false;
     std::function<void(bool)> speaking_callback_;
     std::function<void(const char*)> emotion_callback_;
-    std::function<void(const AudioPlaybackFrame&)> music_frame_callback_;
+    std::function<void(const AudioPlaybackFrame&, int, int)> music_frame_callback_;
     std::string boot_console_text_;
     size_t boot_console_visible_chars_ = 0;
 

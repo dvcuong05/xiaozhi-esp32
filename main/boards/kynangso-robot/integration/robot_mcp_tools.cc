@@ -499,7 +499,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     mcp.AddUserOnlyTool(
         "self.robot.edison", "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
                             "mode: on, off, warm_on, warm_off, cool_on, cool_off, auto, police, "
-                            "burst, strobe, double, triple, sweep, hazard, music, night, beacon, "
+                            "burst, strobe, double, triple, sweep, hazard, music, duet, find, night, beacon, "
                             "warm, cool, celebrate.",
         PropertyList({edison_mode}), [&controller](const PropertyList& properties) -> ToolResult {
             auto& edison = controller.Edison();
@@ -641,6 +641,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "self.time.timer",
         "Đếm ngược/Pomodoro trên TFT. op=countdown dùng seconds 1-86400; op=pomodoro mặc định "
         "25 phút tập trung/5 phút nghỉ, nghỉ cuối 15 phút, 4 vòng. title là tên việc. "
+        "Nếu yêu cầu Pomodoro im lặng hoặc báo bằng đèn Edison, dùng op=pomodoro và silent=true. "
         "op=pause/resume/stop/status; hide/show ẩn/hiện TFT nhưng vẫn đếm; dismiss tắt thông báo. "
         "Một phiên tại một thời điểm, phiên không tiếp tục sau mất nguồn.",
         PropertyList({Property("op", kPropertyTypeString),
@@ -649,7 +650,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                       Property("focus_minutes", kPropertyTypeInteger, 25, 1, 180),
                       Property("break_minutes", kPropertyTypeInteger, 5, 1, 60),
                       Property("long_break_minutes", kPropertyTypeInteger, 15, 1, 120),
-                      Property("rounds", kPropertyTypeInteger, 4, 1, 12)}),
+                      Property("rounds", kPropertyTypeInteger, 4, 1, 12),
+                      Property("silent", kPropertyTypeBoolean, false)}),
         [&controller](const PropertyList& p) -> ToolResult {
             auto* j = cJSON_CreateObject();
             for (const char* key : {"op", "title"})
@@ -657,6 +659,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             for (const char* key :
                  {"seconds", "focus_minutes", "break_minutes", "long_break_minutes", "rounds"})
                 cJSON_AddNumberToObject(j, key, p[key].value<int>());
+            cJSON_AddBoolToObject(j, "silent", p["silent"].value<bool>());
             auto result = controller.TimeService().Command(j);
             cJSON_Delete(j);
             return result;
@@ -766,6 +769,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "burst=Cảnh sát 2 hoặc chớp nhanh theo cụm ba lần, nghỉ rồi lặp liên tục, "
         "strobe=chớp nhanh liên tục cả hai đèn, double=chớp đôi luân phiên, "
         "triple=chớp ba luân phiên, sweep=chạy quét từ vàng cam sang xanh dương, "
+        "find=tìm robot bằng đèn 15 giây, duet=song tấu theo nhạc, "
         "hazard=cảnh báo nguy hiểm, music=chớp theo nhạc, night=đèn ngủ, beacon=đèn định vị.",
         PropertyList({emotion, voice_edison}), [&controller](const PropertyList& properties) -> ToolResult {
             const auto mode = properties["led_mode"].value<std::string>();

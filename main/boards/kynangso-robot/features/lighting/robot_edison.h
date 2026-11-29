@@ -10,7 +10,8 @@ namespace kynangso {
 
 class RobotEdison {
 public:
-    enum class Effect { Warm, Cool, Celebrate, Left, Right, Stop };
+    enum class Effect { Warm, Cool, Celebrate, Left, Right, Stop, Find };
+    enum class FocusPhase { None, Focus, Break, Complete };
 
     RobotEdison() = default;
     ~RobotEdison();
@@ -25,7 +26,8 @@ public:
     Config GetConfig();
     void SetChannelEnabled(bool warm, bool enabled);
     bool SetMode(std::string_view mode);
-    void OnMusicFrame(const AudioPlaybackFrame& frame);
+    void OnMusicFrame(const AudioPlaybackFrame& frame, int bass, int treble);
+    void SetFocusPhase(FocusPhase phase);
 
 private:
     static void Tick(void* context);
@@ -39,12 +41,16 @@ private:
     // Persisted in NVS. Keep numeric values stable.
     enum class Mode {
         Auto = 0, Police = 1, Burst = 2, Hazard = 3, Music = 4, Night = 5, Beacon = 6,
-        Strobe = 7, Double = 8, Triple = 9, Sweep = 10
+        Strobe = 7, Double = 8, Triple = 9, Sweep = 10, Duet = 11
     };
     Mode mode_ = Mode::Auto;
     int64_t mode_start_ = 0;
     int64_t music_frame_at_ = 0;
     int music_level_ = 0;
+    int bass_ = 0;
+    int treble_ = 0;
+    FocusPhase focus_phase_ = FocusPhase::None;
+    int64_t focus_changed_at_ = 0;
     Effect effect_ = Effect::Warm;
     int64_t effect_start_ = 0;
     int64_t effect_end_ = 0;

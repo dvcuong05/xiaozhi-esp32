@@ -752,6 +752,9 @@ std::string RobotTimeService::Command(const cJSON* j) {
         int longer = Number(j, "long_break_minutes", 15, 1, 120);
         int rounds = Number(j, "rounds", 4, 1, 12);
         auto title = Text(j, "title");
+        const auto* silent = cJSON_GetObjectItemCaseSensitive(j, "silent");
+        if (op == "pomodoro" && silent && !cJSON_IsBool(silent))
+            return Status("Tùy chọn im lặng phải bật hoặc tắt");
         if (seconds < 0 || focus < 0 || rest < 0 || longer < 0 || rounds < 0 || !ValidTitle(title))
             return Status("Thời lượng, số vòng hoặc nội dung không hợp lệ");
         focus_ = focus * 60;
@@ -762,6 +765,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
         rest_ = false;
         paused_ = false;
         pomodoro_ = op == "pomodoro";
+        silent_pomodoro_ = pomodoro_ && cJSON_IsTrue(silent);
         total_ = pomodoro_ ? focus_ : seconds;
         deadline_ = Mono() + total_;
         timer_title_ = title.empty() ? (pomodoro_ ? "Một việc mỗi lúc" : "Đếm ngược") : title;
@@ -845,7 +849,9 @@ void RobotTimeService::Tick() {
                 PushAlert(0, timer_title_, "countdown", TimeRingtone::Countdown);
             } else if (rest_ && round_ >= rounds_) {
                 running_ = false;
-                PushAlert(0, "Hoàn thành phiên Pomodoro!", "focus", TimeRingtone::PomodoroComplete);
+                PushAlert(0, "Hoàn thành phiên Pomodoro!", "focus",
+                          silent_pomodoro_ ? TimeRingtone::None : TimeRingtone::PomodoroComplete,
+                          silent_pomodoro_ ? 6 : 120);
             } else {
                 if (rest_) {
                     ++round_;
@@ -858,7 +864,9 @@ void RobotTimeService::Tick() {
                 deadline_ = mono + total_;
                 PushAlert(0, rest_ ? "Đến giờ nghỉ ngơi" : "Bắt đầu tập trung",
                           rest_ ? "break" : "focus",
-                          rest_ ? TimeRingtone::BreakStart : TimeRingtone::FocusStart, 6);
+                          silent_pomodoro_ ? TimeRingtone::None
+                                           : rest_ ? TimeRingtone::BreakStart : TimeRingtone::FocusStart,
+                          6);
             }
         }
         while (!alerts_.empty() && alerts_.front().until != 0 && mono >= alerts_.front().until)
@@ -866,6 +874,11 @@ void RobotTimeService::Tick() {
         if (!alerts_.empty() && alerts_.front().until == 0)
             alerts_.front().until = mono + alerts_.front().duration;
         view_ = {};
+        if (silent_pomodoro_ && running_ && !paused_)
+            view_.focus_light = rest_ ? TimeView::FocusLight::Break : TimeView::FocusLight::Focus;
+        else if (silent_pomodoro_ && !running_ && !alerts_.empty() &&
+                 alerts_.front().id == 0 && alerts_.front().mode == "focus")
+            view_.focus_light = TimeView::FocusLight::Complete;
         if (!alerts_.empty()) {
             const auto& a = alerts_.front();
             view_.visible = true;
@@ -908,9 +921,11 @@ void RobotTimeService::Tick() {
                     if (!self->alerts_.empty() &&
                         self->presented_alert_ != self->alerts_.front().serial) {
                         self->presented_alert_ = self->alerts_.front().serial;
-                        interrupt_media = true;
+                        interrupt_media = self->alerts_.front().ringtone != TimeRingtone::None;
                     }
-                    if (!self->alerts_.empty() && view.alert && Mono() >= self->next_sound_ &&
+                    if (!self->alerts_.empty() && view.alert &&
+                        self->alerts_.front().ringtone != TimeRingtone::None &&
+                        Mono() >= self->next_sound_ &&
                         state == kDeviceStateIdle) {
                         ringtone = self->alerts_.front().ringtone;
                         self->next_sound_ = Mono() + 10;

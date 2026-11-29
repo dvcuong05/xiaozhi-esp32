@@ -19,6 +19,8 @@ struct TimeView {
     bool visible = false, alert = false, paused = false;
     std::string mode, title, subtitle, digits;
     int progress = 0;
+    enum class FocusLight { None, Focus, Break, Complete };
+    FocusLight focus_light = FocusLight::None;
 };
 
 struct UpcomingScheduleEvent {
@@ -82,6 +84,7 @@ private:
     std::atomic<bool> stopping_{false}, pending_{false};
     bool storage_ok_ = true, running_ = false, paused_ = false, pomodoro_ = false;
     bool rest_ = false, visible_ = true;
+    bool silent_pomodoro_ = false;
     int focus_ = 1500, short_break_ = 300, long_break_ = 900, rounds_ = 4, round_ = 1;
     int64_t deadline_ = 0, remaining_ = 0, total_ = 0, next_sound_ = 0;
     std::string timer_title_;

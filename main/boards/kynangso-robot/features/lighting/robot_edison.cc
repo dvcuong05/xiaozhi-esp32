@@ -42,7 +42,7 @@ void RobotEdison::Init() {
     config_.warm_enabled = settings.GetBool("warm_enabled", true);
     config_.cool_enabled = settings.GetBool("cool_enabled", true);
     const int saved_mode = settings.GetInt("mode", static_cast<int>(Mode::Auto));
-    if (saved_mode >= static_cast<int>(Mode::Auto) && saved_mode <= static_cast<int>(Mode::Sweep))
+    if (saved_mode >= static_cast<int>(Mode::Auto) && saved_mode <= static_cast<int>(Mode::Duet))
         mode_ = static_cast<Mode>(saved_mode);
     if (settings.GetBool("enabled"))
         Enable(true);
@@ -125,6 +125,7 @@ bool RobotEdison::SetMode(std::string_view mode) {
     if (mode == "warm") return Play(Effect::Warm);
     if (mode == "cool") return Play(Effect::Cool);
     if (mode == "celebrate") return Play(Effect::Celebrate);
+    if (mode == "find") return Play(Effect::Find);
     Mode next;
     if (mode == "auto") next = Mode::Auto;
     else if (mode == "police") next = Mode::Police;
@@ -137,6 +138,7 @@ bool RobotEdison::SetMode(std::string_view mode) {
     else if (mode == "double") next = Mode::Double;
     else if (mode == "triple") next = Mode::Triple;
     else if (mode == "sweep") next = Mode::Sweep;
+    else if (mode == "duet") next = Mode::Duet;
     else return false;
     std::lock_guard<std::mutex> lock(mutex_);
     if (!config_.enabled)
@@ -153,25 +155,42 @@ bool RobotEdison::SetMode(std::string_view mode) {
     return true;
 }
 
-void RobotEdison::OnMusicFrame(const AudioPlaybackFrame& frame) {
+void RobotEdison::OnMusicFrame(const AudioPlaybackFrame& frame, int bass, int treble) {
     std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
-    if (!lock || !config_.enabled || mode_ != Mode::Music)
+    if (!lock || !config_.enabled)
         return;
-    music_level_ = RobotSpectrum::SpeechLevel(frame);
+    if (mode_ == Mode::Music) {
+        music_level_ = RobotSpectrum::SpeechLevel(frame);
+    } else if (mode_ == Mode::Duet && bass >= 0 && treble >= 0) {
+        bass_ = bass;
+        treble_ = treble;
+    } else {
+        return;
+    }
     music_frame_at_ = esp_timer_get_time();
+}
+
+void RobotEdison::SetFocusPhase(FocusPhase phase) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (focus_phase_ != phase) {
+        focus_phase_ = phase;
+        focus_changed_at_ = esp_timer_get_time();
+    }
 }
 
 bool RobotEdison::Play(Effect effect) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!config_.enabled)
         return false;
-    if (effect != Effect::Stop && mode_ != Mode::Auto)
+    if (effect != Effect::Stop && effect != Effect::Find &&
+        (mode_ != Mode::Auto || focus_phase_ != FocusPhase::None ||
+         (effect_ == Effect::Find && esp_timer_get_time() < effect_end_)))
         return false;
     const int64_t now = esp_timer_get_time();
     if (now >= effect_end_ || effect_ != effect)
         effect_start_ = now;
     effect_ = effect;
-    effect_end_ = now + kEffectUs;
+    effect_end_ = now + (effect == Effect::Find ? 15000000 : kEffectUs);
     return true;
 }
 
@@ -195,7 +214,19 @@ void RobotEdison::Render() {
             case Effect::Left: return Output(pulse ? 110 : 0, 0);
             case Effect::Right: return Output(0, pulse ? 110 : 0);
             case Effect::Stop: return Output(pulse ? 104 : 0, pulse ? 104 : 0);
+            case Effect::Find: {
+                const bool warm = ((now - effect_start_) / 450000) % 2 == 0;
+                return Output(warm ? 105 : 0, warm ? 0 : 105);
+            }
         }
+    }
+    if (focus_phase_ != FocusPhase::None) {
+        if (now - focus_changed_at_ < 350000)
+            return Output(90, 90);
+        if (focus_phase_ == FocusPhase::Focus)
+            return Output(0, 20);
+        if (focus_phase_ == FocusPhase::Break)
+            return Output(20, 0);
     }
     const int64_t elapsed = (now - mode_start_) / 1000;
     switch (mode_) {
@@ -231,6 +262,9 @@ void RobotEdison::Render() {
             const int level = now - music_frame_at_ < 200000 ? music_level_ : 0;
             return Output(level / 3, level / 2);
         }
+        case Mode::Duet:
+            return now - music_frame_at_ < 200000 ? Output(bass_ / 2, treble_ / 2)
+                                                  : Output(0, 0);
         case Mode::Night: return Output(8, 0);
         case Mode::Auto: break;
     }

@@ -167,21 +167,24 @@ bool RobotDrive::Move(Direction direction, int steps, int delay_ms) {
     return MoveWheels(left, right, steps, delay_ms);
 }
 
-bool RobotDrive::DriveJoystick(int x, int y) {
+bool RobotDrive::DriveJoystick(int x, int y, int& turn) {
     // The current H-bridge interface uses fixed power. With a diagonal input
     // the inner wheel stops while the outer wheel keeps moving.
+    turn = 0;
     if (std::abs(x) <= 15 && std::abs(y) <= 15) {
         Stop();
         return true;
     }
-    const int turn = x > 0 ? 1 : -1;
     const int direction = y > 0 ? 1 : -1;
-    if (std::abs(y) <= 15)
-        return MoveWheels(turn, -turn, 300, 1);
+    if (std::abs(y) <= 15) {
+        turn = x > 0 ? 1 : -1;
+        return MoveWheels(turn, -turn, kJoystickLeaseMs, 1);
+    }
     if (std::abs(x) <= 15 || std::abs(x) * 3 < std::abs(y))
-        return MoveWheels(direction, direction, 300, 1);
-    return x * y > 0 ? MoveWheels(direction, 0, 300, 1)
-                     : MoveWheels(0, direction, 300, 1);
+        return MoveWheels(direction, direction, kJoystickLeaseMs, 1);
+    turn = x > 0 ? 1 : -1;
+    return x * y > 0 ? MoveWheels(direction, 0, kJoystickLeaseMs, 1)
+                     : MoveWheels(0, direction, kJoystickLeaseMs, 1);
 }
 
 bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms) {

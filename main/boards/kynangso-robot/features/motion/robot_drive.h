@@ -18,12 +18,13 @@ public:
     static constexpr int kMinDelayMs = 1;
     static constexpr int kMaxDelayMs = 100;
     static constexpr int kMaxRunTimeMs = 10000;
+    static constexpr int kJoystickLeaseMs = 300;
 
     RobotDrive(gpio_num_t left_a, gpio_num_t left_b, gpio_num_t right_a, gpio_num_t right_b);
     ~RobotDrive();
 
     bool Move(Direction direction, int steps, int delay_ms = 0);
-    bool DriveJoystick(int x, int y);
+    bool DriveJoystick(int x, int y, int& turn);
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
     bool IsRoutineRunning() const { return routine_running_.load(); }

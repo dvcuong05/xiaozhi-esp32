@@ -27,7 +27,7 @@ hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng m
 | Vui hoặc chạm | Hai màu luân phiên |
 | Buồn, suy nghĩ hoặc buồn ngủ | Xanh dương nháy ngắn |
 | Giận hoặc lỗi nghiêm trọng | Vàng cam nháy |
-| Rẽ khi dùng joystick | Đèn phía bánh tương ứng, tính theo hướng robot |
+| Rẽ khi dùng joystick | Rẽ trái theo hướng robot: xanh dương. Rẽ phải: vàng cam. Xi nhan ưu tiên trong lúc rẽ rồi trả về chế độ đang chạy. |
 | Dừng qua lệnh Stop hoặc giữ cảm biến chạm | Hai đèn nháy cùng lúc |
 
 `GET /api/edison` đọc trạng thái. `POST /api/edison` nhận JSON
@@ -87,3 +87,6 @@ Nếu không có khung phổ mới, đèn tắt. Chế độ này không mở mi
 Firmware dành LEDC timer 1 và kênh 1–2 cho đèn, riêng với đèn nền TFT
 và driver motor. Timer hiệu ứng chạy mỗi 50 ms khi bật, đọc trạng thái
 và cập nhật PWM. Luồng đèn không phát lệnh chuyển động.
+Xi nhan lấy hướng từ cùng phép tính mà joystick dùng để điều khiển bánh.
+Đi thẳng hoặc thả joystick kết thúc xi nhan. Khi mất kết nối, xi nhan tự hết
+theo hạn lệnh motor. Công tắc tổng và công tắc từng màu vẫn có hiệu lực.

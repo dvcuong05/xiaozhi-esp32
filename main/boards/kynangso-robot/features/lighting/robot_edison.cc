@@ -89,6 +89,7 @@ bool RobotEdison::Enable(bool enabled) {
         Output(0, 0);
     }
     effect_end_ = 0;
+    turn_deadline_ = 0;
     mode_start_ = esp_timer_get_time();
     music_frame_at_ = 0;
     music_level_ = 0;
@@ -178,6 +179,19 @@ void RobotEdison::SetFocusPhase(FocusPhase phase) {
     }
 }
 
+void RobotEdison::SetTurnSignal(int turn, int lease_ms) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!config_.enabled || turn == 0) {
+        turn_deadline_ = 0;
+        return;
+    }
+    const auto now = esp_timer_get_time();
+    if (turn_ != turn || now >= turn_deadline_)
+        turn_started_at_ = now;
+    turn_ = turn;
+    turn_deadline_ = now + static_cast<int64_t>(lease_ms) * 1000;
+}
+
 bool RobotEdison::Play(Effect effect) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!config_.enabled)
@@ -205,14 +219,17 @@ void RobotEdison::Tick(void* context) {
 
 void RobotEdison::Render() {
     const int64_t now = esp_timer_get_time();
+    if (now < turn_deadline_ && !(now < effect_end_ && effect_ == Effect::Stop)) {
+        const int duty = ((now - turn_started_at_) / 250000) % 2 == 0 ? 110 : 0;
+        // Pins are named by where the lamps sit when viewed from the front.
+        return Output(turn_ > 0 ? duty : 0, turn_ < 0 ? duty : 0);
+    }
     if (now < effect_end_) {
         const bool pulse = ((now - effect_start_) / 140000) % 2 == 0;
         switch (effect_) {
             case Effect::Warm: return Output(pulse ? 108 : 0, 0);
             case Effect::Cool: return Output(0, pulse ? 108 : 0);
             case Effect::Celebrate: return Output(pulse ? 104 : 0, pulse ? 0 : 104);
-            case Effect::Left: return Output(pulse ? 110 : 0, 0);
-            case Effect::Right: return Output(0, pulse ? 110 : 0);
             case Effect::Stop: return Output(pulse ? 104 : 0, pulse ? 104 : 0);
             case Effect::Find: {
                 const bool warm = ((now - effect_start_) / 450000) % 2 == 0;

@@ -517,17 +517,15 @@ bool RobotController::Move(RobotDrive::Direction direction, int steps, int delay
 }
 bool RobotController::Step(int steps, int delay_ms) { return drive_.Step(steps, delay_ms); }
 bool RobotController::DriveJoystick(int x, int y) {
-    if (!drive_.DriveJoystick(x, y))
-        return false;
-    if (x < -35)
-        edison_.Play(RobotEdison::Effect::Right);
-    else if (x > 35)
-        edison_.Play(RobotEdison::Effect::Left);
-    return true;
+    int turn;
+    const bool accepted = drive_.DriveJoystick(x, y, turn);
+    edison_.SetTurnSignal(accepted ? turn : 0, RobotDrive::kJoystickLeaseMs);
+    return accepted;
 }
 
 void RobotController::Stop() {
     drive_.Stop();
+    edison_.SetTurnSignal(0, 0);
     edison_.Play(RobotEdison::Effect::Stop);
 }
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {

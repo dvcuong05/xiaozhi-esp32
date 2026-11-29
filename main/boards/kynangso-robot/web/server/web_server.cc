@@ -1396,28 +1396,34 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
         return ESP_FAIL;
     }
 
-    RobotDrive::Routine routine_type;
+    bool started;
+    const bool explore = std::strcmp(routine->valuestring, "explore") == 0;
     if (std::strcmp(routine->valuestring, "lively") == 0) {
-        routine_type = RobotDrive::Routine::Lively;
+        started = server->controller_.StartRoutine(RobotDrive::Routine::Lively);
     } else if (std::strcmp(routine->valuestring, "dance") == 0) {
-        routine_type = RobotDrive::Routine::Dance;
+        started = server->controller_.StartRoutine(RobotDrive::Routine::Dance);
+    } else if (explore) {
+        started = server->controller_.StartExploration();
     } else {
         cJSON_Delete(root);
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Routine must be lively or dance");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Hành vi không hợp lệ.");
         return ESP_FAIL;
     }
 
-    const bool started = server->controller_.StartRoutine(routine_type);
     cJSON_Delete(root);
     if (!started) {
         httpd_resp_set_status(req, "409 Conflict");
-        httpd_resp_send(req, "Robot is already moving", HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, "Không mở được hành vi; kiểm tra robot đã rảnh và mặt TFT đang bật.",
+                        HTTPD_RESP_USE_STRLEN);
         return ESP_FAIL;
     }
 
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
-        cJSON_AddStringToObject(response, "result", "Routine started");
+        cJSON_AddStringToObject(response, "result",
+                               explore
+                                   ? "Đang dò tìm bằng mắt. Bánh xe đứng yên."
+                                   : "Routine started");
     }
     return SendJson(req, response);
 }

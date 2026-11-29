@@ -180,7 +180,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     const auto face = settings_.LoadFace();
     display_.ConfigureFace(face);
     drive_.ConfigureEmotionMotion(face.motion, face.intensity);
-    edison_.Init();
+    edison_.Init(drive_, [this]() { return display_.IsExploring(); });
     display_.SetMusicFrameCallback([this](const AudioPlaybackFrame& frame, int bass, int treble) {
         edison_.OnMusicFrame(frame, bass, treble);
     });
@@ -513,10 +513,17 @@ bool RobotController::ConfigureMotor(const MotorConfig& config) {
 }
 
 bool RobotController::Move(RobotDrive::Direction direction, int steps, int delay_ms) {
+    display_.StopExploration();
     return drive_.Move(direction, steps, delay_ms);
 }
-bool RobotController::Step(int steps, int delay_ms) { return drive_.Step(steps, delay_ms); }
+bool RobotController::Step(int steps, int delay_ms) {
+    if (steps != 0)
+        display_.StopExploration();
+    return drive_.Step(steps, delay_ms);
+}
 bool RobotController::DriveJoystick(int x, int y) {
+    if (x < -15 || x > 15 || y < -15 || y > 15)
+        display_.StopExploration();
     int turn;
     const bool accepted = drive_.DriveJoystick(x, y, turn);
     edison_.SetTurnSignal(accepted ? turn : 0, RobotDrive::kJoystickLeaseMs);
@@ -525,13 +532,24 @@ bool RobotController::DriveJoystick(int x, int y) {
 
 void RobotController::Stop() {
     drive_.Stop();
+    display_.StopExploration();
     edison_.SetTurnSignal(0, 0);
     edison_.Play(RobotEdison::Effect::Stop);
 }
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {
+    display_.StopExploration();
     return drive_.StartRoutine(routine);
 }
-bool RobotController::IsRoutineRunning() const { return drive_.IsRoutineRunning(); }
+bool RobotController::StartExploration() {
+    if (drive_.IsRoutineRunning() || !display_.StartExploration())
+        return false;
+    drive_.Stop();
+    edison_.SetTurnSignal(0, 0);
+    return true;
+}
+bool RobotController::IsRoutineRunning() const {
+    return drive_.IsRoutineRunning() || display_.IsExploring();
+}
 void RobotController::SetDurationUnit(int delay_ms) { drive_.SetSpeed(delay_ms); }
 
 bool RobotController::IsOledEnabled() const { return secondary_.IsEnabled(); }

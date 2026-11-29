@@ -254,6 +254,7 @@ bool RobotDrive::StartRoutine(Routine routine) {
         return false;
     }
     routine_ = routine;
+    routine_light_.store(LightCue::Pause);
     CancelEmotionLocked();
     emotion_suppressed_ = true;
     routine_cancel_.store(false);
@@ -309,12 +310,20 @@ void RobotDrive::RunRoutine(Routine routine) {
                 routine_cancel_.store(true);
                 break;
             }
+            const auto cue = segment.direction == Direction::Left ? LightCue::Left
+                             : segment.direction == Direction::Right ? LightCue::Right
+                             : routine == Routine::Dance
+                                 ? (index % 2 == 0 ? LightCue::DanceWarm : LightCue::DanceCool)
+                             : segment.direction == Direction::Forward ? LightCue::Forward
+                                                                       : LightCue::Backward;
+            routine_light_.store(cue);
             int elapsed_ms = 0;
             while (elapsed_ms < segment.duration_ms && !routine_cancel_.load()) {
                 const int wait_ms = std::min(20, segment.duration_ms - elapsed_ms);
                 vTaskDelay(pdMS_TO_TICKS(wait_ms));
                 elapsed_ms += wait_ms;
             }
+            routine_light_.store(LightCue::Pause);
             StopMotion();
             if (segment.pause_ms > 0 && !routine_cancel_.load()) {
                 vTaskDelay(pdMS_TO_TICKS(segment.pause_ms));

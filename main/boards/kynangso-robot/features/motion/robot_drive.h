@@ -14,6 +14,7 @@ class RobotDrive {
 public:
     enum class Direction { Forward, Backward, Left, Right };
     enum class Routine { Lively, Dance };
+    enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
     static constexpr int kMaxSteps = 30000;
     static constexpr int kMinDelayMs = 1;
     static constexpr int kMaxDelayMs = 100;
@@ -28,6 +29,10 @@ public:
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
     bool IsRoutineRunning() const { return routine_running_.load(); }
+    LightCue GetRoutineLightCue() const {
+        return !routine_running_.load() || routine_cancel_.load() ? LightCue::Off
+                                                                  : routine_light_.load();
+    }
     void Stop();
     void SetInhibited(bool inhibited) {
         inhibited_.store(inhibited);
@@ -74,6 +79,7 @@ private:
     Routine routine_ = Routine::Lively;
     std::atomic<bool> routine_cancel_{false};
     std::atomic<bool> routine_running_{false};
+    std::atomic<LightCue> routine_light_{LightCue::Off};
 
     static void StopTimer(void* context);
     static void RoutineTask(void* context);

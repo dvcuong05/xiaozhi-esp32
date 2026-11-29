@@ -146,9 +146,10 @@ nguồn cấp và cách điều khiển để kiểm tra trên robot.
 - [ ] **Tránh vật cản VL53L1X**: module hiện chưa lắp. Xác nhận giao tiếp, vị trí,
   ngưỡng khoảng cách và phản ứng an toàn; lỗi hoặc dữ liệu cũ phải dừng chuyển
   động thay vì tiếp tục routine.
-- [ ] **Tự khám phá**: sau khi lắp và nghiệm thu cảm biến khoảng cách,
-  thêm chế độ tự dò đường ở tốc độ thấp trong phạm vi có giám sát.
-  Dừng khi mất dữ liệu cảm biến, hết giới hạn thời gian hoặc người dùng bấm Dừng.
+- [ ] **Tự khám phá có di chuyển**: đã có bản mô phỏng dò tìm bằng mắt và đèn,
+  bánh xe đứng yên. Sau khi lắp và nghiệm thu cảm biến vật cản và mép bàn,
+  thêm di chuyển chậm trong phạm vi có giám sát. Dừng khi mất dữ liệu cảm biến,
+  hết giới hạn thời gian hoặc người dùng bấm Dừng.
 - [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick và dừng. Kiểm tra trên robot thật, sau đó tích hợp tín hiệu vật cản và pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
 - [ ] **Điều khiển hồng ngoại**: xác nhận module phát; nếu cần học remote thì
   chọn thêm module thu. Bắt đầu với tập lệnh và model TV/điều hòa cụ thể.

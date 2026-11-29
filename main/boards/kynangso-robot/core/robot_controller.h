@@ -75,6 +75,7 @@ public:
     RobotEdison& Edison() { return edison_; }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
+    bool StartExploration();
     bool IsRoutineRunning() const;
     void SetDurationUnit(int delay_ms);
 

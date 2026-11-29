@@ -3,6 +3,7 @@
 #include "application.h"
 #include "config.h"
 #include "display/tft/robot_spectrum.h"
+#include "features/motion/robot_drive.h"
 #include "settings.h"
 
 #include <driver/ledc.h>
@@ -32,7 +33,9 @@ RobotEdison::~RobotEdison() {
         Output(0, 0);
 }
 
-void RobotEdison::Init() {
+void RobotEdison::Init(const RobotDrive& drive, std::function<bool()> exploring) {
+    drive_ = &drive;
+    exploring_ = std::move(exploring);
     for (auto pin : kPins) {
         gpio_set_level(pin, 0);
         gpio_set_direction(pin, GPIO_MODE_OUTPUT);
@@ -244,6 +247,24 @@ void RobotEdison::Render() {
             return Output(0, 20);
         if (focus_phase_ == FocusPhase::Break)
             return Output(20, 0);
+    }
+    if (drive_) {
+        using Cue = RobotDrive::LightCue;
+        switch (drive_->GetRoutineLightCue()) {
+            case Cue::Left: return Output(0, 95);
+            case Cue::Right: return Output(95, 0);
+            case Cue::Forward: return Output(35, 70);
+            case Cue::Backward: return Output(70, 35);
+            case Cue::DanceWarm: return Output(110, 12);
+            case Cue::DanceCool: return Output(12, 110);
+            case Cue::Pause: return Output(0, 0);
+            case Cue::Off: break;
+        }
+    }
+    if (exploring_ && exploring_() && Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
+        const int phase = (now / 1000) % 2400;
+        return phase < 1200 ? Output(Breathe(phase, 1200, 40), 0)
+                            : Output(0, Breathe(phase - 1200, 1200, 40));
     }
     const int64_t elapsed = (now - mode_start_) / 1000;
     switch (mode_) {

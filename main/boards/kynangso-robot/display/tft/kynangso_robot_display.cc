@@ -1,4 +1,5 @@
 #include "display/tft/kynangso_robot_display.h"
+#include "application.h"
 
 #include "assets/lang_config.h"
 #include "features/payment/payment_qr_bitmap.h"
@@ -69,6 +70,8 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     info_shuttle_view_.reset();
     if (face_preview_timer_ != nullptr)
         lv_timer_delete(face_preview_timer_);
+    if (explore_timer_)
+        lv_timer_delete(explore_timer_);
     if (daily_briefing_timer_ != nullptr)
         lv_timer_delete(daily_briefing_timer_);
     if (info_shuttle_timer_ != nullptr) {
@@ -360,7 +363,7 @@ bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
     return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
            base_mode == UiMode::NormalFace && !market_bulletin_active_ &&
            !lunar_calendar_active_ && !conversation_active_ &&
-           face_preview_timer_ == nullptr && info_shuttle_view_ != nullptr &&
+           face_preview_timer_ == nullptr && !exploring_.load() && info_shuttle_view_ != nullptr &&
            screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
            (notification_label_ == nullptr ||
             lv_obj_has_flag(notification_label_, LV_OBJ_FLAG_HIDDEN));
@@ -814,7 +817,8 @@ void KyNangSoRobotDisplay::SetInfoShuttleWeather(const std::string& summary, int
 bool KyNangSoRobotDisplay::CanPresentDailyBriefing(UiMode base_mode) const {
     return daily_briefing_stage_ != 0 && base_mode == UiMode::NormalFace &&
            boot_state_ == BootState::Finished && !conversation_active_ && !market_bulletin_active_ &&
-           !lunar_calendar_active_ && face_preview_timer_ == nullptr && screen_layout_ != nullptr &&
+           !lunar_calendar_active_ && face_preview_timer_ == nullptr && !exploring_.load() &&
+           screen_layout_ != nullptr &&
            screen_layout_->CanShowInfoShuttle() &&
            (notification_label_ == nullptr ||
             lv_obj_has_flag(notification_label_, LV_OBJ_FLAG_HIDDEN));
@@ -962,6 +966,8 @@ void KyNangSoRobotDisplay::PreviewFaceEmotion(const char* emotion, int duration_
     DisplayLockGuard lock(this);
     if (!lock || robot_eyes_ == nullptr)
         return;
+    if (exploring_.load())
+        FinishExplorationLocked();
     if (face_preview_timer_ != nullptr)
         lv_timer_delete(face_preview_timer_);
     robot_eyes_->SetEmotion(emotion);
@@ -987,6 +993,78 @@ void KyNangSoRobotDisplay::PreviewFaceEmotion(const char* emotion, int duration_
         },
         duration_ms, this);
     ApplyUiMode();
+}
+
+bool KyNangSoRobotDisplay::StartExploration() {
+    DisplayLockGuard lock(this);
+    const auto state = Application::GetInstance().GetDeviceState();
+    if (!lock || !robot_eyes_ || explore_timer_ || face_preview_timer_ ||
+        boot_state_ != BootState::Finished || !face_config_.eyes ||
+        GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ ||
+        lunar_calendar_active_ || (state != kDeviceStateIdle && state != kDeviceStateSpeaking &&
+                                   state != kDeviceStateListening))
+        return false;
+    explore_timer_ = lv_timer_create([](lv_timer_t* timer) {
+        auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
+        display->AdvanceExploration();
+    }, 900, this);
+    if (!explore_timer_)
+        return false;
+    explore_step_ = 0;
+    explore_requested_at_ = lv_tick_get();
+    exploring_.store(true);
+    AdvanceExploration();
+    return true;
+}
+
+void KyNangSoRobotDisplay::AdvanceExploration() {
+    struct Scene { const char* emotion; int look; };
+    static constexpr Scene kScenes[] = {
+        {"listening", -1}, {"listening", 1}, {"confused", 1}, {"confused", -1},
+        {"surprised", 0}, {"listening", 0}, {"playful", -1}, {"happy", 0},
+    };
+    const auto state = Application::GetInstance().GetDeviceState();
+    if (explore_step_ == 0 && (state == kDeviceStateSpeaking || state == kDeviceStateListening) &&
+        lv_tick_elaps(explore_requested_at_) < 15000)
+        return;
+    if (explore_step_ >= std::size(kScenes) || GetBaseUiMode() != UiMode::NormalFace ||
+        market_bulletin_active_ || lunar_calendar_active_ || state != kDeviceStateIdle) {
+        FinishExplorationLocked();
+        ApplyUiMode();
+        return;
+    }
+    const auto& scene = kScenes[explore_step_++];
+    robot_eyes_->SetLookOffset(scene.look);
+    robot_eyes_->SetEmotion(scene.emotion);
+    current_face_expression_ = scene.emotion;
+    if (face_gif_request_callback_)
+        face_gif_request_callback_(current_face_expression_.c_str());
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::FinishExplorationLocked() {
+    if (!explore_timer_)
+        return;
+    lv_timer_delete(explore_timer_);
+    explore_timer_ = nullptr;
+    exploring_.store(false);
+    robot_eyes_->SetLookOffset(0);
+    if (explore_step_ != 0 && Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
+        current_face_expression_ = kynangso::kFaceEmotions[face_config_.idle_emotion];
+        robot_eyes_->SetEmotion(current_face_expression_.c_str());
+        if (face_gif_request_callback_)
+            face_gif_request_callback_(current_face_expression_.c_str());
+    }
+}
+
+void KyNangSoRobotDisplay::StopExploration() {
+    if (!exploring_.load())
+        return;
+    DisplayLockGuard lock(this);
+    if (lock) {
+        FinishExplorationLocked();
+        ApplyUiMode();
+    }
 }
 
 void KyNangSoRobotDisplay::HideLegacyEmoji() {

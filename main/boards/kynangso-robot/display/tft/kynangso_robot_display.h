@@ -55,6 +55,9 @@ public:
     bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules, bool arrival_preview = false);
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
+    bool StartExploration();
+    void StopExploration();
+    bool IsExploring() const { return exploring_.load(); }
     void SetBehaviorCallbacks(std::function<void(bool)> speaking,
                               std::function<void(const char*)> emotion);
     void SetFaceGifRequestCallback(std::function<void(const char*)> callback);
@@ -181,6 +184,12 @@ private:
     bool payment_qr_active_ = false;
     kynangso::FaceConfig face_config_;
     lv_timer_t* face_preview_timer_ = nullptr;
+    lv_timer_t* explore_timer_ = nullptr;
+    std::atomic<bool> exploring_{false};
+    size_t explore_step_ = 0;
+    uint32_t explore_requested_at_ = 0;
+    void AdvanceExploration();
+    void FinishExplorationLocked();
     kynangso::InfoShuttleConfig info_shuttle_config_;
     lv_timer_t* info_shuttle_timer_ = nullptr;
     lv_timer_t* info_shuttle_notification_timer_ = nullptr;

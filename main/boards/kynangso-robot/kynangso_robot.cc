@@ -390,11 +390,12 @@ private:
     void HandleTouchHold() {
         // Stop the wheels immediately, including an active routine or an
         // emotion pulse. Do not route this safety action through the UI queue.
-        if (drive_ != nullptr) {
+        if (controller_) {
+            controller_->Stop();
+        } else if (drive_ != nullptr) {
             drive_->Stop();
         }
         if (controller_) {
-            controller_->Edison().Play(kynangso::RobotEdison::Effect::Stop);
             controller_->HandleBluetoothButton(2);
         }
     }

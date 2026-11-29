@@ -736,10 +736,19 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                     return StopRobot(controller, properties);
                 });
     mcp.AddTool("self.robot.be_lively",
-                "Cho robot chạy chuyển động khám phá hiếu động lặp liên tục: tiến, lùi và xoay. "
-                "Dùng khi người dùng yêu cầu robot đi khám phá/chạy hiếu động; chỉ dừng khi gọi "
-                "self.robot.stop hoặc người dùng yêu cầu dừng.",
-                PropertyList(), [&controller](const PropertyList& properties) {
+                "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
+                "mode=explore khi người dùng nói tự khám phá hoặc tò mò: mô phỏng dò tìm bằng "
+                "mắt và đèn khi robot rảnh, bánh xe đứng yên.",
+                PropertyList({Property("mode", kPropertyTypeString, std::string("lively"))}),
+                [&controller](const PropertyList& properties) -> ToolResult {
+                    const auto mode = properties["mode"].value<std::string>();
+                    if (mode == "explore") {
+                        if (controller.StartExploration())
+                            return "Robot đang dò tìm bằng mắt, bánh xe đứng yên.";
+                        return std::unexpected("Robot đang bận hoặc khuôn mặt TFT chưa sẵn sàng.");
+                    }
+                    if (mode != "lively")
+                        return std::unexpected("Hành vi không hợp lệ.");
                     return StartLivelyRoutine(controller, properties);
                 });
     mcp.AddTool("self.robot.dance",

@@ -21,6 +21,7 @@ public:
     void SetVisible(bool visible);
     void SetAnimation(bool enabled);
     void SetSpeechLevel(uint8_t level);
+    void SetLookOffset(int direction);
     void SetSize(lv_coord_t width, lv_coord_t height);
     void SetTheme(const kynangso::FaceTheme& theme);
 
@@ -45,6 +46,7 @@ private:
     RobotEyesMode mode_ = RobotEyesMode::Neutral;
     RobotEyesMode status_mode_ = RobotEyesMode::Neutral;
     uint32_t frame_ = 0;
+    int look_direction_ = 0;
     uint8_t speech_target_ = 0;
     uint8_t speech_level_ = 0;
     uint32_t speech_updated_ms_ = 0;

@@ -29,6 +29,21 @@ hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng m
 | Giận hoặc lỗi nghiêm trọng | Vàng cam nháy |
 | Rẽ khi dùng joystick | Rẽ trái theo hướng robot: xanh dương. Rẽ phải: vàng cam. Xi nhan ưu tiên trong lúc rẽ rồi trả về chế độ đang chạy. |
 | Dừng qua lệnh Stop hoặc giữ cảm biến chạm | Hai đèn nháy cùng lúc |
+| Hiếu động | Đèn đổi theo nhịp tiến, lùi và báo bên rẽ |
+| Dancing | Hai màu thay phiên theo từng bước nhảy, nghỉ giữa các nhịp |
+| Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ trong lúc mắt dò tìm |
+
+## Hành vi nhanh
+
+Trong **Dashboard → Chuyển động → Hành vi nhanh**, chọn **Tự khám phá** để
+robot nhìn qua hai bên, tỏ vẻ bối rối rồi ngạc nhiên và mỉm cười. Phiên diễn
+khoảng 7 giây với bánh đứng yên. Chọn **Dừng hành vi** hoặc lái joystick để
+kết thúc sớm. Mẫu này dành cho mặt bàn khi chưa có cảm biến mép bàn.
+
+Khẩu lệnh “Robot tự khám phá đi” dùng `self.robot.be_lively` với
+`mode=explore`. Robot có thể đợi lượt hội thoại kết thúc trước khi diễn.
+“Hiếu động” vẫn dùng `mode=lively`. Các đèn chỉ tham gia khi công tắc tổng và
+màu tương ứng đang bật. Hết hành vi, đèn quay về chế độ đã chọn.
 
 `GET /api/edison` đọc trạng thái. `POST /api/edison` nhận JSON
 `{"enabled":true}` hoặc `{"enabled":false}`, và các trường tùy chọn

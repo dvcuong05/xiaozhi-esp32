@@ -337,6 +337,15 @@ RobotEyesView::~RobotEyesView() {
         lv_obj_delete(root_);
 }
 
+void RobotEyesView::SetLookOffset(int direction) {
+    look_direction_ = direction;
+#if CONFIG_LV_USE_GIF
+    if (gif_)
+        lv_obj_set_style_translate_x(gif_, direction * width_ / 22, 0);
+#endif
+    lv_obj_invalidate(root_);
+}
+
 void RobotEyesView::DrawFace(lv_event_t* event) {
     auto* view = static_cast<RobotEyesView*>(lv_event_get_user_data(event));
 #if CONFIG_LV_USE_GIF
@@ -355,10 +364,13 @@ void RobotEyesView::DrawFace(lv_event_t* event) {
         view->animation_enabled_ ? view->frame_ : (view->mode_ == RobotEyesMode::Boot ? 36 : 40);
     FaceCanvas canvas(lv_event_get_layer(event), bounds, view->theme_, frame);
     DrawThemeBackgroundEffects(canvas, view->theme_, frame);
-    canvas.SetGeometryEnabled(true);
-    kynangso::face_art::Draw(canvas, view->mode_, frame,
+    const int gaze = view->look_direction_ * lv_area_get_width(&bounds) / 22;
+    bounds.x1 += gaze;
+    bounds.x2 += gaze;
+    FaceCanvas eyes(lv_event_get_layer(event), bounds, view->theme_, frame);
+    eyes.SetGeometryEnabled(true);
+    kynangso::face_art::Draw(eyes, view->mode_, frame,
                              view->status_mode_ == RobotEyesMode::Speaking);
-    canvas.SetGeometryEnabled(false);
     DrawThemeForegroundEffects(canvas, view->theme_, frame);
 }
 

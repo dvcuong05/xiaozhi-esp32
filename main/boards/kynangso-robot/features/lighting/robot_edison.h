@@ -1,10 +1,12 @@
 #pragma once
 
 #include <esp_timer.h>
+#include <functional>
 #include <mutex>
 #include <string_view>
 
 struct AudioPlaybackFrame;
+class RobotDrive;
 
 namespace kynangso {
 
@@ -15,7 +17,7 @@ public:
 
     RobotEdison() = default;
     ~RobotEdison();
-    void Init();
+    void Init(const RobotDrive& drive, std::function<bool()> exploring);
     bool Enable(bool enabled);
     bool Play(Effect effect);
     struct Config {
@@ -39,6 +41,8 @@ private:
     esp_timer_handle_t timer_ = nullptr;
     Config config_;
     bool pwm_ready_ = false;
+    const RobotDrive* drive_ = nullptr;
+    std::function<bool()> exploring_;
     // Persisted in NVS. Keep numeric values stable.
     enum class Mode {
         Auto = 0, Police = 1, Burst = 2, Hazard = 3, Music = 4, Night = 5, Beacon = 6,

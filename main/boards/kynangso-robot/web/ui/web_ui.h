@@ -74,6 +74,11 @@ static constexpr char kIndexHtml[] =
 .edison-toggle input::after{content:"";position:absolute;width:15px;height:15px;border-radius:50%;background:#ecf4ff;left:3px;top:3px}
 .edison-toggle input:checked{background:#138775}.edison-toggle input:checked::after{left:18px}.edison-toggle input:focus-visible{outline:2px solid #ffc36e;outline-offset:3px}.edison-toggle input:disabled{opacity:.5}
 .edison-dot{width:9px;height:9px;border-radius:50%;flex:none}.edison-warm{background:#ffc36e}.edison-cool{background:#65bbff}
+.edison-help{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#0b1728}
+.edison-help summary{cursor:pointer;color:#ffc36e;font-weight:600}
+.edison-help dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:10px 0;font-size:.85rem}
+.edison-help dd{margin:0;color:var(--muted)}.edison-help p{margin:8px 0;color:var(--muted);font-size:.85rem}
+@media(max-width:540px){.edison-help dl{grid-template-columns:1fr}.edison-help dd+dt{margin-top:5px}}
 </style>
 </head>
 <body>
@@ -133,6 +138,22 @@ static constexpr char kIndexHtml[] =
                             <label class="edison-toggle"><span class="edison-dot edison-cool" aria-hidden="true"></span><input id="edisonCool" type="checkbox" role="switch" disabled onchange="saveEdison(this,'cool_enabled')"> Xanh dương · bên phải</label>
                         </div>
                         <div id="edisonStatus" class="statusline" role="status">Đang tải cấu hình đèn…</div>
+                        <details class="edison-help">
+                            <summary>Khẩu lệnh và hiệu ứng đèn</summary>
+                            <p>Bật công tắc tổng hoặc nói “Bật đèn Edison” trước khi chọn hiệu ứng. Chỉ những màu đang bật mới tham gia.</p>
+                            <dl>
+                                <dt>“Bật chế độ đèn cảnh sát”</dt><dd>Vàng cam và xanh dương chớp luân phiên trong 10 giây.</dd>
+                                <dt>“Cho đèn chớp nhanh theo cụm”</dt><dd>Hai đèn chớp cùng lúc 3 lần, nghỉ 600 ms rồi lặp.</dd>
+                                <dt>“Bật đèn cảnh báo nguy hiểm”</dt><dd>Vàng cam chớp trong 10 giây.</dd>
+                                <dt>“Cho đèn chớp theo nhạc”</dt><dd>Độ sáng lên xuống theo âm lượng nhạc robot đang phát.</dd>
+                                <dt>“Bật đèn ngủ”</dt><dd>Vàng cam sáng nhẹ liên tục.</dd>
+                                <dt>“Bật đèn định vị”</dt><dd>Xanh dương chớp thưa trong 10 giây.</dd>
+                                <dt>“Cho đèn về tự động”</dt><dd>Kết thúc chế độ đang chọn và trở lại hiệu ứng trạng thái, biểu cảm.</dd>
+                                <dt>“Tắt đèn vàng cam” hoặc “Tắt đèn xanh dương”</dt><dd>Tắt riêng màu được gọi. Nói “Bật lại đèn…” để cho màu đó tham gia hiệu ứng.</dd>
+                                <dt>“Tắt cả hai đèn Edison”</dt><dd>Tắt công tắc tổng và dừng mọi hiệu ứng.</dd>
+                            </dl>
+                            <p>Chớp theo cụm, theo nhạc và đèn ngủ duy trì đến khi bạn đổi chế độ, tắt đèn hoặc khởi động lại.</p>
+                        </details>
                     </section>
                 </article>
             </div>

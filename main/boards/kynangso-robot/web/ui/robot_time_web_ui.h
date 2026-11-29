@@ -81,13 +81,23 @@ inline constexpr char kRobotTimePage[] =
     #phase { margin: 7px 0 0; color: #93a4c2; font-size: 12px; }
     .session-controls { flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 340px; }
     .section { padding: 22px; }
-    .focus-summary { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+    .focus-card { margin-bottom:20px; background:radial-gradient(ellipse at top left,#242548,transparent 60%),#131c2e; }
+    .focus-heading-main { display:flex; align-items:center; gap:12px; min-width:0; }
+    .focus-card .section-icon { color:#d3baff; background:#30294f; }
+    .focus-summary, .focus-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .focus-summary { margin-bottom:12px; }
+    .focus-card [hidden] { display:none; }
+    .focus-card .field textarea { display:block; width:100%; min-height:100px; margin-top:8px; padding:12px; resize:vertical; border:1px solid rgba(145,165,207,.2); border-radius:12px; background:#0d1525; color:#f0f4ff; font:inherit; font-size:14px; line-height:1.5; }
+    .focus-card textarea::placeholder { color:#8393af; }
+    .focus-card textarea:focus { outline:2px solid var(--purple); outline-offset:2px; }
+    #focusStatus { margin:10px 0 0; }
+    #focusStatus:empty,#focusUpdated:empty { display:none; }
     .focus-summary article { min-width:0; padding:14px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.025); }
     .focus-summary h3 { margin:0 0 7px; color:var(--muted); font-size:12px; font-weight:600; }
     .focus-summary p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
     .focus-empty { color:var(--muted); }
     .focus-updated { margin:0 0 12px; color:var(--muted); font-size:12px; }
-    @media(max-width:640px) { .focus-summary { grid-template-columns:1fr; } }
+    @media(max-width:640px) { .focus-summary,.focus-fields { grid-template-columns:1fr; gap:4px; } .focus-card .section-heading { flex-wrap:wrap; } }
     .section-heading { justify-content: space-between; gap: 16px; margin-bottom: 18px; }
     .section-heading h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
     .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
@@ -239,27 +249,27 @@ inline constexpr char kRobotTimePage[] =
     </div>
   </section>
 
-  <section class="panel section" aria-labelledby="focusHeading">
+  <section class="panel section focus-card" aria-labelledby="focusHeading">
     <div class="section-heading">
-      <div><h2 id="focusHeading">Dự án đang theo dõi</h2><p>Lưu tiến độ và bước kế tiếp để lần sau tiếp tục đúng chỗ.</p></div>
+      <div class="focus-heading-main"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="focusHeading">Ghi chú tiến độ</h2><p>Ghi lại phần đã làm và việc bạn muốn làm tiếp.</p></div></div>
       <span class="schedule-count" id="focusState">Đang tải…</span>
     </div>
-    <div class="focus-summary">
+    <div id="focusSummary" class="focus-summary" hidden>
       <article><h3>Đã làm đến đâu</h3><p id="focusProgress" class="focus-empty">Chưa có ghi chú</p></article>
       <article><h3>Bước tiếp theo</h3><p id="focusNext" class="focus-empty">Chưa xác định</p></article>
     </div>
     <p id="focusUpdated" class="focus-updated"></p>
     <form id="focusForm">
       <div class="field-row">
-        <label class="field">Dự án<input name="title" maxlength="80" placeholder="Ví dụ: Hoàn thiện robot"></label>
+        <label class="field">Tên việc hoặc dự án<input name="title" maxlength="80" placeholder="Ví dụ: Hoàn thiện robot"></label>
       </div>
-      <div class="field-row">
+      <div class="focus-fields">
         <label class="field">Đã làm đến đâu<textarea name="progress" maxlength="160" rows="2" placeholder="Tóm tắt phần đã hoàn thành"></textarea></label>
         <label class="field">Bước tiếp theo<textarea name="next_step" maxlength="120" rows="2" placeholder="Một hành động cụ thể để tiếp tục"></textarea></label>
       </div>
       <div class="button-row">
         <button type="submit" class="primary">Lưu tiến độ</button>
-        <button type="button" class="subtle" id="focusClose">Kết thúc dự án</button>
+        <button type="button" class="subtle" id="focusClose" hidden>Xóa ghi chú</button>
       </div>
     </form>
     <p id="focusStatus" role="status"></p>
@@ -419,7 +429,9 @@ inline constexpr char kRobotTimePage[] =
     const focusStatus = document.getElementById('focusStatus');
     let focusBusy = false;
     function renderFocus(data) {
-      document.getElementById('focusState').textContent = data.active ? 'Đang theo dõi' : 'Chưa có dự án';
+      document.getElementById('focusState').textContent = data.active ? 'Đã lưu' : 'Chưa lưu';
+      document.getElementById('focusSummary').hidden = !data.active;
+      document.getElementById('focusClose').hidden = !data.active;
       focusForm.elements.title.value = data.title || '';
       focusForm.elements.progress.value = data.progress || '';
       focusForm.elements.next_step.value = data.next_step || '';

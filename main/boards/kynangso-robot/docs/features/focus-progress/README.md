@@ -1,7 +1,7 @@
 # Ghi nhớ tiến độ dự án
 
 Robot giữ một dự án đang theo dõi với ba thông tin ngắn: **tên dự án**, **đã
-làm đến đâu** và **bước tiếp theo**. Mở **Lịch cá nhân → Dự án đang theo dõi**
+làm đến đâu** và **bước tiếp theo**. Mở **Lịch cá nhân → Ghi chú tiến độ**
 trên `/time` để xem hoặc sửa. Có thể hỏi robot bằng giọng nói để đọc bản ghi
 lên TFT.
 

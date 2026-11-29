@@ -63,6 +63,11 @@ public:
 
     void Box(float x, float y, float width, float height, float radius, unsigned color) {
         const unsigned mapped_color = Color(color);
+        if (color == kynangso::face_art::kCyan && y + height / 2 < 90 &&
+            width >= 30 && theme_.id == "pixel" && theme_.style == "pixel") {
+            DrawMintFacets(x, y, width, height, mapped_color);
+            return;
+        }
         if (color == kynangso::face_art::kCyan && theme_.style == "demon") {
             DrawBox(x - 5, y - 5, width + 10, height + 10, radius + 5, theme_.accent, 68);
             DrawBox(x + 2, y + 4, width, height, radius, Blend(theme_.background, 0x5A0714, 90),
@@ -118,6 +123,27 @@ public:
     }
 
 private:
+    void DrawMintFacets(float x, float y, float width, float height, unsigned color) {
+        constexpr int kColumns = 4;
+        const int rows = std::clamp(static_cast<int>(height / 11.0f), 1, 4);
+        const float cell_width = width / kColumns;
+        const float cell_height = height / rows;
+        const float gap = std::min(2.5f, cell_height * 0.24f);
+        constexpr unsigned kLight[] = {244, 207, 179, 146};
+        for (int row = 0; row < rows; ++row) {
+            for (int column = 0; column < kColumns; ++column) {
+                const bool corner = (row == 0 || row == rows - 1) &&
+                                    (column == 0 || column == kColumns - 1);
+                if (rows >= 3 && corner)
+                    continue;
+                const int light = std::min(3, (column + row + 1) / 2);
+                DrawBox(x + column * cell_width + gap / 2, y + row * cell_height + gap / 2,
+                        cell_width - gap, cell_height - gap, 0,
+                        Blend(theme_.background, color, kLight[light]), LV_OPA_COVER);
+            }
+        }
+    }
+
     void DrawBox(float x, float y, float width, float height, float radius, unsigned color,
                  lv_opa_t opacity) {
         lv_draw_rect_dsc_t dsc;

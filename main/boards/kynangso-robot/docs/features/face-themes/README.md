@@ -9,7 +9,7 @@ Các trang theme và video đã cung cấp được dùng làm nguồn cảm h�
 - **Classic Cyan** — giao diện cyan gọn, nền đen.
 - **Candy Rose** — mắt hồng bo mềm, nền tím đậm.
 - **Neon Violet** — mắt tím và điểm nhấn mint.
-- **Pixel Mint** — nét vuông kiểu pixel.
+- **Pixel Mint** — mắt kép với các ô mint lớn, tách khe và đổ độ sáng theo từng ô. Mắt khép khi chớp vẫn giữ hình dáng theo biểu cảm.
 - **Aether Hologram** — mắt như tấm kính phát sáng, có lớp đùn, HUD và vệt quét.
 - **Quantum Orbit** — vòng quỹ đạo đứt đoạn xoay quanh mắt với các điểm sáng di chuyển.
 - **Prism Reactor** — mắt nhiều lớp như khối năng lượng, lõi giữa nhịp sáng và hạt plasma chuyển động.

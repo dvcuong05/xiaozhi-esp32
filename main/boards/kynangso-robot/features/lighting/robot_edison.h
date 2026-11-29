@@ -2,6 +2,9 @@
 
 #include <esp_timer.h>
 #include <mutex>
+#include <string_view>
+
+struct AudioPlaybackFrame;
 
 namespace kynangso {
 
@@ -15,6 +18,8 @@ public:
     bool Enable(bool enabled);
     bool Play(Effect effect);
     bool Enabled();
+    bool SetMode(std::string_view mode);
+    void OnMusicFrame(const AudioPlaybackFrame& frame);
 
 private:
     static void Tick(void* context);
@@ -25,6 +30,12 @@ private:
     esp_timer_handle_t timer_ = nullptr;
     bool enabled_ = false;
     bool pwm_ready_ = false;
+    enum class Mode { Auto, Police, Hazard, Music, Night, Beacon };
+    Mode mode_ = Mode::Auto;
+    int64_t mode_start_ = 0;
+    int64_t mode_end_ = 0;
+    int64_t music_frame_at_ = 0;
+    int music_level_ = 0;
     Effect effect_ = Effect::Warm;
     int64_t effect_start_ = 0;
     int64_t effect_end_ = 0;

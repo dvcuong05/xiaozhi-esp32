@@ -495,20 +495,13 @@ static ToolResult StopListening(const PropertyList&) {
 void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     auto& mcp = McpServer::GetInstance();
     Property edison_mode("mode", kPropertyTypeString);
-    edison_mode.SetMaxLength(8);
+    edison_mode.SetMaxLength(16);
     mcp.AddUserOnlyTool(
         "self.robot.edison", "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
-                            "mode: on, off, warm, cool, celebrate.",
+                            "mode: on, off, auto, police, hazard, music, night, beacon, warm, cool, celebrate.",
         PropertyList({edison_mode}), [&controller](const PropertyList& properties) -> ToolResult {
             auto& edison = controller.Edison();
-            const auto mode = properties["mode"].value<std::string>();
-            if (mode == "on" || mode == "off")
-                return edison.Enable(mode == "on");
-            using Effect = kynangso::RobotEdison::Effect;
-            if (mode == "warm") return edison.Play(Effect::Warm);
-            if (mode == "cool") return edison.Play(Effect::Cool);
-            if (mode == "celebrate") return edison.Play(Effect::Celebrate);
-            return false;
+            return edison.SetMode(properties["mode"].value<std::string>());
         });
     Property theme_action("action", kPropertyTypeString, std::string("status"));
     theme_action.SetMaxLength(16);
@@ -751,8 +744,10 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                     return StartDanceRoutine(controller, properties);
                 });
 
-    Property emotion("emotion", kPropertyTypeString);
+    Property emotion("emotion", kPropertyTypeString, std::string{});
     emotion.SetMaxLength(32);
+    Property voice_edison("led_mode", kPropertyTypeString, std::string{});
+    voice_edison.SetMaxLength(16);
     mcp.AddTool(
         "self.robot.set_emotion",
         "Đổi biểu cảm khuôn mặt robot trên TFT theo yêu cầu như vui, ăn ngon, buồn, khóc, ngại "
@@ -761,8 +756,18 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "emotion phải là một mã hỗ trợ: neutral, happy, delicious, sad, crying, embarrassed, angry, "
         "surprised, sleepy, confused, love, laugh, dizzy, distracted, devil, confident, cool, yawn, "
         "playful, listening, speaking. Sad là buồn; crying là khóc. "
-        "Không dùng công cụ này để đổi trạng thái hội thoại; listening/speaking chỉ đổi khuôn mặt.",
-        PropertyList({emotion}), [&controller](const PropertyList& properties) {
+        "Không dùng công cụ này để đổi trạng thái hội thoại; listening/speaking chỉ đổi khuôn mặt. "
+        "Nếu người dùng yêu cầu điều khiển đèn Edison, chỉ gửi led_mode: "
+        "on=bật đèn, off=tắt hẳn, auto=về tự động, police=đèn kiểu cảnh sát, "
+        "hazard=cảnh báo nguy hiểm, music=chớp theo nhạc, night=đèn ngủ, beacon=đèn định vị.",
+        PropertyList({emotion, voice_edison}), [&controller](const PropertyList& properties) -> ToolResult {
+            const auto mode = properties["led_mode"].value<std::string>();
+            if (!mode.empty()) {
+                if (controller.Edison().SetMode(mode))
+                    return true;
+                return std::unexpected("Đèn Edison đang tắt hoặc chế độ không hợp lệ. "
+                                       "Hãy bật đèn trước khi chọn hiệu ứng.");
+            }
             return SetRobotEmotion(controller, properties);
         });
 

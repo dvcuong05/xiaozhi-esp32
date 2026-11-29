@@ -1335,14 +1335,26 @@ void KyNangSoRobotDisplay::OnBootEvent(BootStage stage, const char* detail) {
     }
 }
 
+void KyNangSoRobotDisplay::SetMusicFrameCallback(
+    std::function<void(const AudioPlaybackFrame&)> callback) {
+    DisplayLockGuard lock(this);
+    if (lock)
+        music_frame_callback_ = std::move(callback);
+}
+
 void KyNangSoRobotDisplay::OnAudioPlaybackFrame(const AudioPlaybackFrame& frame) {
     DisplayLockGuard lock(this);
-    if (!lock || audio_visualizer_ == nullptr || boot_state_ != BootState::Finished) {
+    if (!lock || boot_state_ != BootState::Finished) {
         return;
     }
 
     const bool server_music =
         frame.source == AudioPlaybackSource::Conversation && music_session_.IsActive();
+    if (music_frame_callback_ &&
+        (server_music || (frame.source == AudioPlaybackSource::Media && !preserve_media_display_)))
+        music_frame_callback_(frame);
+    if (audio_visualizer_ == nullptr)
+        return;
     if (frame.source == AudioPlaybackSource::Conversation && !server_music) {
         conversation_active_ = true;
         audio_playback_active_ = false;

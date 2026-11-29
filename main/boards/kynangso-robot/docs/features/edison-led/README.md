@@ -13,7 +13,7 @@ GPIO47 theo biến thể ESP32‑S3 trước khi chọn driver.
 ## Sử dụng
 
 Trong **Dashboard → Biểu cảm robot → Gương mặt & cảm xúc**, bật
-**Hiệu ứng đèn Edison**. Mặc định tắt, lựa chọn được nhớ sau khi khởi động lại.
+**Bật đèn Edison**. Mặc định tắt, lựa chọn được nhớ sau khi khởi động lại.
 Khi tắt, hai ngõ ra về mức thấp và timer hiệu ứng dừng.
 
 | Tín hiệu | Hiệu ứng |
@@ -31,7 +31,28 @@ Khi tắt, hai ngõ ra về mức thấp và timer hiệu ứng dừng.
 `GET /api/edison` đọc trạng thái. `POST /api/edison` nhận JSON
 `{"enabled":true}` hoặc `{"enabled":false}`. MCP user-only
 `self.robot.edison` nhận `mode` là `on`, `off`, `warm`, `cool` hoặc
-`celebrate`. Chế độ thử hoạt động khi đèn đang bật.
+`celebrate`, cùng các chế độ dưới đây. Chế độ thử hoạt động khi đèn đang bật.
+
+## Điều khiển bằng giọng nói
+
+Trợ lý dùng trường `led_mode` trên công cụ `self.robot.set_emotion` hiện có
+để giữ nguyên số lượng công cụ hội thoại. Khi đèn đang tắt, bật bằng
+“Bật đèn Edison” (`on`) trước khi chọn chế độ. “Tắt hẳn đèn Edison” (`off`)
+tương đương bỏ chọn trên Dashboard. “Cho đèn về tự động” (`auto`) khôi phục
+tín hiệu trạng thái và biểu cảm.
+
+| Khẩu lệnh | Mã | Hiệu ứng |
+| --- | --- | --- |
+| Bật chế độ đèn cảnh sát | `police` | Vàng cam và xanh dương luân phiên trong 10 giây |
+| Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy trong 10 giây |
+| Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
+| Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |
+| Bật đèn định vị | `beacon` | Xanh dương nháy thưa trong 10 giây |
+
+Chế độ nhạc dùng khung PCM mà robot đã đưa cho hiển thị và tính mức âm lượng,
+không mở mic hoặc chạy bộ phân tích nhịp riêng. Hoạt động với các luồng nhạc
+có khung PCM qua đường này. Chế độ nhạc và đèn ngủ giữ đến khi đổi chế độ,
+tắt đèn hoặc khởi động lại. Chỉ trạng thái bật/tắt được lưu.
 
 Firmware dành LEDC timer 1 và kênh 1–2 cho đèn, riêng với đèn nền TFT
 và driver motor. Timer hiệu ứng chạy mỗi 50 ms khi bật, đọc trạng thái

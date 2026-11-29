@@ -174,6 +174,9 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     display_.ConfigureFace(face);
     drive_.ConfigureEmotionMotion(face.motion, face.intensity);
     edison_.Init();
+    display_.SetMusicFrameCallback([this](const AudioPlaybackFrame& frame) {
+        edison_.OnMusicFrame(frame);
+    });
     display_.SetBehaviorCallbacks(
         [this](bool speaking) { drive_.SetSpeaking(speaking); },
         [this](const char* emotion) {
@@ -226,6 +229,7 @@ RobotController::~RobotController() {
     time_service_->Stop();
     display_.SetUpcomingScheduleProvider({});
     display_.SetBehaviorCallbacks({}, {});
+    display_.SetMusicFrameCallback({});
     drive_.ConfigureEmotionMotion(false, 60);
 }
 

@@ -2,6 +2,7 @@
 
 #include "application.h"
 #include "config.h"
+#include "display/tft/robot_spectrum.h"
 #include "settings.h"
 
 #include <driver/ledc.h>
@@ -83,6 +84,8 @@ bool RobotEdison::Enable(bool enabled) {
         Output(0, 0);
     }
     effect_end_ = 0;
+    mode_ = Mode::Auto;
+    mode_end_ = 0;
     enabled_ = enabled;
     Settings settings("edison", true);
     settings.SetBool("enabled", enabled);
@@ -94,9 +97,46 @@ bool RobotEdison::Enabled() {
     return enabled_;
 }
 
+bool RobotEdison::SetMode(std::string_view mode) {
+    if (mode == "on" || mode == "off")
+        return Enable(mode == "on");
+    if (mode == "warm") return Play(Effect::Warm);
+    if (mode == "cool") return Play(Effect::Cool);
+    if (mode == "celebrate") return Play(Effect::Celebrate);
+    Mode next;
+    if (mode == "auto") next = Mode::Auto;
+    else if (mode == "police") next = Mode::Police;
+    else if (mode == "hazard") next = Mode::Hazard;
+    else if (mode == "music") next = Mode::Music;
+    else if (mode == "night") next = Mode::Night;
+    else if (mode == "beacon") next = Mode::Beacon;
+    else return false;
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!enabled_)
+        return false;
+    mode_ = next;
+    effect_end_ = 0;
+    mode_start_ = esp_timer_get_time();
+    mode_end_ = next == Mode::Police || next == Mode::Hazard || next == Mode::Beacon
+                    ? mode_start_ + 10000000 : 0;
+    music_frame_at_ = 0;
+    music_level_ = 0;
+    return true;
+}
+
+void RobotEdison::OnMusicFrame(const AudioPlaybackFrame& frame) {
+    std::unique_lock<std::mutex> lock(mutex_, std::try_to_lock);
+    if (!lock || !enabled_ || mode_ != Mode::Music)
+        return;
+    music_level_ = RobotSpectrum::SpeechLevel(frame);
+    music_frame_at_ = esp_timer_get_time();
+}
+
 bool RobotEdison::Play(Effect effect) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!enabled_)
+        return false;
+    if (effect != Effect::Stop && mode_ != Mode::Auto)
         return false;
     const int64_t now = esp_timer_get_time();
     if (now >= effect_end_ || effect_ != effect)
@@ -117,6 +157,10 @@ void RobotEdison::Tick(void* context) {
 
 void RobotEdison::Render() {
     const int64_t now = esp_timer_get_time();
+    if (mode_end_ && now >= mode_end_) {
+        mode_ = Mode::Auto;
+        mode_end_ = 0;
+    }
     if (now < effect_end_) {
         const bool pulse = ((now - effect_start_) / 140000) % 2 == 0;
         switch (effect_) {
@@ -127,6 +171,21 @@ void RobotEdison::Render() {
             case Effect::Right: return Output(0, pulse ? 110 : 0);
             case Effect::Stop: return Output(pulse ? 104 : 0, pulse ? 104 : 0);
         }
+    }
+    const int64_t elapsed = (now - mode_start_) / 1000;
+    switch (mode_) {
+        case Mode::Police: {
+            const bool warm = (elapsed / 250) % 2 == 0;
+            return Output(warm ? 110 : 0, warm ? 0 : 110);
+        }
+        case Mode::Hazard: return Output(elapsed % 700 < 250 ? 125 : 0, 0);
+        case Mode::Beacon: return Output(0, elapsed % 1200 < 180 ? 105 : 0);
+        case Mode::Music: {
+            const int level = now - music_frame_at_ < 200000 ? music_level_ : 0;
+            return Output(level / 3, level / 2);
+        }
+        case Mode::Night: return Output(8, 0);
+        case Mode::Auto: break;
     }
     const int64_t ms = now / 1000;
     switch (Application::GetInstance().GetDeviceState()) {

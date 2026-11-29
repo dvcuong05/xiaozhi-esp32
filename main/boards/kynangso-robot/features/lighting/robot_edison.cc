@@ -124,6 +124,7 @@ bool RobotEdison::SetMode(std::string_view mode) {
     Mode next;
     if (mode == "auto") next = Mode::Auto;
     else if (mode == "police") next = Mode::Police;
+    else if (mode == "burst") next = Mode::Burst;
     else if (mode == "hazard") next = Mode::Hazard;
     else if (mode == "music") next = Mode::Music;
     else if (mode == "night") next = Mode::Night;
@@ -195,6 +196,12 @@ void RobotEdison::Render() {
         case Mode::Police: {
             const bool warm = (elapsed / 250) % 2 == 0;
             return Output(warm ? 110 : 0, warm ? 0 : 110);
+        }
+        case Mode::Burst: {
+            // Three 100 ms flashes, followed by a longer dark interval.
+            const auto phase = elapsed % 1100;
+            const int duty = phase < 500 && phase % 200 < 100 ? 105 : 0;
+            return Output(duty, duty);
         }
         case Mode::Hazard: return Output(elapsed % 700 < 250 ? 125 : 0, 0);
         case Mode::Beacon: return Output(0, elapsed % 1200 < 180 ? 105 : 0);

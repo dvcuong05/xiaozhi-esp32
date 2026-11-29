@@ -36,7 +36,7 @@ private:
     esp_timer_handle_t timer_ = nullptr;
     Config config_;
     bool pwm_ready_ = false;
-    enum class Mode { Auto, Police, Hazard, Music, Night, Beacon };
+    enum class Mode { Auto, Police, Burst, Hazard, Music, Night, Beacon };
     Mode mode_ = Mode::Auto;
     int64_t mode_start_ = 0;
     int64_t mode_end_ = 0;

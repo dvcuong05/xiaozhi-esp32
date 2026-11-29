@@ -49,6 +49,7 @@ tín hiệu trạng thái và biểu cảm.
 | Khẩu lệnh | Mã | Hiệu ứng |
 | --- | --- | --- |
 | Bật chế độ đèn cảnh sát | `police` | Vàng cam và xanh dương luân phiên trong 10 giây |
+| Cho đèn chớp nhanh theo cụm | `burst` | Hai đèn chớp đồng thời ba lần, nghỉ 600 ms rồi lặp |
 | Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy trong 10 giây |
 | Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
 | Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |
@@ -56,7 +57,7 @@ tín hiệu trạng thái và biểu cảm.
 
 Chế độ nhạc dùng khung PCM mà robot đã đưa cho hiển thị và tính mức âm lượng,
 không mở mic hoặc chạy bộ phân tích nhịp riêng. Hoạt động với các luồng nhạc
-có khung PCM qua đường này. Chế độ nhạc và đèn ngủ giữ đến khi đổi chế độ,
+có khung PCM qua đường này. Chế độ chớp theo cụm, nhạc và đèn ngủ giữ đến khi đổi chế độ,
 tắt đèn hoặc khởi động lại. Chỉ trạng thái bật/tắt được lưu.
 
 Firmware dành LEDC timer 1 và kênh 1–2 cho đèn, riêng với đèn nền TFT

@@ -41,6 +41,9 @@ void RobotEdison::Init() {
     Settings settings("edison");
     config_.warm_enabled = settings.GetBool("warm_enabled", true);
     config_.cool_enabled = settings.GetBool("cool_enabled", true);
+    const int saved_mode = settings.GetInt("mode", static_cast<int>(Mode::Auto));
+    if (saved_mode >= static_cast<int>(Mode::Auto) && saved_mode <= static_cast<int>(Mode::Beacon))
+        mode_ = static_cast<Mode>(saved_mode);
     if (settings.GetBool("enabled"))
         Enable(true);
 }
@@ -86,8 +89,9 @@ bool RobotEdison::Enable(bool enabled) {
         Output(0, 0);
     }
     effect_end_ = 0;
-    mode_ = Mode::Auto;
-    mode_end_ = 0;
+    mode_start_ = esp_timer_get_time();
+    music_frame_at_ = 0;
+    music_level_ = 0;
     config_.enabled = enabled;
     Settings settings("edison", true);
     settings.SetBool("enabled", enabled);
@@ -133,11 +137,13 @@ bool RobotEdison::SetMode(std::string_view mode) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!config_.enabled)
         return false;
-    mode_ = next;
+    if (mode_ != next) {
+        Settings settings("edison", true);
+        settings.SetInt("mode", static_cast<int>(next));
+        mode_ = next;
+    }
     effect_end_ = 0;
     mode_start_ = esp_timer_get_time();
-    mode_end_ = next == Mode::Police || next == Mode::Hazard || next == Mode::Beacon
-                    ? mode_start_ + 10000000 : 0;
     music_frame_at_ = 0;
     music_level_ = 0;
     return true;
@@ -176,10 +182,6 @@ void RobotEdison::Tick(void* context) {
 
 void RobotEdison::Render() {
     const int64_t now = esp_timer_get_time();
-    if (mode_end_ && now >= mode_end_) {
-        mode_ = Mode::Auto;
-        mode_end_ = 0;
-    }
     if (now < effect_end_) {
         const bool pulse = ((now - effect_start_) / 140000) % 2 == 0;
         switch (effect_) {

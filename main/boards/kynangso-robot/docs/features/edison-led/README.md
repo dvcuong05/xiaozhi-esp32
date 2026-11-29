@@ -48,12 +48,12 @@ tín hiệu trạng thái và biểu cảm.
 
 | Khẩu lệnh | Mã | Hiệu ứng |
 | --- | --- | --- |
-| Bật chế độ cảnh sát 1 | `police` | Vàng cam và xanh dương luân phiên trong 10 giây |
+| Bật chế độ cảnh sát 1 | `police` | Vàng cam và xanh dương chớp luân phiên |
 | Bật chế độ cảnh sát 2 | `burst` | Hai đèn chớp đồng thời ba lần, nghỉ 600 ms rồi lặp |
-| Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy trong 10 giây |
+| Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy theo chu kỳ |
 | Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
 | Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |
-| Bật đèn định vị | `beacon` | Xanh dương nháy thưa trong 10 giây |
+| Bật đèn định vị | `beacon` | Xanh dương nháy thưa |
 
 Trong bảng **Khẩu lệnh và hiệu ứng đèn**, bấm **Phát thử** để chạy chế độ ngay
 trên robot. Bấm **Về tự động** để kết thúc. API nhận riêng trường
@@ -61,8 +61,9 @@ trên robot. Bấm **Về tự động** để kết thúc. API nhận riêng tr
 
 Chế độ nhạc dùng khung PCM mà robot đã đưa cho hiển thị và tính mức âm lượng,
 không mở mic hoặc chạy bộ phân tích nhịp riêng. Hoạt động với các luồng nhạc
-có khung PCM qua đường này. Chế độ chớp theo cụm, nhạc và đèn ngủ giữ đến khi đổi chế độ,
-tắt đèn hoặc khởi động lại. Chỉ trạng thái bật/tắt được lưu.
+có khung PCM qua đường này. Chế độ đã chọn được lưu và giữ đến khi chọn chế độ
+khác. Tắt công tắc tổng sẽ dừng hiệu ứng, bật lại sẽ chạy tiếp chế độ đã lưu.
+Sau khi khởi động lại, robot dùng chế độ đã lưu nếu công tắc tổng đang bật.
 
 Firmware dành LEDC timer 1 và kênh 1–2 cho đèn, riêng với đèn nền TFT
 và driver motor. Timer hiệu ứng chạy mỗi 50 ms khi bật, đọc trạng thái

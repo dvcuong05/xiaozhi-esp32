@@ -36,10 +36,10 @@ private:
     esp_timer_handle_t timer_ = nullptr;
     Config config_;
     bool pwm_ready_ = false;
-    enum class Mode { Auto, Police, Burst, Hazard, Music, Night, Beacon };
+    // Persisted in NVS. Keep numeric values stable.
+    enum class Mode { Auto = 0, Police = 1, Burst = 2, Hazard = 3, Music = 4, Night = 5, Beacon = 6 };
     Mode mode_ = Mode::Auto;
     int64_t mode_start_ = 0;
-    int64_t mode_end_ = 0;
     int64_t music_frame_at_ = 0;
     int music_level_ = 0;
     Effect effect_ = Effect::Warm;

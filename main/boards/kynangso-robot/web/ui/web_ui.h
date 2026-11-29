@@ -144,17 +144,17 @@ static constexpr char kIndexHtml[] =
                             <summary>Khẩu lệnh và hiệu ứng đèn</summary>
                             <p>Bật công tắc tổng hoặc nói “Bật đèn Edison” trước khi chọn hiệu ứng. Chỉ những màu đang bật mới tham gia.</p>
                             <dl>
-                                <dt>“Bật chế độ cảnh sát 1”</dt><dd class="edison-action"><span>Luân phiên vàng cam và xanh dương trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="police" aria-label="Phát thử Cảnh sát 1" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật chế độ cảnh sát 1”</dt><dd class="edison-action"><span>Luân phiên vàng cam và xanh dương.</span><button type="button" class="secondary" data-edison-mode="police" aria-label="Phát thử Cảnh sát 1" disabled>▶ Phát thử</button></dd>
                                 <dt>“Bật chế độ cảnh sát 2”</dt><dd class="edison-action"><span>Chớp cụm 3 lần, nghỉ 600 ms rồi lặp.</span><button type="button" class="secondary" data-edison-mode="burst" aria-label="Phát thử Cảnh sát 2" disabled>▶ Phát thử</button></dd>
-                                <dt>“Bật đèn cảnh báo nguy hiểm”</dt><dd class="edison-action"><span>Vàng cam chớp trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="hazard" aria-label="Phát thử Cảnh báo nguy hiểm" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật đèn cảnh báo nguy hiểm”</dt><dd class="edison-action"><span>Vàng cam chớp theo chu kỳ.</span><button type="button" class="secondary" data-edison-mode="hazard" aria-label="Phát thử Cảnh báo nguy hiểm" disabled>▶ Phát thử</button></dd>
                                 <dt>“Cho đèn chớp theo nhạc”</dt><dd class="edison-action"><span>Độ sáng theo âm lượng. Phát nhạc để thấy hiệu ứng.</span><button type="button" class="secondary" data-edison-mode="music" aria-label="Phát thử đèn theo nhạc" disabled>▶ Phát thử</button></dd>
                                 <dt>“Bật đèn ngủ”</dt><dd class="edison-action"><span>Vàng cam sáng nhẹ liên tục.</span><button type="button" class="secondary" data-edison-mode="night" aria-label="Phát thử Đèn ngủ" disabled>▶ Phát thử</button></dd>
-                                <dt>“Bật đèn định vị”</dt><dd class="edison-action"><span>Xanh dương chớp thưa trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="beacon" aria-label="Phát thử Đèn định vị" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật đèn định vị”</dt><dd class="edison-action"><span>Xanh dương chớp thưa.</span><button type="button" class="secondary" data-edison-mode="beacon" aria-label="Phát thử Đèn định vị" disabled>▶ Phát thử</button></dd>
                                 <dt>“Cho đèn về tự động”</dt><dd class="edison-action"><span>Dừng hiệu ứng đang thử và trở về đèn trạng thái.</span><button type="button" class="secondary" data-edison-mode="auto" disabled>Về tự động</button></dd>
                                 <dt>“Tắt đèn vàng cam” hoặc “Tắt đèn xanh dương”</dt><dd>Tắt riêng màu được gọi. Nói “Bật lại đèn…” để cho màu đó tham gia hiệu ứng.</dd>
                                 <dt>“Tắt cả hai đèn Edison”</dt><dd>Tắt công tắc tổng và dừng mọi hiệu ứng.</dd>
                             </dl>
-                            <p>Cảnh sát 2, theo nhạc và đèn ngủ duy trì đến khi bạn đổi chế độ, tắt đèn hoặc khởi động lại.</p>
+                            <p>Robot nhớ chế độ đã chọn. Bấm Về tự động để quay lại đèn trạng thái, hoặc tắt công tắc tổng để dừng đèn.</p>
                             <div id="edisonPreviewStatus" class="statusline" role="status"></div>
                         </details>
                     </section>

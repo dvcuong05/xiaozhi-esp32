@@ -303,6 +303,8 @@ private:
         Application::GetInstance().Schedule([this]() {
             if (controller_ && controller_->TimeService().DismissAlert())
                 return;
+            if (controller_)
+                controller_->Edison().Play(kynangso::RobotEdison::Effect::Celebrate);
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateNotifying) {
                 const auto playback = app.GetLocalMediaPlaybackStatus();
@@ -391,8 +393,10 @@ private:
         if (drive_ != nullptr) {
             drive_->Stop();
         }
-        if (controller_)
+        if (controller_) {
+            controller_->Edison().Play(kynangso::RobotEdison::Effect::Stop);
             controller_->HandleBluetoothButton(2);
+        }
     }
 
     void SetSdPlaylist(const std::shared_ptr<SdMusicPlaylistSession>& playlist) {

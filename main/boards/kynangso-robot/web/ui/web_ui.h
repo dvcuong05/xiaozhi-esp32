@@ -112,6 +112,7 @@ static constexpr char kIndexHtml[] =
                         <details class="advanced"><summary>Chuyển động theo cảm xúc · tùy chọn</summary><div class="advanced-body"><label class="check"><input id="faceMotion" type="checkbox"> Cho phép robot cử động khi đang nói</label><div class="row" style="margin-top:10px"><button class="primary" onclick="setEmotionMotion(true)">Bật chuyển động</button><button class="ghost" onclick="setEmotionMotion(false)">Tắt chuyển động</button></div><div class="field" style="margin-top:12px"><label for="faceIntensity">Cường độ chuyển động: <span id="faceIntensityValue">60</span>%</label><input id="faceIntensity" class="range" type="range" min="20" max="100" value="60" oninput="$('faceIntensityValue').textContent=this.value"></div><p class="mini-note">Lệnh điều khiển tay luôn được ưu tiên. Chưa có cảm biến chống rơi; hãy kê bánh xe khỏi mặt bàn khi thử.</p><div class="divider"></div><p>Chạy thử từng preset; dùng cường độ đã lưu.</p><div class="modes"><button onclick="previewEmotion(0)">Lắc lư</button><button onclick="previewEmotion(1)">Xoay vòng</button><button onclick="previewEmotion(2)">Lùi và lắc</button><button onclick="previewEmotion(3)">Giật mình</button><button onclick="previewEmotion(4)">Buồn</button><button onclick="previewEmotion(5)">Suy nghĩ</button><button onclick="previewEmotion(6)">Ngủ gật</button><button onclick="previewEmotion(7)">Tự tin</button></div><button class="danger" onclick="stopEmotionMotion()">Dừng robot</button></div></details>
                         <div class="row" style="margin-top:14px"><button class="primary" onclick="saveFace()">Lưu & áp dụng</button></div>
                     </fieldset><div id="faceStatus" class="statusline">Đang tải cấu hình…</div>
+                    <div class="row"><label class="check"><input id="edisonEnabled" type="checkbox" disabled onchange="saveEdison()"> Hiệu ứng đèn Edison</label><span id="edisonStatus" class="statusline"></span></div>
                 </article>
             </div>
         </section>
@@ -228,6 +229,7 @@ static constexpr char kIndexHtml[] =
         try{const d=await json('/api/extensions');const btSupported=d.bluetooth_supported!==false;$('extBluetooth').disabled=!btSupported;$('extBluetooth').checked=btSupported&&d.bluetooth;$('extOled').checked=d.oled;$('extTouch').checked=d.touch;if(!btSupported)say('extStatus','Bluetooth D1 Mini chưa được bật trong firmware; công tắc được khóa an toàn.')}catch(e){say('extStatus',e.message)}
         loadVolume();
         loadFace();
+        loadEdison();
         loadInfoShuttle();
         try{const d=await json('/api/config');$('steps').value=d.steps;$('delay').value=d.delay_ms;$('swap_motor_channels').checked=!!d.swap_motor_channels;$('left_inv').checked=!!d.left_inverted;$('right_inv').checked=!!d.right_inverted;$('left_power').value=d.left_power??100;$('right_power').value=d.right_power??100;const motion=updateMotionLimit();if(motion&&motion.limited)say('motorStatus','Cấu hình cũ vượt 10 giây; đã giới hạn độ dài trên trang. Lưu cấu hình để ghi lại giá trị an toàn.')}catch(e){say('motorStatus',e.message)}
         try{const d=await json('/api/oled_config');$('oled_addr').value=d.addr;$('oled_sda').value=d.sda;$('oled_scl').value=d.scl;$('oled_width').value=d.width;$('oled_height').value=d.height;$('oled_rotation').value=d.rotation;$('oled_text').value=d.text||'';$('oled_speed').value=d.speed||2;$('oled_font').value=d.font_size||0;$('oled_contrast').value=d.contrast??255;$('contrastValue').textContent=$('oled_contrast').value;$('oled_invert').checked=!!d.invert;chooseMode(Number(d.mode||0));showOledConnection(d)}catch(e){say('oledStatus',e.message)}
@@ -252,6 +254,31 @@ static constexpr char kIndexHtml[] =
         }
     }
     const joystick = $('joystick');
+    async function loadEdison() {
+        try {
+            $('edisonEnabled').checked = (await json('/api/edison')).enabled;
+            $('edisonEnabled').disabled = false;
+        } catch (error) {
+            say('edisonStatus', error.message);
+        }
+    }
+    async function saveEdison() {
+        const toggle = $('edisonEnabled');
+        toggle.disabled = true;
+        try {
+            const result = await json('/api/edison', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({enabled:toggle.checked})
+            });
+            toggle.checked = result.enabled;
+            say('edisonStatus', result.enabled ? 'Đã bật.' : 'Đã tắt.', true);
+        } catch (error) {
+            toggle.checked = !toggle.checked;
+            say('edisonStatus', error.message);
+        } finally {
+            toggle.disabled = false;
+        }
+    }
     const joystickStick = $('joystickStick');
     let joystickPointer = null, joystickTimer = 0, joystickSocket = null;
     let joystickX = 0, joystickY = 0;

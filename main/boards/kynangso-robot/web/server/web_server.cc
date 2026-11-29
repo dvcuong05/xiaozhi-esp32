@@ -592,6 +592,8 @@ bool WebServer::Start(int port) {
         {"/api/tft_config", HTTP_GET, ApiTftConfigHandler, this},
         {"/api/tft_config", HTTP_POST, ApiTftConfigHandler, this},
         {"/api/face_config", HTTP_GET, ApiFaceConfigHandler, this},
+        {"/api/edison", HTTP_GET, EdisonHandler, this},
+        {"/api/edison", HTTP_POST, EdisonHandler, this},
         {"/api/face_themes", HTTP_GET, ApiFaceThemesHandler, this},
         {"/api/face_themes", HTTP_POST, ApiFaceThemesHandler, this},
         {"/api/face_themes/normalizer.js", HTTP_GET, ApiFaceThemeNormalizerHandler, this},
@@ -678,6 +680,24 @@ void WebServer::Stop() {
         server_ = nullptr;
         ESP_LOGI(TAG, "HTTP server da dung");
     }
+}
+
+esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
+    auto& edison = GetServer(req)->controller_.Edison();
+    if (req->method == HTTP_POST) {
+        std::unique_ptr<cJSON, decltype(&cJSON_Delete)> body(ParseBody(req), cJSON_Delete);
+        if (!body)
+            return ESP_FAIL;
+        const auto* enabled = cJSON_GetObjectItemCaseSensitive(body.get(), "enabled");
+        if (!cJSON_IsBool(enabled))
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid LED setting");
+        if (!edison.Enable(cJSON_IsTrue(enabled)))
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "LED unavailable");
+    }
+    auto* response = cJSON_CreateObject();
+    if (response)
+        cJSON_AddBoolToObject(response, "enabled", edison.Enabled());
+    return SendJson(req, response);
 }
 
 esp_err_t WebServer::RootHandler(httpd_req_t* req) {

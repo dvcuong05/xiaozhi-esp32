@@ -173,6 +173,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     const auto face = settings_.LoadFace();
     display_.ConfigureFace(face);
     drive_.ConfigureEmotionMotion(face.motion, face.intensity);
+    edison_.Init();
     display_.SetBehaviorCallbacks(
         [this](bool speaking) { drive_.SetSpeaking(speaking); },
         [this](const char* emotion) {
@@ -194,6 +195,12 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             else if (name == "confident" || name == "cool")
                 preset = 7;
             drive_.PlayEmotion(preset);
+            if (preset != 0 || name == "happy" || name == "love") {
+                edison_.Play(preset == 4 || preset == 5 || preset == 6
+                                 ? RobotEdison::Effect::Cool
+                                 : preset == 2 ? RobotEdison::Effect::Warm
+                                               : RobotEdison::Effect::Celebrate);
+            }
         });
     display_.SetFaceGifRequestCallback([this](const char* expression) {
         if (face_themes_)
@@ -498,7 +505,20 @@ bool RobotController::Move(RobotDrive::Direction direction, int steps, int delay
     return drive_.Move(direction, steps, delay_ms);
 }
 bool RobotController::Step(int steps, int delay_ms) { return drive_.Step(steps, delay_ms); }
-void RobotController::Stop() { drive_.Stop(); }
+bool RobotController::DriveJoystick(int x, int y) {
+    if (!drive_.DriveJoystick(x, y))
+        return false;
+    if (x < -35)
+        edison_.Play(RobotEdison::Effect::Right);
+    else if (x > 35)
+        edison_.Play(RobotEdison::Effect::Left);
+    return true;
+}
+
+void RobotController::Stop() {
+    drive_.Stop();
+    edison_.Play(RobotEdison::Effect::Stop);
+}
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {
     return drive_.StartRoutine(routine);
 }

@@ -36,6 +36,7 @@ public:
 
 private:
     static esp_err_t RootHandler(httpd_req_t* req);
+    static esp_err_t EdisonHandler(httpd_req_t* req);
     static esp_err_t TimePageHandler(httpd_req_t* req);
     static esp_err_t TimeApiHandler(httpd_req_t* req);
     static esp_err_t ApiNotifyHandler(httpd_req_t* req);

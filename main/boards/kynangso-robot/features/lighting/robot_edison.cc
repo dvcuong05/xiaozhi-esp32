@@ -1,0 +1,152 @@
+#include "features/lighting/robot_edison.h"
+
+#include "application.h"
+#include "config.h"
+#include "settings.h"
+
+#include <driver/ledc.h>
+
+namespace kynangso {
+namespace {
+constexpr auto kMode = LEDC_LOW_SPEED_MODE;
+constexpr auto kTimer = LEDC_TIMER_1;
+constexpr ledc_channel_t kChannels[] = {LEDC_CHANNEL_1, LEDC_CHANNEL_2};
+constexpr gpio_num_t kPins[] = {EDISON_WARM_GPIO, EDISON_COOL_GPIO};
+constexpr int64_t kTickUs = 50000;
+constexpr int64_t kEffectUs = 650000;
+
+int Breathe(int64_t ms, int period, int peak) {
+    const int phase = ms % period;
+    const int ramp = phase < period / 2 ? phase : period - phase;
+    return ramp * peak / (period / 2);
+}
+}  // namespace
+
+RobotEdison::~RobotEdison() {
+    if (timer_) {
+        esp_timer_stop(timer_);
+        esp_timer_delete(timer_);
+    }
+    if (pwm_ready_)
+        Output(0, 0);
+}
+
+void RobotEdison::Init() {
+    for (auto pin : kPins) {
+        gpio_set_level(pin, 0);
+        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
+        gpio_set_level(pin, 0);
+    }
+    Settings settings("edison");
+    if (settings.GetBool("enabled"))
+        Enable(true);
+}
+
+bool RobotEdison::Enable(bool enabled) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (enabled_ == enabled)
+        return true;
+    if (enabled) {
+        if (!pwm_ready_) {
+            ledc_timer_config_t timer{};
+            timer.speed_mode = kMode;
+            timer.timer_num = kTimer;
+            timer.duty_resolution = LEDC_TIMER_8_BIT;
+            timer.freq_hz = 1000;
+            timer.clk_cfg = LEDC_AUTO_CLK;
+            if (ledc_timer_config(&timer) != ESP_OK)
+                return false;
+            for (int i = 0; i < 2; ++i) {
+                ledc_channel_config_t channel{};
+                channel.gpio_num = kPins[i];
+                channel.speed_mode = kMode;
+                channel.channel = kChannels[i];
+                channel.timer_sel = kTimer;
+                if (ledc_channel_config(&channel) != ESP_OK)
+                    return false;
+            }
+            pwm_ready_ = true;
+        }
+        if (!timer_) {
+            esp_timer_create_args_t args{};
+            args.callback = Tick;
+            args.arg = this;
+            args.name = "edison";
+            args.skip_unhandled_events = true;
+            if (esp_timer_create(&args, &timer_) != ESP_OK)
+                return false;
+        }
+        if (esp_timer_start_periodic(timer_, kTickUs) != ESP_OK)
+            return false;
+    } else {
+        esp_timer_stop(timer_);
+        Output(0, 0);
+    }
+    effect_end_ = 0;
+    enabled_ = enabled;
+    Settings settings("edison", true);
+    settings.SetBool("enabled", enabled);
+    return true;
+}
+
+bool RobotEdison::Enabled() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return enabled_;
+}
+
+bool RobotEdison::Play(Effect effect) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!enabled_)
+        return false;
+    const int64_t now = esp_timer_get_time();
+    if (now >= effect_end_ || effect_ != effect)
+        effect_start_ = now;
+    effect_ = effect;
+    effect_end_ = now + kEffectUs;
+    return true;
+}
+
+void RobotEdison::Tick(void* context) {
+    auto* led = static_cast<RobotEdison*>(context);
+    if (led->mutex_.try_lock()) {
+        if (led->enabled_)
+            led->Render();
+        led->mutex_.unlock();
+    }
+}
+
+void RobotEdison::Render() {
+    const int64_t now = esp_timer_get_time();
+    if (now < effect_end_) {
+        const bool pulse = ((now - effect_start_) / 140000) % 2 == 0;
+        switch (effect_) {
+            case Effect::Warm: return Output(pulse ? 108 : 0, 0);
+            case Effect::Cool: return Output(0, pulse ? 108 : 0);
+            case Effect::Celebrate: return Output(pulse ? 104 : 0, pulse ? 0 : 104);
+            case Effect::Left: return Output(pulse ? 110 : 0, 0);
+            case Effect::Right: return Output(0, pulse ? 110 : 0);
+            case Effect::Stop: return Output(pulse ? 104 : 0, pulse ? 104 : 0);
+        }
+    }
+    const int64_t ms = now / 1000;
+    switch (Application::GetInstance().GetDeviceState()) {
+        case kDeviceStateStarting:
+        case kDeviceStateWifiConfiguring:
+        case kDeviceStateConnecting: return Output(Breathe(ms, 1200, 90), 0);
+        case kDeviceStateListening: return Output(0, Breathe(ms, 1400, 105));
+        case kDeviceStateSpeaking: return Output(Breathe(ms, 800, 100), 12);
+        case kDeviceStateFatalError: return Output((ms / 300) % 2 ? 115 : 0, 0);
+        case kDeviceStateIdle: return Output(Breathe(ms, 3000, 25), 0);
+        default: return Output(0, 0);
+    }
+}
+
+void RobotEdison::Output(int warm, int cool) {
+    if (warm_ == warm && cool_ == cool)
+        return;
+    warm_ = warm;
+    cool_ = cool;
+    ledc_set_duty_and_update(kMode, kChannels[0], warm, 0);
+    ledc_set_duty_and_update(kMode, kChannels[1], cool, 0);
+}
+}  // namespace kynangso

@@ -5,6 +5,7 @@
 #include "features/bluetooth/bluetooth_service.h"
 #include "features/face/face_theme_service.h"
 #include "features/motion/robot_drive.h"
+#include "features/lighting/robot_edison.h"
 #include "features/market/market_bulletin.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
@@ -70,7 +71,8 @@ public:
     bool ConfigureMotor(const MotorConfig& config);
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);
     bool Step(int steps, int delay_ms = 0);
-    bool DriveJoystick(int x, int y) { return drive_.DriveJoystick(x, y); }
+    bool DriveJoystick(int x, int y);
+    RobotEdison& Edison() { return edison_; }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
     bool IsRoutineRunning() const;
@@ -105,6 +107,7 @@ public:
     std::expected<std::string, std::string> ConsumeWebPrompt();
 
 private:
+    RobotEdison edison_;
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};
     std::thread weather_worker_;

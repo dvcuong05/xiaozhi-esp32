@@ -494,6 +494,22 @@ static ToolResult StopListening(const PropertyList&) {
 
 void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     auto& mcp = McpServer::GetInstance();
+    Property edison_mode("mode", kPropertyTypeString);
+    edison_mode.SetMaxLength(8);
+    mcp.AddUserOnlyTool(
+        "self.robot.edison", "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
+                            "mode: on, off, warm, cool, celebrate.",
+        PropertyList({edison_mode}), [&controller](const PropertyList& properties) -> ToolResult {
+            auto& edison = controller.Edison();
+            const auto mode = properties["mode"].value<std::string>();
+            if (mode == "on" || mode == "off")
+                return edison.Enable(mode == "on");
+            using Effect = kynangso::RobotEdison::Effect;
+            if (mode == "warm") return edison.Play(Effect::Warm);
+            if (mode == "cool") return edison.Play(Effect::Cool);
+            if (mode == "celebrate") return edison.Play(Effect::Celebrate);
+            return false;
+        });
     Property theme_action("action", kPropertyTypeString, std::string("status"));
     theme_action.SetMaxLength(16);
     Property theme_id("id", kPropertyTypeString, std::string{});

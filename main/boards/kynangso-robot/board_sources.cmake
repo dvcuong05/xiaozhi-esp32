@@ -27,6 +27,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/features/live_tv/robot_tv_controller.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/media/robot_music_session.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/motion/robot_drive.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/features/lighting/robot_edison.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/payment/robot_qr_code.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/storage/sd_storage.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/time/robot_time_service.cc"

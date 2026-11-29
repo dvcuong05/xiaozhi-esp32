@@ -27,7 +27,9 @@
 #define AUDIO_I2S_SPK_GPIO_LRCK GPIO_NUM_16
 
 // Button pins
-// External Edison LED wiring reserves GPIO19 (USB D-); no LED driver is enabled.
+// Edison sides viewed from the front. GPIO19 shares native USB D-; use UART.
+#define EDISON_WARM_GPIO        GPIO_NUM_19
+#define EDISON_COOL_GPIO        GPIO_NUM_47
 #define BUILTIN_LED_GPIO        GPIO_NUM_NC  // GPIO48 is assigned to microSD CS.
 #define BOOT_BUTTON_GPIO        GPIO_NUM_0
 #define VOLUME_UP_BUTTON_GPIO   GPIO_NUM_NC

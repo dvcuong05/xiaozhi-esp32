@@ -761,8 +761,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "Nếu người dùng yêu cầu điều khiển đèn Edison, chỉ gửi led_mode: "
         "on=bật công tắc tổng, off=tắt cả hai đèn, "
         "warm_on/warm_off=bật/tắt riêng đèn vàng cam, cool_on/cool_off=bật/tắt riêng đèn xanh dương, "
-        "auto=về tự động, police=đèn kiểu cảnh sát hai màu luân phiên, "
-        "burst=chớp nhanh theo cụm ba lần, nghỉ một nhịp rồi lặp liên tục, "
+        "auto=về tự động, police=Cảnh sát 1 hoặc đèn cảnh sát luân phiên hai màu, "
+        "burst=Cảnh sát 2 hoặc chớp nhanh theo cụm ba lần, nghỉ rồi lặp liên tục, "
         "hazard=cảnh báo nguy hiểm, music=chớp theo nhạc, night=đèn ngủ, beacon=đèn định vị.",
         PropertyList({emotion, voice_edison}), [&controller](const PropertyList& properties) -> ToolResult {
             const auto mode = properties["led_mode"].value<std::string>();

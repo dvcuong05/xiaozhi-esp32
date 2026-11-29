@@ -48,12 +48,16 @@ tín hiệu trạng thái và biểu cảm.
 
 | Khẩu lệnh | Mã | Hiệu ứng |
 | --- | --- | --- |
-| Bật chế độ đèn cảnh sát | `police` | Vàng cam và xanh dương luân phiên trong 10 giây |
-| Cho đèn chớp nhanh theo cụm | `burst` | Hai đèn chớp đồng thời ba lần, nghỉ 600 ms rồi lặp |
+| Bật chế độ cảnh sát 1 | `police` | Vàng cam và xanh dương luân phiên trong 10 giây |
+| Bật chế độ cảnh sát 2 | `burst` | Hai đèn chớp đồng thời ba lần, nghỉ 600 ms rồi lặp |
 | Bật đèn cảnh báo nguy hiểm | `hazard` | Vàng cam nháy trong 10 giây |
 | Cho đèn chớp theo nhạc | `music` | Độ sáng theo mức tín hiệu PCM đang phát, tắt ánh sáng khi không còn khung nhạc |
 | Bật đèn ngủ | `night` | Vàng cam sáng nhẹ |
 | Bật đèn định vị | `beacon` | Xanh dương nháy thưa trong 10 giây |
+
+Trong bảng **Khẩu lệnh và hiệu ứng đèn**, bấm **Phát thử** để chạy chế độ ngay
+trên robot. Bấm **Về tự động** để kết thúc. API nhận riêng trường
+`mode`, ví dụ `{"mode":"burst"}`.
 
 Chế độ nhạc dùng khung PCM mà robot đã đưa cho hiển thị và tính mức âm lượng,
 không mở mic hoặc chạy bộ phân tích nhịp riêng. Hoạt động với các luồng nhạc

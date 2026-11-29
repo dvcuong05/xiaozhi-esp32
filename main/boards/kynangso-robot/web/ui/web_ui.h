@@ -78,6 +78,8 @@ static constexpr char kIndexHtml[] =
 .edison-help summary{cursor:pointer;color:#ffc36e;font-weight:600}
 .edison-help dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:10px 0;font-size:.85rem}
 .edison-help dd{margin:0;color:var(--muted)}.edison-help p{margin:8px 0;color:var(--muted);font-size:.85rem}
+.edison-help dd.edison-action{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.edison-action button{flex:none}
 @media(max-width:540px){.edison-help dl{grid-template-columns:1fr}.edison-help dd+dt{margin-top:5px}}
 </style>
 </head>
@@ -142,17 +144,18 @@ static constexpr char kIndexHtml[] =
                             <summary>Khẩu lệnh và hiệu ứng đèn</summary>
                             <p>Bật công tắc tổng hoặc nói “Bật đèn Edison” trước khi chọn hiệu ứng. Chỉ những màu đang bật mới tham gia.</p>
                             <dl>
-                                <dt>“Bật chế độ đèn cảnh sát”</dt><dd>Vàng cam và xanh dương chớp luân phiên trong 10 giây.</dd>
-                                <dt>“Cho đèn chớp nhanh theo cụm”</dt><dd>Hai đèn chớp cùng lúc 3 lần, nghỉ 600 ms rồi lặp.</dd>
-                                <dt>“Bật đèn cảnh báo nguy hiểm”</dt><dd>Vàng cam chớp trong 10 giây.</dd>
-                                <dt>“Cho đèn chớp theo nhạc”</dt><dd>Độ sáng lên xuống theo âm lượng nhạc robot đang phát.</dd>
-                                <dt>“Bật đèn ngủ”</dt><dd>Vàng cam sáng nhẹ liên tục.</dd>
-                                <dt>“Bật đèn định vị”</dt><dd>Xanh dương chớp thưa trong 10 giây.</dd>
-                                <dt>“Cho đèn về tự động”</dt><dd>Kết thúc chế độ đang chọn và trở lại hiệu ứng trạng thái, biểu cảm.</dd>
+                                <dt>“Bật chế độ cảnh sát 1”</dt><dd class="edison-action"><span>Luân phiên vàng cam và xanh dương trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="police" aria-label="Phát thử Cảnh sát 1" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật chế độ cảnh sát 2”</dt><dd class="edison-action"><span>Chớp cụm 3 lần, nghỉ 600 ms rồi lặp.</span><button type="button" class="secondary" data-edison-mode="burst" aria-label="Phát thử Cảnh sát 2" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật đèn cảnh báo nguy hiểm”</dt><dd class="edison-action"><span>Vàng cam chớp trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="hazard" aria-label="Phát thử Cảnh báo nguy hiểm" disabled>▶ Phát thử</button></dd>
+                                <dt>“Cho đèn chớp theo nhạc”</dt><dd class="edison-action"><span>Độ sáng theo âm lượng. Phát nhạc để thấy hiệu ứng.</span><button type="button" class="secondary" data-edison-mode="music" aria-label="Phát thử đèn theo nhạc" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật đèn ngủ”</dt><dd class="edison-action"><span>Vàng cam sáng nhẹ liên tục.</span><button type="button" class="secondary" data-edison-mode="night" aria-label="Phát thử Đèn ngủ" disabled>▶ Phát thử</button></dd>
+                                <dt>“Bật đèn định vị”</dt><dd class="edison-action"><span>Xanh dương chớp thưa trong 10 giây.</span><button type="button" class="secondary" data-edison-mode="beacon" aria-label="Phát thử Đèn định vị" disabled>▶ Phát thử</button></dd>
+                                <dt>“Cho đèn về tự động”</dt><dd class="edison-action"><span>Dừng hiệu ứng đang thử và trở về đèn trạng thái.</span><button type="button" class="secondary" data-edison-mode="auto" disabled>Về tự động</button></dd>
                                 <dt>“Tắt đèn vàng cam” hoặc “Tắt đèn xanh dương”</dt><dd>Tắt riêng màu được gọi. Nói “Bật lại đèn…” để cho màu đó tham gia hiệu ứng.</dd>
                                 <dt>“Tắt cả hai đèn Edison”</dt><dd>Tắt công tắc tổng và dừng mọi hiệu ứng.</dd>
                             </dl>
-                            <p>Chớp theo cụm, theo nhạc và đèn ngủ duy trì đến khi bạn đổi chế độ, tắt đèn hoặc khởi động lại.</p>
+                            <p>Cảnh sát 2, theo nhạc và đèn ngủ duy trì đến khi bạn đổi chế độ, tắt đèn hoặc khởi động lại.</p>
+                            <div id="edisonPreviewStatus" class="statusline" role="status"></div>
                         </details>
                     </section>
                 </article>
@@ -297,6 +300,7 @@ static constexpr char kIndexHtml[] =
     }
     const joystick = $('joystick');
     const edisonControls = {enabled:'edisonEnabled', warm_enabled:'edisonWarm', cool_enabled:'edisonCool'};
+    const edisonModeButtons = [...document.querySelectorAll('[data-edison-mode]')];
     function showEdison(config) {
         for (const [field, id] of Object.entries(edisonControls))
             $(id).checked = config[field];
@@ -305,6 +309,26 @@ static constexpr char kIndexHtml[] =
     function lockEdison(locked) {
         for (const id of Object.values(edisonControls))
             $(id).disabled = locked;
+        for (const button of edisonModeButtons)
+            button.disabled = locked || !$('edisonEnabled').checked;
+    }
+    for (const button of edisonModeButtons) {
+        button.addEventListener('click', async () => {
+            const mode = button.dataset.edisonMode;
+            lockEdison(true);
+            try {
+                const result = await json('/api/edison', {
+                    method:'POST', headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({mode})
+                });
+                showEdison(result);
+                say('edisonPreviewStatus', mode === 'auto' ? 'Đã về tự động.' : 'Robot đã nhận lệnh phát hiệu ứng.', true);
+            } catch (error) {
+                say('edisonPreviewStatus', error.message);
+            } finally {
+                lockEdison(false);
+            }
+        });
     }
     async function loadEdison() {
         try {

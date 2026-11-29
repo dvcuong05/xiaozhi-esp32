@@ -691,15 +691,27 @@ esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
         const auto* enabled = cJSON_GetObjectItemCaseSensitive(body.get(), "enabled");
         const auto* warm = cJSON_GetObjectItemCaseSensitive(body.get(), "warm_enabled");
         const auto* cool = cJSON_GetObjectItemCaseSensitive(body.get(), "cool_enabled");
-        if ((!enabled && !warm && !cool) || (enabled && !cJSON_IsBool(enabled)) ||
-            (warm && !cJSON_IsBool(warm)) || (cool && !cJSON_IsBool(cool)))
-            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid LED setting");
-        if (enabled && !edison.Enable(cJSON_IsTrue(enabled)))
-            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "LED unavailable");
-        if (warm)
-            edison.SetChannelEnabled(true, cJSON_IsTrue(warm));
-        if (cool)
-            edison.SetChannelEnabled(false, cJSON_IsTrue(cool));
+        const auto* mode = cJSON_GetObjectItemCaseSensitive(body.get(), "mode");
+        if (mode) {
+            if (!cJSON_IsString(mode) || !mode->valuestring || enabled || warm || cool)
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chỉ gửi một chế độ đèn.");
+            const std::string_view value(mode->valuestring);
+            if (value != "police" && value != "burst" && value != "hazard" &&
+                value != "music" && value != "night" && value != "beacon" && value != "auto")
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chế độ đèn không hợp lệ.");
+            if (!edison.SetMode(value))
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Hãy bật công tắc tổng trước.");
+        } else {
+            if ((!enabled && !warm && !cool) || (enabled && !cJSON_IsBool(enabled)) ||
+                (warm && !cJSON_IsBool(warm)) || (cool && !cJSON_IsBool(cool)))
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid LED setting");
+            if (enabled && !edison.Enable(cJSON_IsTrue(enabled)))
+                return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "LED unavailable");
+            if (warm)
+                edison.SetChannelEnabled(true, cJSON_IsTrue(warm));
+            if (cool)
+                edison.SetChannelEnabled(false, cJSON_IsTrue(cool));
+        }
     }
     auto* response = cJSON_CreateObject();
     if (response) {

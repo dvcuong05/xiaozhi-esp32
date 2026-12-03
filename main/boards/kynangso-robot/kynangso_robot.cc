@@ -307,6 +307,8 @@ private:
                 controller_->Edison().Play(kynangso::RobotEdison::Effect::Celebrate);
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateNotifying) {
+                if (app.SkipOnlinePlaylistTrack())
+                    return;
                 const auto playback = app.GetLocalMediaPlaybackStatus();
                 if (!playback.active)
                     return;

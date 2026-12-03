@@ -621,6 +621,7 @@ void Application::Run() {
             if (pending_media_local_ || !pending_media_url_.empty()) {
                 TryStartPendingMedia();
             }
+            TryAdvanceOnlinePlaylist();
             // A cancelled stream worker may still be unwinding after the
             // state returns to idle. Retry a queued radio once it has exited.
             if (!pending_radio_url_.empty()) {
@@ -965,6 +966,8 @@ void Application::InitializeProtocol() {
         if (strcmp(type->valuestring, "radio.start") == 0 ||
             strcmp(type->valuestring, "radio.stop") == 0 ||
             strcmp(type->valuestring, "media.play") == 0 ||
+            strcmp(type->valuestring, "media.queue") == 0 ||
+            strcmp(type->valuestring, "media.next") == 0 ||
             strcmp(type->valuestring, "media.stop") == 0) {
             std::string error;
             if (!HandleStreamPlaybackCommand(root, &error)) {
@@ -1622,25 +1625,28 @@ void Application::StartMedia(std::string audio_url, MediaPlaybackMetadata metada
 void Application::StartFiniteAudio(std::string audio_url, std::vector<NotifySubtitle> subtitles,
                                    AudioPlaybackSource source, MediaPlaybackMetadata metadata,
                                    NotifyPlayer::InputFactory input_factory,
-                                   NotifyPlayer::FinishedCallback finished_callback) {
-    if (GetDeviceState() != kDeviceStateIdle || notify_player_.IsBusy() ||
+                                   NotifyPlayer::FinishedCallback finished_callback,
+                                   bool continue_playlist) {
+    const auto required_state = continue_playlist ? kDeviceStateNotifying : kDeviceStateIdle;
+    if (GetDeviceState() != required_state || notify_player_.IsBusy() ||
         continuous_stream_player_.IsBusy()) {
         ESP_LOGW(TAG, "Ignoring notify message while device is busy");
         return;
     }
 
     auto& board = Board::GetInstance();
-    board.SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
-    audio_service_.EnableVoiceProcessing(false);
-    audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
-    audio_service_.ReleaseWakeWordResources();
-    while (audio_service_.PopPacketFromSendQueue()) {
-        // Discard microphone audio left over from a previous conversation.
-    }
-
-    if (!SetDeviceState(kDeviceStateNotifying)) {
-        board.SetPowerSaveLevel(PowerSaveLevel::LOW_POWER);
-        return;
+    if (!continue_playlist) {
+        board.SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
+        audio_service_.EnableVoiceProcessing(false);
+        audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+        audio_service_.ReleaseWakeWordResources();
+        while (audio_service_.PopPacketFromSendQueue()) {
+            // Discard microphone audio left over from a previous conversation.
+        }
+        if (!SetDeviceState(kDeviceStateNotifying)) {
+            board.SetPowerSaveLevel(PowerSaveLevel::LOW_POWER);
+            return;
+        }
     }
 
     audio_service_.ResetDecoder();
@@ -1650,6 +1656,9 @@ void Application::StartFiniteAudio(std::string audio_url, std::vector<NotifySubt
     }
     finite_audio_source_ = source;
     auto* display = board.GetDisplay();
+    if (continue_playlist) {
+        display->SetMediaSubtitle("");
+    }
     display->SetMediaMetadata(source == AudioPlaybackSource::Media ? metadata
                                                                    : MediaPlaybackMetadata{});
     if (source == AudioPlaybackSource::Notification) {
@@ -1835,6 +1844,40 @@ bool Application::HandleStreamPlaybackCommand(const cJSON* root, std::string* er
                      std::move(subtitles));
         return true;
     }
+    if (strcmp(type->valuestring, "media.queue") == 0) {
+        const cJSON* tracks = cJSON_GetObjectItemCaseSensitive(root, "tracks");
+        const int count = cJSON_GetArraySize(tracks);
+        if (!cJSON_IsArray(tracks) || count < 2 || count > 12) {
+            return reject("media.queue requires 2 to 12 tracks");
+        }
+        std::deque<OnlineTrack> playlist;
+        cJSON* item = nullptr;
+        cJSON_ArrayForEach (item, tracks) {
+            OnlineTrack track;
+            if (!cJSON_IsObject(item) ||
+                !GetOptionalJsonString(item, "audio_url", 384, &track.url) ||
+                !GetOptionalJsonString(item, "title", 128, &track.title) ||
+                !GetOptionalJsonString(item, "artist", 96, &track.artist) ||
+                (track.url.compare(0, 7, "http://") != 0 &&
+                 track.url.compare(0, 8, "https://") != 0)) {
+                return reject("invalid media.queue track");
+            }
+            playlist.push_back(std::move(track));
+        }
+        Schedule([this, playlist = std::move(playlist)]() mutable {
+            auto first = std::move(playlist.front());
+            playlist.pop_front();
+            MediaPlaybackMetadata metadata;
+            metadata.title = std::move(first.title);
+            metadata.artist = std::move(first.artist);
+            QueueMedia(std::move(first.url), std::move(metadata), {}, {}, {}, std::move(playlist));
+        });
+        return true;
+    }
+    if (strcmp(type->valuestring, "media.next") == 0) {
+        Schedule([this]() { SkipOnlinePlaylistTrack(); });
+        return true;
+    }
     if (strcmp(type->valuestring, "media.stop") == 0) {
         RequestStopMedia();
         return true;
@@ -1903,7 +1946,9 @@ bool Application::HandleDeviceBridgeCommand(const std::string& payload_json,
 void Application::QueueMedia(std::string audio_url, MediaPlaybackMetadata metadata,
                              std::vector<NotifySubtitle> subtitles,
                              NotifyPlayer::InputFactory input_factory,
-                             NotifyPlayer::FinishedCallback finished_callback) {
+                             NotifyPlayer::FinishedCallback finished_callback,
+                             std::deque<OnlineTrack> playlist) {
+    ClearOnlinePlaylist();
     pending_radio_url_.clear();
     pending_radio_metadata_ = {};
     pending_radio_options_ = {};
@@ -1923,6 +1968,7 @@ void Application::QueueMedia(std::string audio_url, MediaPlaybackMetadata metada
         ESP_LOGI(TAG, "Replacing current media playback with a new request");
         StopNotification();
     }
+    pending_online_playlist_ = std::move(playlist);
     TryStartPendingMedia();
 }
 
@@ -1934,6 +1980,8 @@ void Application::RequestRadio(std::string audio_url, MediaPlaybackMetadata meta
                                StreamPlaybackOptions options) {
     Schedule([this, audio_url = std::move(audio_url), metadata = std::move(metadata),
               options]() mutable {
+        ClearOnlinePlaylist();
+        pending_online_playlist_.clear();
         pending_media_url_.clear();
         pending_media_metadata_ = {};
         pending_media_subtitles_.clear();
@@ -1961,6 +2009,8 @@ void Application::RequestRadio(std::string audio_url, MediaPlaybackMetadata meta
 
 void Application::RequestStopMedia() {
     Schedule([this]() {
+        ClearOnlinePlaylist();
+        pending_online_playlist_.clear();
         pending_media_url_.clear();
         pending_media_metadata_ = {};
         pending_media_subtitles_.clear();
@@ -2001,6 +2051,7 @@ MediaPlaybackMetadata Application::GetActiveRadioMetadata() const {
 }
 
 void Application::StopNotification() {
+    ClearOnlinePlaylist();
     notify_player_.Stop();
     finite_audio_source_ = AudioPlaybackSource::Notification;
     audio_service_.ResetDecoder();
@@ -2021,7 +2072,54 @@ void Application::HandleNotificationFinished(uint32_t playback_id, bool success)
     }
     ESP_LOGI(TAG, "Notification playback %lu %s", static_cast<unsigned long>(playback_id),
              success ? "completed" : "failed");
+    if (SkipOnlinePlaylistTrack()) {
+        return;
+    }
     StopNotification();
+}
+
+void Application::ClearOnlinePlaylist() {
+    online_playlist_.clear();
+    online_playlist_active_ = false;
+    online_playlist_advancing_ = false;
+}
+
+bool Application::SkipOnlinePlaylistTrack() {
+    if (!online_playlist_active_ || GetDeviceState() != kDeviceStateNotifying ||
+        finite_audio_source_ != AudioPlaybackSource::Media) {
+        return false;
+    }
+    if (online_playlist_advancing_) {
+        return true;
+    }
+    if (online_playlist_.empty()) {
+        StopNotification();
+        return true;
+    }
+    online_playlist_advancing_ = true;
+    ++notification_playback_id_;  // Ignore completion callbacks from the cancelled track.
+    notify_player_.Stop();
+    audio_service_.ResetDecoder();
+    TryAdvanceOnlinePlaylist();
+    return true;
+}
+
+void Application::TryAdvanceOnlinePlaylist() {
+    if (!online_playlist_advancing_ || notify_player_.IsBusy()) {
+        return;
+    }
+    if (GetDeviceState() != kDeviceStateNotifying) {
+        ClearOnlinePlaylist();
+        return;
+    }
+    online_playlist_advancing_ = false;
+    auto track = std::move(online_playlist_.front());
+    online_playlist_.pop_front();
+    MediaPlaybackMetadata metadata;
+    metadata.title = std::move(track.title);
+    metadata.artist = std::move(track.artist);
+    StartFiniteAudio(std::move(track.url), {}, AudioPlaybackSource::Media,
+                     std::move(metadata), {}, {}, true);
 }
 
 void Application::TryStartPendingRadio() {
@@ -2112,6 +2210,9 @@ void Application::TryStartPendingMedia() {
     auto finished_callback = std::move(pending_media_finished_callback_);
     pending_media_finished_callback_ = {};
     pending_media_local_ = false;
+    online_playlist_.swap(pending_online_playlist_);
+    pending_online_playlist_.clear();
+    online_playlist_active_ = !online_playlist_.empty();
     StartMedia(std::move(audio_url), std::move(metadata), std::move(subtitles),
                std::move(input_factory), std::move(finished_callback));
 }

@@ -145,6 +145,7 @@ public:
     void RequestRadio(std::string audio_url, MediaPlaybackMetadata metadata = {},
                       StreamPlaybackOptions options = {});
     void RequestStopMedia();
+    bool SkipOnlinePlaylistTrack();  // Application task only.
     void RequestStopRadio();
     bool IsRadioActive() const;
     MediaPlaybackMetadata GetActiveRadioMetadata() const;
@@ -209,6 +210,15 @@ private:
     NotifyPlayer::InputFactory pending_media_input_;
     NotifyPlayer::FinishedCallback pending_media_finished_callback_;
     bool pending_media_local_ = false;
+    struct OnlineTrack {
+        std::string url;
+        std::string title;
+        std::string artist;
+    };
+    std::deque<OnlineTrack> pending_online_playlist_;
+    std::deque<OnlineTrack> online_playlist_;
+    bool online_playlist_active_ = false;
+    bool online_playlist_advancing_ = false;
     AudioPlaybackSource finite_audio_source_ = AudioPlaybackSource::Notification;
     std::unique_ptr<Ota> ota_;
 
@@ -273,11 +283,15 @@ private:
     void StartFiniteAudio(std::string audio_url, std::vector<NotifySubtitle> subtitles,
                           AudioPlaybackSource source, MediaPlaybackMetadata metadata,
                           NotifyPlayer::InputFactory input_factory = {},
-                          NotifyPlayer::FinishedCallback finished_callback = {});
+                          NotifyPlayer::FinishedCallback finished_callback = {},
+                          bool continue_playlist = false);
     void QueueMedia(std::string audio_url, MediaPlaybackMetadata metadata,
                     std::vector<NotifySubtitle> subtitles,
                     NotifyPlayer::InputFactory input_factory = {},
-                    NotifyPlayer::FinishedCallback finished_callback = {});
+                    NotifyPlayer::FinishedCallback finished_callback = {},
+                    std::deque<OnlineTrack> playlist = {});
+    void ClearOnlinePlaylist();
+    void TryAdvanceOnlinePlaylist();
     bool HandleStreamPlaybackCommand(const cJSON* root, std::string* error);
     void TryStartPendingMedia();
     void StopNotification();

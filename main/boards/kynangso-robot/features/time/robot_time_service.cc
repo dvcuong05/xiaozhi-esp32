@@ -191,6 +191,7 @@ bool ValidMediaId(const std::string& value) {
                       c == '_' || c == '-';
            });
 }
+bool IsMediaSchedule(const std::string& kind) { return kind == "radio" || kind == "tv"; }
 }  // namespace
 
 RobotTimeService::RobotTimeService(Present present, MediaAction media_action)
@@ -299,8 +300,12 @@ cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) co
     std::size_t count = 0;
     const auto now = ClockNow();
     const auto today = LocalTime(now).substr(0, 10);
+    const bool summary_scope =
+        scope && (std::strcmp(scope, "today") == 0 || std::strcmp(scope, "next") == 0);
     for (const auto& entry : entries_) {
         if (!entry.id)
+            continue;
+        if (summary_scope && IsMediaSchedule(entry.kind))
             continue;
         if (scope && std::strcmp(scope, "today") == 0 &&
             (!entry.enabled || LocalTime(entry.due).substr(0, 10) != today))
@@ -536,6 +541,8 @@ UpcomingScheduleList RobotTimeService::UpcomingSchedules(bool today_only) {
     size_t count = 0;
     for (const auto& entry : entries_) {
         if (!entry.id || !entry.enabled)
+            continue;
+        if (IsMediaSchedule(entry.kind))
             continue;
         const int64_t due = entry.days != 0 && entry.due <= now ? NextAlarm(entry, now) : entry.due;
         if (due <= now)

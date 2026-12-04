@@ -24,6 +24,9 @@ TV dùng kênh đang bật trong catalog dịch vụ hoặc catalog riêng của
   được bỏ qua; robot không phát bù sau khi khởi động lại hay kết nối lại.
 - Phát media dùng luồng Radio/TV hiện có và có thể thay nội dung media đang
   phát. Báo thức, nhắc việc và lịch phát cùng dùng giới hạn tám mục.
+- Lịch Radio/Live TV chỉ xuất hiện trong phần quản lý `/time`; chúng không được
+  đưa vào lịch sắp tới, Daily Briefing trên TFT hoặc truy vấn tổng hợp `today`/
+  `next`.
 - Lịch radio trong MyRobot chạy ở backend; lịch tại đây chạy trên robot. Hai
   lịch không đồng bộ với nhau. Tránh tạo cùng một lịch ở cả hai nơi để không
   phát hai lần.

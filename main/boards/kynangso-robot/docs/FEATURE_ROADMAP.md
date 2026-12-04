@@ -69,6 +69,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Lịch phát Radio & Live TV](features/time/README.md) | Đã triển khai, chờ nghiệm thu trên robot | Lịch cục bộ dùng NVS; Radio từ đài đã lưu, TV từ catalog. Không đồng bộ với lịch Radio backend/MyRobot. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
+| [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã tích hợp và build firmware 2.5.5; chờ robot thật | TFT hiện kết quả và biểu cảm ngắn; OLED phụ hiển thị chữ khi có. Vé chỉ được đối chiếu trong RAM; backend giữ kết quả công khai trong SQLite. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
@@ -109,10 +110,6 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 📡 Dịch vụ và dữ liệu
 
-- [ ] **Kết quả xổ số tỉnh/thành và Vietlott**: tìm nguồn chính thức, thời điểm
-  cập nhật và quyền sử dụng; MCP truy vấn theo đài/ngày, robot đọc kết quả và
-  có thể trình bày hiệu ứng quay số trên TFT. Không dùng hiệu ứng quay làm
-  nguồn kết quả ngẫu nhiên hay thay cho dữ liệu công bố.
 - [ ] **Nhà thông minh**: xác định thiết bị và API cần điều khiển trước. Với
   SmartThings, ghép TV/tài khoản và xác nhận quyền API; backend giữ credential,
   firmware chỉ gửi yêu cầu MCP. IR là đường điều khiển riêng, không giả định

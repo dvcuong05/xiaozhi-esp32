@@ -693,6 +693,25 @@ public:
                                     static_cast<double>(cJSON_GetArraySize(tiles_json)));
             cJSON_AddNumberToObject(response, "tile_duration_ms", 7000);
             accepted = true;
+        } else if (command == "display.lottery_result") {
+            const cJSON* outcome_json = cJSON_GetObjectItemCaseSensitive(root, "outcome");
+            const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");
+            const cJSON* detail_json = cJSON_GetObjectItemCaseSensitive(root, "detail");
+            if (!cJSON_IsString(outcome_json) || !outcome_json->valuestring ||
+                std::strlen(outcome_json->valuestring) > 12 ||
+                !cJSON_IsString(title_json) || !title_json->valuestring ||
+                std::strlen(title_json->valuestring) > 72 ||
+                !cJSON_IsString(detail_json) || !detail_json->valuestring ||
+                std::strlen(detail_json->valuestring) > 128 || !controller_ ||
+                !controller_->ShowLotteryResult(outcome_json->valuestring, title_json->valuestring,
+                                                detail_json->valuestring)) {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("display.lottery_result requires a bounded outcome, title and detail");
+            }
+            cJSON_AddStringToObject(response, "status", "queued");
+            cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
+            accepted = true;
         } else if (command == "wheel.start") {
             const cJSON* names_json = cJSON_GetObjectItemCaseSensitive(root, "names");
             const cJSON* winner_json = cJSON_GetObjectItemCaseSensitive(root, "winner");

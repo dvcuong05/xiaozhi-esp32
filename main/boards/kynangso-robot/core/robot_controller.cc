@@ -564,6 +564,31 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
     return true;
 }
 
+bool RobotController::ShowLotteryResult(std::string outcome, std::string title,
+                                        std::string detail) {
+    const auto has_control = [](const std::string& text) {
+        return std::any_of(text.begin(), text.end(), [](unsigned char value) {
+            return value < 0x20 || value == 0x7f;
+        });
+    };
+    if ((outcome != "win" && outcome != "no_win" && outcome != "results") ||
+        title.empty() || title.size() > 72 || detail.size() > 128 ||
+        has_control(title) || has_control(detail))
+        return false;
+
+    const char* emotion =
+        outcome == "win" ? "happy" : outcome == "no_win" ? "sad" : "neutral";
+    const std::string tft_message = title + "\n" + detail;
+    const std::string oled_message = title + " · " + detail;
+    Application::GetInstance().Schedule([this, emotion, tft_message, oled_message]() {
+        display_.PreviewFaceEmotion(emotion, 5000);
+        display_.ShowNotification(tft_message.c_str(), 15000);
+        if (secondary_.IsAvailable())
+            secondary_.ShowText(oled_message, 15000, 2);
+    });
+    return true;
+}
+
 bool RobotController::StartNameWheel(std::vector<std::string> names, std::string winner) {
     if (names.size() < 2 || names.size() > 16 || winner.empty() ||
         std::find(names.begin(), names.end(), winner) == names.end())

@@ -63,6 +63,7 @@ public:
     bool ConfigureOfflineDiagnostics(bool enabled);
     bool ShowNews(std::string headline, std::string source);
     bool ShowMarketBulletin(kynangso::MarketBulletin bulletin);
+    bool ShowLotteryResult(std::string outcome, std::string title, std::string detail);
     bool StartNameWheel(std::vector<std::string> names, std::string winner);
     bool PreviewEmotion(int preset);
     bool PreviewFace(int emotion);

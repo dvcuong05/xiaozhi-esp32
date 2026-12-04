@@ -63,7 +63,11 @@ public:
         (void)stage;
         (void)detail;
     }
-    virtual void SetEmotion(const char* emotion);
+    // Returns true when the requested emotion was accepted and set in the rendering
+    // system. False means invalid input, a missing resource, an uninitialised display, or
+    // an unsupported operation. For asynchronous displays, true does not promise that the
+    // physical refresh has already completed. Callers are free to ignore the result.
+    virtual bool SetEmotion(const char* emotion);
     virtual void SetChatMessage(const char* role, const char* content);
     // Remove a matching message without clearing newer content, when supported.
     virtual void RemoveChatMessage(const char* role, const char* content) {}

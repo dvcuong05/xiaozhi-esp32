@@ -1316,24 +1316,26 @@ void KyNangSoRobotDisplay::OnInfoShuttleNotificationTimer(lv_timer_t* timer) {
     lv_timer_delete(timer);
 }
 
-void KyNangSoRobotDisplay::SetEmotion(const char* emotion) {
+bool KyNangSoRobotDisplay::SetEmotion(const char* emotion) {
     DisplayLockGuard lock(this);
     if (!lock) {
-        return;
+        return false;
     }
 
     if (robot_eyes_ == nullptr) {
-        SpiLcdDisplay::SetEmotion(emotion);
-        return;
+        return SpiLcdDisplay::SetEmotion(emotion);
     }
 
     if (emotion_callback_ && emotion != nullptr)
         emotion_callback_(emotion);
-    if (face_preview_timer_ == nullptr && face_config_.follow_emotion &&
-        !robot_eyes_->SetEmotion(emotion)) {
-        robot_eyes_->SetEmotion("neutral");
-    }
+
+    bool emotion_set = false;
     if (face_preview_timer_ == nullptr && face_config_.follow_emotion) {
+        emotion_set = robot_eyes_->SetEmotion(emotion);
+        if (!emotion_set) {
+            robot_eyes_->SetEmotion("neutral");
+        }
+
         const int expression_index = kynangso::CanonicalFaceGifExpression(emotion);
         current_face_expression_ =
             expression_index >= 0
@@ -1342,7 +1344,9 @@ void KyNangSoRobotDisplay::SetEmotion(const char* emotion) {
         if (face_gif_request_callback_)
             face_gif_request_callback_(current_face_expression_.c_str());
     }
+
     ApplyUiMode();
+    return emotion_set;
 }
 
 void KyNangSoRobotDisplay::StartBootSequence() {

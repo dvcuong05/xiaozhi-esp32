@@ -402,6 +402,15 @@ void Application::Initialize() {
     board.OnApplicationReady();
     ReportBootEvent(BootStage::SystemInitializing);
 
+    // Load local fonts, images and speech models before starting the network. A pending
+    // update must finish first: these resources can reference the partition being rewritten.
+    {
+        Settings settings("assets", false);
+        if (settings.GetString("download_url").empty()) {
+            CheckAssetsVersion();
+        }
+    }
+
     // Add state change listeners
     state_machine_.AddStateChangeListener([this](DeviceState old_state, DeviceState new_state) {
         xEventGroupSetBits(event_group_, MAIN_EVENT_STATE_CHANGED);
@@ -414,6 +423,11 @@ void Application::Initialize() {
     auto& mcp_server = McpServer::GetInstance();
     mcp_server.AddCommonTools();
     mcp_server.AddUserOnlyTools();
+    // Registration is complete here, so this is the only place the whole inventory exists.
+    // It is logged because a server that accepts a bounded number of tools drops the rest
+    // quietly: the only sign on this device was an alert at boot and a sad face, which is
+    // easy to see and hard to connect to a tool list.
+    mcp_server.LogToolInventory();
 
     device_bridge_client_ = std::make_unique<DeviceBridgeClient>(
         [this](const std::string& payload, std::string* result, std::string* error) {
@@ -803,6 +817,15 @@ void Application::CheckAssetsVersion() {
 
     // Apply assets
     assets.Apply();
+    display->SetChatMessage("system", "");
+    // "robot_2" is declared only by a board shipping its own pack: esp-vocat maps it to
+    // neutral.eaf, and the rgb-matrix display special-cases the string. None of the shared
+    // esp_emote_assets packs (320_240, 360_360, 1024_600) declares it, so on every board that
+    // uses one this call fails, logs two errors and leaves whatever face was already up.
+    // Fall back to an emotion all three packs do declare.
+    if (!display->SetEmotion("robot_2")) {
+        display->SetEmotion("neutral");
+    }
 }
 
 void Application::CheckNewVersion() {

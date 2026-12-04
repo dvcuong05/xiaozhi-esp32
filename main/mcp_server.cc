@@ -39,8 +39,11 @@ void McpServer::AddCommonTools() {
 
     AddTool(
         "self.get_device_status",
-        "Cung cấp trạng thái hiện tại của thiết bị như âm lượng loa, màn hình, pin và mạng.\n"
-        "Dùng khi người dùng hỏi robot đang ở trạng thái nào hoặc âm lượng hiện tại bao nhiêu.\n"
+        "Cung cấp trạng thái hiện tại của thiết bị như âm lượng loa, màn hình, pin, mạng và lý do "
+        "robot khởi động lại gần nhất.\n"
+        "Dùng khi người dùng hỏi tình trạng thiết bị hoặc vì sao robot khởi động lại, ví dụ do "
+        "cấp nguồn, reset, panic hoặc watchdog; thông tin này nói về thiết bị, không phải cuộc "
+        "hội thoại.\n"
         "Trước khi thay đổi âm lượng, hãy gọi công cụ này để đọc mức âm lượng hiện tại.",
         PropertyList(), [&board](const PropertyList& properties) -> ReturnValue {
             return board.GetDeviceStatusJson();
@@ -323,6 +326,17 @@ void McpServer::AddUserOnlyTools() {
                         settings.SetString("download_url", url);
                         return true;
                     });
+}
+
+void McpServer::LogToolInventory() const {
+    size_t user_only = 0;
+    for (const auto& tool : tools_) {
+        if (tool->user_only()) {
+            ++user_only;
+        }
+    }
+    ESP_LOGI(TAG, "%u tools registered: %u visible to the model, %u user-only",
+             (unsigned)tools_.size(), (unsigned)(tools_.size() - user_only), (unsigned)user_only);
 }
 
 void McpServer::AddTool(std::unique_ptr<McpTool> tool) {

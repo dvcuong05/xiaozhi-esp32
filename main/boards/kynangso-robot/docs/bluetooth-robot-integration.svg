@@ -46,7 +46,7 @@
 <path d="M1270 365H1340" stroke="#7552bd" stroke-width="5" stroke-dasharray="9 8"/>
 <text x="1282" y="345" font="15px Arial" fill="#7552bd">âm thanh không dây</text>
 <rect class="board" x="1350" y="520" width="205" height="170"/>
-<text class="head" x="1380" y="565">Nguồn 3,3 V</text><text class="small" x="1380" y="600">nguồn ổn định</text><text class="small" x="1380" y="630">tới chân 3V3 D1</text><text class="small" x="1380" y="660">GND chung với S3</text>
+<text class="head" x="1380" y="565">Nguồn 3,3 V</text><text class="small" x="1380" y="600">từ rail S3</text><text class="small" x="1380" y="630">tới pad VCC D1</text><text class="small" x="1380" y="660">GND chung với S3</text>
 <path class="pwr" d="M1340 600H1275"/>
 
 <path class="uart" d="M595 365H785"/><text x="625" y="352" font="14px Arial" fill="#2186d1">GPIO10 TX -&gt; IO23 RX</text>
@@ -61,7 +61,8 @@
 <rect class="note" x="55" y="790" width="1490" height="180"/>
 <text class="head" x="85" y="825">Ghi chú cấu hình, nguồn và xác minh</text>
 <text class="txt" x="85" y="858">Bluetooth, OLED phụ và TTP223 có sẵn trong firmware; bật/tắt qua web và reboot. Chỉ chiếm GPIO khi bật; UART đề xuất GPIO10/21.</text>
-<text class="txt" x="85" y="890">Nguồn D1: 3,3 V theo sơ đồ 15/11/2026; dùng chân 3V3, GND chung. Không cấp đồng thời USB và nguồn robot vào cùng rail.</text>
+<text class="txt" x="85" y="890">Nguồn D1 đã thử: rail 3,3 V S3 vào pad VCC trên board đang dùng; pad 3V3 của board này không phù hợp.</text>
+<text class="txt" x="85" y="906">Kết quả này chỉ áp dụng cho board đã thử; khi nạp USB, ngắt nguồn 3,3 V từ S3. GND chung.</text>
 <text class="txt" x="85" y="922">D1 pin map IO4/IO23 và IO33/34/35 đã build; cần nạp bản mới vào D1 trước khi đấu dây.</text>
 <text class="txt" x="85" y="954">D1 đã có I2S RX sang A2DP; đường UART/I2S và âm thanh thực tế chưa kiểm chứng trên phần cứng.</text>
 </svg>

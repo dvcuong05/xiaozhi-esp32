@@ -1,6 +1,6 @@
 # Mở rộng loa Bluetooth cho KyNangSo Robot
 
-Tài liệu này mô tả phần mở rộng ESP32-WROOM-32 D1 Mini cho board ESP32-S3 `kynangso-robot`, cách điều khiển tập trung qua webserver/MCP của robot và trạng thái xác minh. Sơ đồ logic có thể mở dạng vector tại [bluetooth-robot-integration.svg](bluetooth-robot-integration.svg). Sơ đồ lắp ráp tổng được duy trì tại [circuit_diagram.png](circuit_diagram.png) và [circuit_diagram.svg](circuit_diagram.svg); bản ngày 15/11/2026 là tham chiếu cho thay đổi nguồn D1 sang 3,3 V.
+Tài liệu này mô tả phần mở rộng ESP32-WROOM-32 D1 Mini cho board ESP32-S3 `kynangso-robot`, cách điều khiển tập trung qua webserver/MCP của robot và trạng thái xác minh. Sơ đồ logic có thể mở dạng vector tại [bluetooth-robot-integration.svg](bluetooth-robot-integration.svg). Sơ đồ lắp ráp tổng được duy trì tại [circuit_diagram.png](circuit_diagram.png) và [circuit_diagram.svg](circuit_diagram.svg); cách nối nguồn trên D1 Mini đang lắp được ghi theo phép thử thực tế bên dưới.
 
 ## Kiến trúc
 
@@ -40,9 +40,9 @@ UART chạy 115200 baud, 8N1, mức logic 3,3 V; không cần bộ chuyển mứ
 | GPIO16 WS/LRCK (cùng net MAX98357A) | IO34 | I²S word select vào D1 |
 | GPIO7 DOUT (cùng net DIN MAX98357A) | IO35 | I²S data vào D1 |
 | GND | GND | Mass chung |
-| Rail 3,3 V robot | Đầu vào 3V3 của D1 | Theo sơ đồ ngày 15/11/2026; GND chung |
+| Rail 3,3 V robot | Pad VCC của D1 Mini đang dùng | Người dùng đã thử thấy robot hoạt động mượt; GND chung |
 
-Sơ đồ `circuit_diagram.png`/`.svg` cập nhật ngày 15/11/2026 chuyển nguồn D1 từ 5 V sang 3,3 V. Sơ đồ Bluetooth phụ này dùng cùng mức nguồn. Nối vào đầu vào **3V3 đã xác định trên D1**, không suy ra pad ghi VCC/5V/VIN là đầu vào 3V3. Phép đo VCC–GND 5 V qua USB-C trước đây chỉ là dữ liệu bring-up cũ, không phải cấu hình nguồn hiện tại. GPIO/UART/I²S vẫn dùng logic 3,3 V và GND chung; đổi rail nguồn không cần sửa giao thức hay webservice Bluetooth. Tránh hai nguồn cùng cấp một rail khi cắm USB để nạp D1. Chưa có phép đo tải/sụt áp của cấu hình nguồn 3,3 V mới trong lượt cập nhật tài liệu này.
+**Nguồn đã thử trên robot hiện tại:** nối rail 3,3 V của S3 vào pad `VCC` trên D1 Mini đang dùng và nối GND chung. Người dùng xác nhận cách này giúp robot hoạt động mượt; đưa nguồn S3 vào pad `3V3` của đúng board D1 này không phù hợp. Đây là kết quả trên board đang lắp, không khẳng định cách đặt tên/chức năng pad giống nhau ở mọi bản clone. Đối chiếu nhãn và sơ đồ của đúng board trước khi đấu; không đưa 5 V vào pad nguồn khi chưa xác định rõ mạch. Khi nạp D1 qua USB-C, ngắt rail 3,3 V từ S3 để tránh cấp đồng thời hai nguồn. Các chân UART/I²S vẫn dùng logic 3,3 V và GND chung. Chưa có phép đo dòng hoặc sụt áp rail khi toàn robot chạy tải cực đại.
 
 D1 firmware có I²S RX slave Philips 24 kHz, slot trái 32-bit, đổi mẫu sang PCM 44,1 kHz stereo cho A2DP; vòng đệm hữu hạn bỏ mẫu mới khi đầy và phát im lặng khi thiếu mẫu. **Firmware S3 và D1 vừa build thành công, gồm cả lưu loa và tự kết nối lại; bản build này chưa được nạp lên mạch. UART/I²S và âm thanh thực tế chưa được kiểm chứng trên dây thật.** Cần nạp firmware tích hợp rồi mới xác nhận phát nhạc/TTS qua Bluetooth. MAX98357A và loa robot vẫn nối như cũ; âm thanh có thể đi song song tới hai nhánh sau khi kiểm chứng mức tín hiệu và độ trễ.
 
@@ -96,7 +96,8 @@ Phần này đã triển khai trong source; cần nạp firmware và thử thự
 - D1 firmware nhận lệnh UART, gửi trạng thái và thiết bị quét; chỉ kết nối lại loa đã lưu theo yêu cầu phiên Bluetooth bật trên S3.
 - Đã tạo sơ đồ SVG thể hiện UART và các net I²S/nguồn.
 - Build thành công firmware S3 và D1 sau thay đổi lưu loa/tự kết nối lại. Chưa nạp bản build này lên hai mạch hoặc kiểm thử UART trên dây thật.
-- Chưa xác minh pad GPIO10/21 vật lý, khả năng cấp nguồn robot vào VCC, I²S RX D1, phát âm thanh thực tế, độ trễ/đồng bộ hoặc chuyển loa thứ hai trên bản tích hợp.
+- Người dùng xác nhận đã nối D1 theo sơ đồ và rail 3,3 V S3 vào pad VCC của board D1 đang dùng; robot hoạt động mượt trong phép thử. Chưa có phép đo dòng/sụt áp khi chạy tải cực đại.
+- Chưa xác minh độc lập UART/I²S RX D1, phát âm thanh thực tế, độ trễ/đồng bộ hoặc chuyển loa thứ hai trên bản tích hợp.
 
 ## Ghi chú log
 

@@ -675,7 +675,7 @@ inline constexpr char kRobotTimePage[] =
       kind.disabled = busy || !available;
       $('#mediaSearch').disabled = busy || !available;
       $('#loadMediaCatalog').disabled = busy || mediaCatalogBusy || !available;
-      media.disabled = busy || !available || !media.value;
+      media.disabled = busy || !available || media.options.length <= 1;
       $('#mediaScheduleForm button[type="submit"]').disabled = busy || !available || !media.value;
       if (!latestState?.clock_ready)
         setText('#mediaCatalogStatus', 'Đang chờ đồng bộ giờ mạng trước khi tạo lịch.');

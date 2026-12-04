@@ -10,7 +10,7 @@ class RobotTvController;
 
 class TvWebServer {
 public:
-    static constexpr size_t kHandlerCount = 9;
+    static constexpr size_t kHandlerCount = 10;
     explicit TvWebServer(RobotTvController& controller);
     ~TvWebServer();
     esp_err_t Register(httpd_handle_t server);

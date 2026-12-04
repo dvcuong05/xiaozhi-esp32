@@ -120,12 +120,20 @@ inline constexpr char kRobotTimePage[] =
     .form-card.reminder { --form-accent: var(--cyan); }
     .form-card.pomodoro { --form-accent: var(--purple); }
     .form-card.countdown { --form-accent: #83b7ff; }
+    .media-scheduler { --form-accent: #56d9c1; margin-bottom: 18px; padding: 22px; background: radial-gradient(ellipse at top right, rgba(35,190,174,.12), transparent 44%), linear-gradient(145deg, #14243a, #101a2c); }
+    .media-scheduler .section-icon { color: var(--form-accent); }
+    .media-scheduler .field-row { align-items: flex-end; }
+    .media-scheduler .media-search { display: flex; gap: 8px; align-items: flex-end; flex: 1.5; }
+    .media-scheduler .media-search .field { flex: 1; }
+    .media-scheduler .days { margin-top: 8px; }
+    #mediaCatalogStatus { min-height: 18px; margin: 4px 0 8px; color: #8fa3bf; font-size: 11px; }
+    #mediaCatalogStatus.error { color: #ff9aaa; }
     .form-card .section-icon { color: var(--form-accent); }
     .form-card h2 { font-size: 16px; }
     .form-card .section-heading { justify-content: flex-start; margin-bottom: 15px; }
     label.field { display: block; min-width: 0; margin: 12px 0; color: #b8c5dc; font-size: 12px; font-weight: 650; }
-    .field input { display: block; width: 100%; min-height: 44px; margin-top: 7px; padding: 10px 12px; border: 1px solid rgba(145,165,207,.2); border-radius: 12px; outline: none; background: rgba(7,14,27,.68); color: #f0f4ff; }
-    .field input:focus { border-color: var(--form-accent, var(--purple)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--form-accent, var(--purple)) 17%, transparent); }
+    .field input, .field select { display: block; width: 100%; min-height: 44px; margin-top: 7px; padding: 10px 12px; border: 1px solid rgba(145,165,207,.2); border-radius: 12px; outline: none; background: rgba(7,14,27,.68); color: #f0f4ff; }
+    .field input:focus, .field select:focus { border-color: var(--form-accent, var(--purple)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--form-accent, var(--purple)) 17%, transparent); }
     .field input::placeholder { color: #667692; }
     .field-row { display: flex; gap: 12px; }
     .field-row > .field { flex: 1; }
@@ -162,6 +170,7 @@ inline constexpr char kRobotTimePage[] =
     .event-top { min-width: 0; align-items: flex-start; gap: 12px; }
     .event-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 12px; background: rgba(255,204,122,.12); color: var(--amber); font-size: 17px; }
     .event-card.reminder .event-icon { background: rgba(114,217,237,.12); color: var(--cyan); }
+    .event-card.media .event-icon { background: rgba(86,217,193,.12); color: #67e4ca; }
     .event-main { min-width: 0; }
     .event-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .event-title { overflow-wrap: anywhere; color: #eef3ff; font-size: 14px; font-weight: 760; }
@@ -197,6 +206,8 @@ inline constexpr char kRobotTimePage[] =
       .alert-content button { flex: 1; }
       .field-row { gap: 8px; }
       .schedule-head { align-items: flex-start; flex-direction: column; }
+      .media-scheduler .field-row { flex-direction: column; align-items: stretch; gap: 0; }
+      .media-scheduler .media-search { width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
   )TIME" ROBOT_WEB_NAV_STYLE
@@ -408,15 +419,37 @@ inline constexpr char kRobotTimePage[] =
     </section>
   </div>
 
+  <section class="panel media-scheduler" aria-labelledby="mediaScheduleHeading">
+    <div class="section-heading">
+      <span class="section-icon" aria-hidden="true">♫</span>
+      <div><h2 id="mediaScheduleHeading">Hẹn giờ phát Radio & Live TV</h2><p>Lịch nằm trong bộ nhớ robot, dùng chung worker lịch hiện có.</p></div>
+    </div>
+    <p class="hint">Robot cần đồng bộ giờ và có kết nối WSS khi đến giờ. Lịch phát lỡ do mất điện/mạng sẽ không phát bù. Lịch Radio tạo ở MyRobot là hệ thống riêng; đừng đặt cùng một nội dung ở cả hai nơi để tránh phát hai lần.</p>
+    <form id="mediaScheduleForm">
+      <div class="field-row">
+        <label class="field">Nội dung phát<select name="kind"><option value="radio">Radio đã lưu</option><option value="tv">Kênh Live TV</option></select></label>
+        <div class="media-search"><label class="field">Tìm đài hoặc kênh<input id="mediaSearch" type="search" maxlength="80" placeholder="Tên đài / kênh"></label><button class="subtle" id="loadMediaCatalog" type="button">Tải danh sách</button></div>
+      </div>
+      <label class="field">Chọn nội dung<select name="media_id" id="mediaSelect" required disabled><option value="">Đang tải danh sách…</option></select></label>
+      <p id="mediaCatalogStatus" role="status" aria-live="polite">Đang tải danh sách đài đã lưu…</p>
+      <label class="field">Ngày giờ bắt đầu · giờ Việt Nam<input name="at" type="datetime-local" required></label>
+      <div class="days" id="mediaDays" aria-label="Ngày lặp hằng tuần"></div>
+      <small class="hint">Không chọn thứ để phát một lần. Nếu chọn thứ, robot lặp hằng tuần từ lần đã chọn trở đi.</small>
+      <button class="primary" type="submit" disabled>Lưu lịch phát</button>
+    </form>
+  </section>
+
   <section class="panel schedules">
     <div class="section-heading schedule-head">
-      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Lịch của bạn</h2><p>Quản lý tối đa 8 báo thức và nhắc việc.</p></div></div>
+      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Lịch của bạn</h2><p>Quản lý tối đa 8 báo thức, nhắc việc và lịch phát media.</p></div></div>
       <span class="schedule-count" id="scheduleCount">0 / 8 lịch</span>
     </div>
     <div class="filters" role="group" aria-label="Lọc lịch">
       <button class="filter" type="button" data-filter="all" aria-pressed="true">Tất cả</button>
       <button class="filter" type="button" data-filter="alarm" aria-pressed="false">Báo thức</button>
       <button class="filter" type="button" data-filter="reminder" aria-pressed="false">Nhắc việc</button>
+      <button class="filter" type="button" data-filter="radio" aria-pressed="false">Radio</button>
+      <button class="filter" type="button" data-filter="tv" aria-pressed="false">Live TV</button>
       <button class="filter" type="button" data-filter="disabled" aria-pressed="false">Đã tắt</button>
     </div>
     <div id="list" aria-live="polite"></div>
@@ -484,6 +517,7 @@ inline constexpr char kRobotTimePage[] =
     let polling = false;
     let currentFilter = 'all';
     let latestState = null;
+    let mediaCatalogBusy = false;
 
     function addWeekdays(selector) {
       dayNames.forEach((name, index) => {
@@ -500,6 +534,7 @@ inline constexpr char kRobotTimePage[] =
     }
     addWeekdays('#days');
     addWeekdays('#reminderDays');
+    addWeekdays('#mediaDays');
 
     function setText(selector, value) { $(selector).textContent = value; }
     function makeChip(text, className) {
@@ -532,7 +567,7 @@ inline constexpr char kRobotTimePage[] =
       const enabled = entries.filter(entry => entry.enabled);
       const next = enabled.reduce((best, entry) => !best || Number(entry.due) < Number(best.due) ? entry : best, null);
       const visible = entries.filter(entry => {
-        if (currentFilter === 'alarm' || currentFilter === 'reminder') return entry.kind === currentFilter;
+        if (['alarm', 'reminder', 'radio', 'tv'].includes(currentFilter)) return entry.kind === currentFilter;
         if (currentFilter === 'disabled') return !entry.enabled;
         return true;
       });
@@ -547,7 +582,7 @@ inline constexpr char kRobotTimePage[] =
         icon.className = 'empty-icon';
         icon.textContent = currentFilter === 'all' ? '✦' : '⌕';
         const message = document.createElement('div');
-        message.textContent = currentFilter === 'all' ? 'Chưa có lịch nào. Tạo báo thức hoặc nhắc việc ở phía trên nhé.' : 'Không có mục nào trong bộ lọc này.';
+        message.textContent = currentFilter === 'all' ? 'Chưa có lịch nào. Tạo báo thức, nhắc việc hoặc lịch phát ở phía trên nhé.' : 'Không có mục nào trong bộ lọc này.';
         empty.append(icon, message);
         list.append(empty);
         return;
@@ -572,17 +607,17 @@ inline constexpr char kRobotTimePage[] =
         const remove = document.createElement('button');
         const timestamp = Number(entry.due) || 0;
 
-        card.className = 'event-card ' + (entry.kind === 'alarm' ? 'alarm' : 'reminder') + (entry.enabled ? '' : ' disabled') + (isNext ? ' next' : '');
+        card.className = 'event-card ' + (['alarm', 'reminder'].includes(entry.kind) ? entry.kind : 'media') + (entry.enabled ? '' : ' disabled') + (isNext ? ' next' : '');
         top.className = 'event-top';
         icon.className = 'event-icon';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = entry.kind === 'alarm' ? '◷' : '✓';
+        icon.textContent = entry.kind === 'alarm' ? '◷' : entry.kind === 'reminder' ? '✓' : entry.kind === 'radio' ? '♫' : '▣';
         main.className = 'event-main';
         titleLine.className = 'event-title-line';
         title.className = 'event-title';
         title.textContent = entry.title;
         kind.className = 'event-kind';
-        kind.textContent = entry.kind === 'alarm' ? 'BÁO THỨC' : 'NHẮC VIỆC';
+        kind.textContent = ({alarm:'BÁO THỨC', reminder:'NHẮC VIỆC', radio:'RADIO', tv:'LIVE TV'})[entry.kind] || 'LỊCH';
         date.className = 'event-date';
         date.textContent = formatDate(timestamp);
         time.className = 'event-time';
@@ -633,10 +668,25 @@ inline constexpr char kRobotTimePage[] =
       setText('#quickTimerHelp', running ? 'Kết thúc phiên hiện tại để bắt đầu phiên mới.' :
         'Chọn thời lượng để bắt đầu ngay.');
     }
+    function updateMediaScheduler() {
+      const available = Boolean(latestState?.available && latestState?.clock_ready && latestState?.media_schedule_available);
+      const kind = $('#mediaScheduleForm [name="kind"]');
+      const media = $('#mediaSelect');
+      kind.disabled = busy || !available;
+      $('#mediaSearch').disabled = busy || !available;
+      $('#loadMediaCatalog').disabled = busy || mediaCatalogBusy || !available;
+      media.disabled = busy || !available || !media.value;
+      $('#mediaScheduleForm button[type="submit"]').disabled = busy || !available || !media.value;
+      if (!latestState?.clock_ready)
+        setText('#mediaCatalogStatus', 'Đang chờ đồng bộ giờ mạng trước khi tạo lịch.');
+      else if (!latestState?.media_schedule_available)
+        setText('#mediaCatalogStatus', 'Lịch phát cần worker PSRAM; lịch báo thức và nhắc việc vẫn hoạt động.');
+    }
 
     function render(state) {
       latestState = state;
       updateQuickTimers();
+      updateMediaScheduler();
       const connected = Boolean(state.available);
       $('#connection').textContent = connected ? 'Đã kết nối robot' : 'Lịch chưa sẵn sàng';
       $('#connectionPill').classList.toggle('offline', !connected);
@@ -685,6 +735,7 @@ inline constexpr char kRobotTimePage[] =
         busy = false;
         enabledButtons.forEach(button => button.disabled = false);
         updateQuickTimers();
+        updateMediaScheduler();
         $('#convertLunarDate').disabled = !$('#lunarConvertForm').elements.day.value;
         $('#useLunarResult').disabled = !convertedDate;
         $('#saveArrival').disabled = !arrivalDraft;
@@ -718,6 +769,73 @@ inline constexpr char kRobotTimePage[] =
     function selectedDays(selector) {
       return [...$(selector).querySelectorAll('input:checked')].reduce((mask, input) => mask + Number(input.value), 0);
     }
+    let mediaCatalogItems = [], mediaCatalogKind = '';
+    function renderMediaCatalog(items, kind, query = '') {
+      const normalized = query.trim().toLocaleLowerCase('vi');
+      const visible = items.filter(item => item.enabled !== false &&
+        (!normalized || kind !== 'radio' || String(item.name || '').toLocaleLowerCase('vi').includes(normalized)));
+      const select = $('#mediaSelect');
+      select.replaceChildren(new Option(kind === 'tv' && !normalized ? 'Tìm kênh theo tên hoặc tải trang khác' : 'Chọn nội dung phát', ''));
+      visible.forEach(item => select.add(new Option(item.name || item.id, item.id)));
+      const status = $('#mediaCatalogStatus');
+      status.classList.remove('error');
+      if (visible.length) {
+        status.textContent = kind === 'tv' && !normalized
+          ? 'Hiển thị ' + visible.length + ' kênh đầu. Nhập tên kênh rồi bấm Tải danh sách để tìm tiếp.'
+          : 'Có ' + visible.length + (kind === 'radio' ? ' đài đã lưu.' : ' kết quả kênh.');
+      } else {
+        status.textContent = kind === 'radio' ? 'Chưa có đài radio phù hợp đã lưu trên robot.' : 'Không tìm thấy kênh phù hợp.';
+      }
+      updateMediaScheduler();
+    }
+    async function loadMediaCatalog() {
+      if (mediaCatalogBusy || busy) return;
+      mediaCatalogBusy = true;
+      const kind = $('#mediaScheduleForm [name="kind"]').value;
+      const query = $('#mediaSearch').value.trim();
+      const status = $('#mediaCatalogStatus');
+      status.classList.remove('error');
+      status.textContent = 'Đang tải danh sách qua kết nối robot…';
+      updateMediaScheduler();
+      try {
+        const url = kind === 'radio'
+          ? '/api/radio/favorites'
+          : '/api/tv/channels?query=' + encodeURIComponent(query) + '&page=0';
+        const response = await fetch(url, {cache:'no-store'});
+        const data = await response.json();
+        if (!response.ok || data.ok === false) throw new Error(data.error || 'Chưa lấy được danh sách.');
+        mediaCatalogKind = kind;
+        mediaCatalogItems = Array.isArray(data.items) ? data.items : [];
+        renderMediaCatalog(mediaCatalogItems, kind, query);
+      } catch (error) {
+        status.classList.add('error');
+        status.textContent = error.message || 'Robot chưa lấy được danh sách nội dung.';
+        $('#mediaSelect').replaceChildren(new Option('Không tải được danh sách', ''));
+      } finally {
+        mediaCatalogBusy = false;
+        updateMediaScheduler();
+      }
+    }
+    $('#mediaScheduleForm [name="kind"]').addEventListener('change', () => {
+      $('#mediaSearch').value = '';
+      $('#mediaSelect').replaceChildren(new Option('Đang tải danh sách…', ''));
+      loadMediaCatalog();
+    });
+    $('#loadMediaCatalog').addEventListener('click', loadMediaCatalog);
+    $('#mediaSearch').addEventListener('input', () => {
+      if (mediaCatalogKind === 'radio')
+        renderMediaCatalog(mediaCatalogItems, 'radio', $('#mediaSearch').value);
+    });
+    $('#mediaSelect').addEventListener('change', updateMediaScheduler);
+    $('#mediaScheduleForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const selected = $('#mediaSelect').selectedOptions[0];
+      if (!values.get('media_id') || !selected) return;
+      send({op:'add', kind:values.get('kind'), media_id:values.get('media_id'),
+        title:selected.textContent, at:values.get('at'), days:selectedDays('#mediaDays')});
+    });
+    loadMediaCatalog();
     let lunarPreviewRequest = 0;
     let lunarPreviewTimer = 0;
     async function updateReminderLunarPreview() {

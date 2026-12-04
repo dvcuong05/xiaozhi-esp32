@@ -127,6 +127,39 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             metadata.title = kPaths[index] + std::string("/robot/ringtones/").size();
             metadata.source_path = kPaths[index];
             Application::GetInstance().RequestLocalMedia(std::move(metadata), std::move(input));
+        },
+        [](const std::string& kind, const std::string& media_id, std::string* error) {
+            cJSON* request = cJSON_CreateObject();
+            if (!request) {
+                if (error)
+                    *error = "Không đủ bộ nhớ để gửi lịch phát.";
+                return false;
+            }
+            const bool radio = kind == "radio";
+            cJSON_AddStringToObject(request, "op", radio ? "radio.schedule.play" : "tv.play");
+            cJSON_AddStringToObject(request, radio ? "station_id" : "id", media_id.c_str());
+            char* encoded = cJSON_PrintUnformatted(request);
+            cJSON_Delete(request);
+            if (!encoded) {
+                if (error)
+                    *error = "Không tạo được yêu cầu phát.";
+                return false;
+            }
+            std::string payload(encoded), response;
+            cJSON_free(encoded);
+            if (!Application::GetInstance().RequestService(payload, &response, error))
+                return false;
+            cJSON* result = cJSON_Parse(response.c_str());
+            const auto* ok = result ? cJSON_GetObjectItemCaseSensitive(result, "ok") : nullptr;
+            const auto* detail =
+                result ? cJSON_GetObjectItemCaseSensitive(result, "error") : nullptr;
+            const bool has_error =
+                cJSON_IsString(detail) && detail->valuestring && detail->valuestring[0];
+            const bool accepted = result && !cJSON_IsFalse(ok) && !has_error;
+            if (!accepted && error && cJSON_IsString(detail) && detail->valuestring)
+                *error = detail->valuestring;
+            cJSON_Delete(result);
+            return accepted;
         });
     time_service_->Start();
     std::weak_ptr<RobotTimeService> schedule_service = time_service_;

@@ -70,6 +70,7 @@ esp_err_t TvWebServer::Register(httpd_handle_t server) {
         {"/api/tv/channel/delete", HTTP_POST, Handle, this},
         {"/api/tv/check", HTTP_POST, Handle, this},
         {"/api/tv/play", HTTP_POST, Handle, this},
+        {"/api/radio/favorites", HTTP_GET, Handle, this},
     };
     static_assert(sizeof(routes) / sizeof(routes[0]) == kHandlerCount);
     for (auto& route : routes) {
@@ -227,6 +228,8 @@ esp_err_t TvWebServer::Request(httpd_req_t* req) {
     uri.resize(uri.find('?') == std::string::npos ? uri.size() : uri.find('?'));
     if (uri == "/api/tv/channels")
         op = "tv.channels.list";
+    else if (uri == "/api/radio/favorites")
+        op = "radio.favorites.list";
     else if (uri == "/api/tv/channel")
         op = req->method == HTTP_GET ? "tv.channels.get" : "tv.channels.save";
     else if (uri == "/api/tv/channel/delete")

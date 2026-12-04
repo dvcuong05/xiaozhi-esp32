@@ -66,6 +66,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
+| [Lịch phát Radio & Live TV](features/time/README.md) | Đã triển khai, chờ nghiệm thu trên robot | Lịch cục bộ dùng NVS; Radio từ đài đã lưu, TV từ catalog. Không đồng bộ với lịch Radio backend/MyRobot. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |

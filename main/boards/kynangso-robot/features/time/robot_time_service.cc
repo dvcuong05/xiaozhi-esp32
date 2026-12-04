@@ -1,6 +1,8 @@
 #include "features/time/robot_time_service.h"
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <freertos/idf_additions.h>
 #include <nvs.h>
 #include <algorithm>
 #include <cmath>
@@ -182,15 +184,40 @@ bool ValidTitle(const std::string& s) {
     return s.size() <= 96 &&
            std::none_of(s.begin(), s.end(), [](unsigned char c) { return c < 32 || c == 127; });
 }
+bool ValidMediaId(const std::string& value) {
+    return !value.empty() && value.size() <= 48 &&
+           std::all_of(value.begin(), value.end(), [](unsigned char c) {
+               return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                      c == '_' || c == '-';
+           });
+}
 }  // namespace
 
-RobotTimeService::RobotTimeService(Present present) : present_(std::move(present)) {}
+RobotTimeService::RobotTimeService(Present present, MediaAction media_action)
+    : present_(std::move(present)), media_action_(std::move(media_action)) {}
 RobotTimeService::~RobotTimeService() { Stop(); }
 bool RobotTimeService::Start() {
     Load();
     stopped_ = xSemaphoreCreateBinary();
     if (!stopped_)
         return false;
+    if (media_action_) {
+        media_queue_ = xQueueCreate(entries_.size(), sizeof(MediaJob));
+        media_stopped_ = xSemaphoreCreateBinary();
+        if (media_queue_ && media_stopped_ &&
+            xTaskCreateWithCaps(MediaTask, "time_media", 6144, this, 1, &media_task_,
+                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS) {
+            ESP_LOGI("RobotTime", "Media schedule worker ready (PSRAM stack)");
+        } else {
+            ESP_LOGW("RobotTime", "Media schedule unavailable: PSRAM worker could not start");
+            if (media_queue_)
+                vQueueDelete(media_queue_);
+            if (media_stopped_)
+                vSemaphoreDelete(media_stopped_);
+            media_queue_ = nullptr;
+            media_stopped_ = nullptr;
+        }
+    }
     if (xTaskCreate(
             [](void* arg) {
                 auto* self = static_cast<RobotTimeService*>(arg);
@@ -204,6 +231,18 @@ bool RobotTimeService::Start() {
             "robot_time", 6144, this, 1, &task_) != pdPASS) {
         vSemaphoreDelete(stopped_);
         stopped_ = nullptr;
+        if (media_task_) {
+            MediaJob stop_job{};
+            xQueueSend(media_queue_, &stop_job, portMAX_DELAY);
+            xSemaphoreTake(media_stopped_, portMAX_DELAY);
+            media_task_ = nullptr;
+        }
+        if (media_queue_)
+            vQueueDelete(media_queue_);
+        if (media_stopped_)
+            vSemaphoreDelete(media_stopped_);
+        media_queue_ = nullptr;
+        media_stopped_ = nullptr;
         return false;
     }
     return true;
@@ -215,10 +254,43 @@ void RobotTimeService::Stop() {
         xSemaphoreTake(stopped_, portMAX_DELAY);
         task_ = nullptr;
     }
+    if (media_task_) {
+        MediaJob stop_job{};
+        xQueueSend(media_queue_, &stop_job, portMAX_DELAY);
+        xSemaphoreTake(media_stopped_, portMAX_DELAY);
+        media_task_ = nullptr;
+    }
+    if (media_queue_) {
+        vQueueDelete(media_queue_);
+        media_queue_ = nullptr;
+    }
+    if (media_stopped_) {
+        vSemaphoreDelete(media_stopped_);
+        media_stopped_ = nullptr;
+    }
     if (stopped_) {
         vSemaphoreDelete(stopped_);
         stopped_ = nullptr;
     }
+}
+
+void RobotTimeService::MediaTask(void* context) {
+    auto* self = static_cast<RobotTimeService*>(context);
+    MediaJob job{};
+    while (xQueueReceive(self->media_queue_, &job, portMAX_DELAY) == pdTRUE) {
+        if (job.id == 0)
+            break;
+        std::string error;
+        const bool accepted =
+            self->media_action_ && self->media_action_(job.kind, job.media_id, &error);
+        if (accepted)
+            ESP_LOGI("RobotTime", "Scheduled %s accepted: %s", job.kind, job.title);
+        else
+            ESP_LOGW("RobotTime", "Scheduled %s failed: %s (%s)", job.kind, job.title,
+                     error.c_str());
+    }
+    xSemaphoreGive(self->media_stopped_);
+    vTaskDeleteWithCaps(nullptr);
 }
 
 cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) const {
@@ -260,8 +332,10 @@ cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) co
         const auto& e = *entry;
         auto* j = cJSON_CreateObject();
         cJSON_AddNumberToObject(j, "id", e.id);
-        cJSON_AddStringToObject(j, "kind", e.alarm ? "alarm" : "reminder");
+        cJSON_AddStringToObject(j, "kind", e.kind.c_str());
         cJSON_AddStringToObject(j, "title", e.title.c_str());
+        if (!e.media_id.empty())
+            cJSON_AddStringToObject(j, "media_id", e.media_id.c_str());
         cJSON_AddBoolToObject(j, "enabled", e.enabled);
         cJSON_AddNumberToObject(j, "due", e.due);
         cJSON_AddNumberToObject(j, "hour", e.hour);
@@ -342,16 +416,19 @@ void RobotTimeService::Load() {
             e.buffer = Number(j, "buffer", 0, 0, 180);
             const auto kind = Text(j, "kind");
             auto* due = cJSON_GetObjectItemCaseSensitive(j, "due");
-            if (e.id < 0 || e.hour < 0 || e.minute < 0 || e.days < 0 || e.arrival_stage < 0 || !ValidTitle(e.title) ||
-                (kind != "alarm" && kind != "reminder") || !cJSON_IsNumber(due) ||
-                !std::isfinite(due->valuedouble) || due->valuedouble < kValidTime ||
-                due->valuedouble > 4102444800LL ||
+            e.kind = kind;
+            e.media_id = Text(j, "media_id");
+            const bool media = kind == "radio" || kind == "tv";
+            if (e.id < 0 || e.hour < 0 || e.minute < 0 || e.days < 0 || e.arrival_stage < 0 ||
+                !ValidTitle(e.title) || (kind != "alarm" && kind != "reminder" && !media) ||
+                (media && !ValidMediaId(e.media_id)) || (!media && !e.media_id.empty()) ||
+                !cJSON_IsNumber(due) || !std::isfinite(due->valuedouble) ||
+                due->valuedouble < kValidTime || due->valuedouble > 4102444800LL ||
                 std::any_of(entries_.begin(), entries_.end(),
                             [&](const Entry& x) { return x.id == e.id; })) {
                 storage_ok_ = false;
                 break;
             }
-            e.alarm = kind == "alarm";
             e.enabled = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "enabled"));
             e.due = static_cast<int64_t>(due->valuedouble);
             entries_[index++] = std::move(e);
@@ -395,6 +472,8 @@ std::string RobotTimeService::Status(const char* error, const char* scope) const
     if (error)
         cJSON_AddStringToObject(j, "error", error);
     cJSON_AddBoolToObject(j, "available", task_ != nullptr && !stopping_);
+    cJSON_AddBoolToObject(j, "media_schedule_available",
+                          media_task_ != nullptr && media_queue_ != nullptr && !stopping_);
     const auto now = ClockNow();
     cJSON_AddBoolToObject(j, "clock_ready", now >= kValidTime);
     cJSON_AddBoolToObject(j, "storage_ok", storage_ok_);
@@ -557,9 +636,19 @@ std::string RobotTimeService::ArrivalCommand(const cJSON* command, const std::st
                 time_t local_epoch = due[i] + kZone;
                 tm local{};
                 gmtime_r(&local_epoch, &local);
-                *slot = {id, local.tm_hour, local.tm_min, 0,
-                         true, false, due[i], std::string(labels[i]) + ": " + title,
-                         static_cast<int>(i + 1), travel, prepare, buffer};
+                Entry entry;
+                entry.id = id;
+                entry.hour = local.tm_hour;
+                entry.minute = local.tm_min;
+                entry.enabled = true;
+                entry.due = due[i];
+                entry.title = std::string(labels[i]) + ": " + title;
+                entry.kind = "reminder";
+                entry.arrival_stage = static_cast<int>(i + 1);
+                entry.travel = travel;
+                entry.prepare = prepare;
+                entry.buffer = buffer;
+                *slot = std::move(entry);
             }
         }
         if (!Save()) {
@@ -686,12 +775,23 @@ std::string RobotTimeService::Command(const cJSON* j) {
         if (!ValidTitle(e.title))
             return Status("Nội dung tối đa 96 byte UTF-8, không có ký tự điều khiển");
         const auto kind = Text(j, "kind");
-        if (kind != "alarm" && kind != "reminder")
-            return Status("kind phải là alarm hoặc reminder");
-        e.alarm = kind == "alarm";
+        const bool alarm = kind == "alarm";
+        const bool media = kind == "radio" || kind == "tv";
+        if (!alarm && kind != "reminder" && !media)
+            return Status("kind phải là alarm, reminder, radio hoặc tv");
+        e.kind = kind;
+        if (media) {
+            e.media_id = Text(j, "media_id");
+            if (!media_task_ || !media_queue_)
+                return Status("Lịch phát chưa sẵn sàng trên robot");
+            if (!ValidMediaId(e.media_id))
+                return Status("ID đài hoặc kênh không hợp lệ");
+        }
         if (e.title.empty())
-            e.title = e.alarm ? "Báo thức" : "Nhắc việc";
-        if (e.alarm) {
+            e.title = alarm
+                          ? "Báo thức"
+                          : (kind == "radio" ? "Radio" : (kind == "tv" ? "Live TV" : "Nhắc việc"));
+        if (alarm) {
             e.hour = Number(j, "hour", -1, 0, 23);
             e.minute = Number(j, "minute", -1, 0, 59);
             e.days = Number(j, "days", 0, 0, 127);
@@ -715,7 +815,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
             if (LocalTime(e.due).substr(0, 16) != expected || e.due <= ClockNow())
                 return Status("Ngày không hợp lệ hoặc đã qua");
         }
-        if (!e.alarm) {
+        if (!alarm) {
             const int64_t requested_due = e.due;
             time_t local_due = requested_due + kZone;
             tm local{};
@@ -749,7 +849,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
                 return Status("Tên lịch không hợp lệ; tối đa 96 byte UTF-8");
             it->title = std::move(title);
         } else if (op == "reschedule") {
-            if (it->alarm) {
+            if (it->kind == "alarm") {
                 const int hour = Number(j, "hour", -1, 0, 23);
                 const int minute = Number(j, "minute", -1, 0, 59);
                 if (hour < 0 || minute < 0)
@@ -817,10 +917,10 @@ std::string RobotTimeService::Command(const cJSON* j) {
         if (op == "enable") {
             if (ClockNow() < kValidTime)
                 return Status("Chưa đồng bộ giờ");
-            if (it->alarm || it->days)
+            if (it->kind == "alarm" || it->days)
                 it->due = NextAlarm(*it, ClockNow());
             else if (it->due <= ClockNow())
-                return Status("Nhắc việc đã qua; hãy tạo lịch mới");
+                return Status("Lịch đã qua; hãy tạo lịch mới");
         }
         it->enabled = op == "enable";
         if (!Save()) {
@@ -933,9 +1033,29 @@ void RobotTimeService::Tick() {
             for (auto& e : entries_) {
                 if (!e.id || !e.enabled || e.due > now)
                     continue;
-                if (now - e.due <= 600)
-                    PushAlert(e.id, e.title, e.alarm ? "alarm" : "reminder",
-                              e.alarm ? TimeRingtone::Alarm : TimeRingtone::Reminder);
+                if (e.kind == "radio" || e.kind == "tv") {
+                    if (now - e.due <= 30) {
+                        if (media_queue_) {
+                            MediaJob job{};
+                            job.id = e.id;
+                            snprintf(job.kind, sizeof(job.kind), "%s", e.kind.c_str());
+                            snprintf(job.media_id, sizeof(job.media_id), "%s", e.media_id.c_str());
+                            snprintf(job.title, sizeof(job.title), "%s", e.title.c_str());
+                            if (xQueueSend(media_queue_, &job, 0) != pdTRUE)
+                                ESP_LOGW("RobotTime", "Media schedule queue full; skipped %s",
+                                         e.title.c_str());
+                        } else {
+                            ESP_LOGW("RobotTime", "Media schedule worker unavailable; skipped %s",
+                                     e.title.c_str());
+                        }
+                    } else {
+                        ESP_LOGW("RobotTime", "Missed media schedule; skipped %s", e.title.c_str());
+                    }
+                } else if (now - e.due <= 600) {
+                    const bool alarm = e.kind == "alarm";
+                    PushAlert(e.id, e.title, alarm ? "alarm" : "reminder",
+                              alarm ? TimeRingtone::Alarm : TimeRingtone::Reminder);
+                }
                 if (e.days)
                     e.due = NextAlarm(e, now);
                 else

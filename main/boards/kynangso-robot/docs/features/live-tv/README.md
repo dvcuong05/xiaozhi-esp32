@@ -5,6 +5,10 @@ Kênh có `scope=service` thuộc nhà cung cấp: giao diện `/tv` hiện nhã
 Kế hoạch đã chốt và checklist tiếp tục công việc: [PLAN.md](PLAN.md).
 Server companion: `xiaozhi-kynangso-services/docs/features/live-tv/README.md`.
 
+Lịch phát TV cục bộ được tạo trong **Lịch cá nhân** trên webserver robot; nó
+dùng cùng catalog và worker phát TV. Lịch phát, điều kiện mất mạng và khác biệt
+so với lịch Radio phía MyRobot được mô tả trong [tài liệu Lịch cá nhân](../time/README.md).
+
 ![Trang Live TV trên robot](web-ui.jpg)
 
 ## Module và quyền sở hữu

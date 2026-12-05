@@ -271,7 +271,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                         cJSON_ArrayForEach (prize, prizes) {
                             if (page.prizes.size() >= 12 || !prize->string ||
                                 std::strlen(prize->string) > 24 || !cJSON_IsArray(prize) ||
-                                cJSON_GetArraySize(prize) < 1 || cJSON_GetArraySize(prize) > 6) {
+                                cJSON_GetArraySize(prize) < 1 || cJSON_GetArraySize(prize) > 7) {
                                 valid = false;
                                 break;
                             }

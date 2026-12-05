@@ -71,6 +71,11 @@ Backend không đợi toàn miền hoàn tất: nếu có ít nhất một đài
 đủ, lịch trả các đài sẵn sàng để robot hiển thị. Chỉ khi chưa có đài hoàn chỉnh
 mới trả `pending` và kích hoạt retry. Vietlott tiếp tục chờ kỳ quay hoàn chỉnh.
 
+Mỗi dòng giải XSKT chấp nhận tối đa 7 số. Giới hạn cũ là 6 đã khiến firmware từ
+chối toàn bộ kết quả miền Nam: Giải 4 có 7 số mỗi đài. Khi gặp log
+“Dữ liệu kết quả xổ số không hợp lệ”, cần kiểm tra firmware đã được build và
+flash với parser mới hay chưa.
+
 ### Bảng kết quả trên TFT
 
 Mỗi đài có một trang tự cuộn trong khoảng 15 giây. Miền Bắc hiển thị từ Đặc biệt đến Giải Bảy, miền Trung và miền Nam từ Giải Tám đến Đặc biệt. Robot đọc giải đặc biệt từng đài. Khi dò vé, giải đặc biệt XSKT và vé Vietlott trúng có pháo hoa; giải thường XSKT có hiệu ứng nhẹ hơn.

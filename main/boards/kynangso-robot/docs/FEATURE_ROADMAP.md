@@ -66,7 +66,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
-| [Lịch phát Radio & Live TV](features/time/README.md) | Đã nghiệm thu trên robot thật (05/12/2026) | Chủ robot xác nhận lịch cục bộ Radio và Live TV hoạt động ổn. Dùng NVS; Radio từ đài đã lưu, TV từ catalog. Tách biệt lịch Radio backend/MyRobot. |
+| [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Lịch Radio/TV đã nghiệm thu; lịch xổ số đang chờ build và nghiệm thu | `/time` quản lý báo thức, nhắc việc, Radio/Live TV và xổ số. Lịch xổ số truy vấn theo đúng ngày, hiện kết quả lên TFT và retry tối đa 3 lần cách nhau 10 phút. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã nghiệm thu đầy đủ trên robot thật (05/12/2026) | Chủ robot xác nhận tính năng ổn định. XSKT hiển thị bảng theo hàng với nhãn `GIẢI I`, `GIẢI 2`–`GIẢI 8` và `ĐẶC BIỆT`; Vietlott và số may mắn dùng animation gold. Backend chỉ truy vấn khi được hỏi; không polling hoặc lưu số/vé. |

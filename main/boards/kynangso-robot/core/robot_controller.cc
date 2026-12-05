@@ -90,14 +90,22 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             });
         });
     face_themes_->Start();
-    time_service_ =
-        std::make_shared<RobotTimeService>([this](const TimeView& view, TimeRingtone ringtone) {
+    time_service_ = std::make_shared<RobotTimeService>(
+        [this](const TimeView& view, TimeRingtone ringtone) {
             using FocusPhase = RobotEdison::FocusPhase;
             switch (view.focus_light) {
-                case TimeView::FocusLight::None: edison_.SetFocusPhase(FocusPhase::None); break;
-                case TimeView::FocusLight::Focus: edison_.SetFocusPhase(FocusPhase::Focus); break;
-                case TimeView::FocusLight::Break: edison_.SetFocusPhase(FocusPhase::Break); break;
-                case TimeView::FocusLight::Complete: edison_.SetFocusPhase(FocusPhase::Complete); break;
+                case TimeView::FocusLight::None:
+                    edison_.SetFocusPhase(FocusPhase::None);
+                    break;
+                case TimeView::FocusLight::Focus:
+                    edison_.SetFocusPhase(FocusPhase::Focus);
+                    break;
+                case TimeView::FocusLight::Break:
+                    edison_.SetFocusPhase(FocusPhase::Break);
+                    break;
+                case TimeView::FocusLight::Complete:
+                    edison_.SetFocusPhase(FocusPhase::Complete);
+                    break;
             }
             display_.SetTimeView(view);
             if (ringtone == TimeRingtone::None)
@@ -128,28 +136,182 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             metadata.source_path = kPaths[index];
             Application::GetInstance().RequestLocalMedia(std::move(metadata), std::move(input));
         },
-        [](const std::string& kind, const std::string& media_id, std::string* error) {
+        [this](const std::string& kind, const std::string& media_id, const std::string& draw_date,
+               std::string* error) {
+            const bool lottery = kind == "lottery";
             cJSON* request = cJSON_CreateObject();
             if (!request) {
                 if (error)
-                    *error = "Không đủ bộ nhớ để gửi lịch phát.";
-                return false;
+                    *error = "Không đủ bộ nhớ để gửi lịch.";
+                return lottery ? RobotTimeService::MediaActionResult::Retry
+                               : RobotTimeService::MediaActionResult::Failed;
             }
             const bool radio = kind == "radio";
-            cJSON_AddStringToObject(request, "op", radio ? "radio.schedule.play" : "tv.play");
-            cJSON_AddStringToObject(request, radio ? "station_id" : "id", media_id.c_str());
+            if (lottery) {
+                cJSON_AddStringToObject(request, "op", "lottery.schedule.query");
+                cJSON_AddStringToObject(request, "selection", media_id.c_str());
+                cJSON_AddStringToObject(request, "draw_date", draw_date.c_str());
+            } else {
+                cJSON_AddStringToObject(request, "op", radio ? "radio.schedule.play" : "tv.play");
+                cJSON_AddStringToObject(request, radio ? "station_id" : "id", media_id.c_str());
+            }
             char* encoded = cJSON_PrintUnformatted(request);
             cJSON_Delete(request);
             if (!encoded) {
                 if (error)
-                    *error = "Không tạo được yêu cầu phát.";
-                return false;
+                    *error = "Không tạo được yêu cầu lịch.";
+                return lottery ? RobotTimeService::MediaActionResult::Retry
+                               : RobotTimeService::MediaActionResult::Failed;
             }
             std::string payload(encoded), response;
             cJSON_free(encoded);
             if (!Application::GetInstance().RequestService(payload, &response, error))
-                return false;
+                return lottery ? RobotTimeService::MediaActionResult::Retry
+                               : RobotTimeService::MediaActionResult::Failed;
             cJSON* result = cJSON_Parse(response.c_str());
+            if (lottery) {
+                std::string().swap(response);
+                const char* status =
+                    result
+                        ? cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(result, "status"))
+                        : nullptr;
+                if (status && std::strcmp(status, "pending") == 0) {
+                    cJSON_Delete(result);
+                    if (error)
+                        *error = "Nguồn chưa có kết quả xổ số đầy đủ.";
+                    return RobotTimeService::MediaActionResult::Retry;
+                }
+                kynangso::LotteryDraw draw{};
+                draw.mode = kynangso::LotteryDrawMode::Result;
+                draw.outcome = kynangso::LotteryDrawOutcome::Results;
+                const char* date = result ? cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(
+                                                result, "draw_date"))
+                                          : nullptr;
+                const auto parse_number = [](const cJSON* item, uint8_t* number) {
+                    const char* value = cJSON_GetStringValue(item);
+                    if (!value || !*value || std::strlen(value) > 2)
+                        return false;
+                    int parsed = 0;
+                    for (const char* digit = value; *digit; ++digit) {
+                        if (*digit < '0' || *digit > '9')
+                            return false;
+                        parsed = parsed * 10 + (*digit - '0');
+                    }
+                    if (parsed < 1 || parsed > 99)
+                        return false;
+                    *number = static_cast<uint8_t>(parsed);
+                    return true;
+                };
+                bool valid = status && std::strcmp(status, "complete") == 0 && date &&
+                             std::strlen(date) <= 16 && draw_date == date;
+                if (media_id == "mega645" || media_id == "power655") {
+                    draw.game = media_id == "mega645" ? kynangso::LotteryDrawGame::Mega645
+                                                      : kynangso::LotteryDrawGame::Power655;
+                    const auto* item =
+                        result ? cJSON_GetObjectItemCaseSensitive(result, "draw") : nullptr;
+                    const auto* numbers = cJSON_GetObjectItemCaseSensitive(item, "numbers");
+                    valid = valid && cJSON_IsArray(numbers) && cJSON_GetArraySize(numbers) == 6;
+                    if (valid) {
+                        for (int index = 0; index < 6; ++index) {
+                            if (!parse_number(cJSON_GetArrayItem(numbers, index),
+                                              &draw.numbers[index])) {
+                                valid = false;
+                                break;
+                            }
+                        }
+                    }
+                    draw.number_count = valid ? 6 : 0;
+                    const auto* special = cJSON_GetObjectItemCaseSensitive(item, "special_number");
+                    const char* special_text = cJSON_GetStringValue(special);
+                    if (media_id == "power655" && special_text && *special_text) {
+                        valid = valid && parse_number(special, &draw.special_number);
+                        draw.has_special_number = valid;
+                    }
+                    draw.title =
+                        media_id == "mega645" ? "Vietlott · Mega 6/45" : "Vietlott · Power 6/55";
+                    draw.subtitle = std::string("Kỳ ") + (date ? date : "");
+                } else {
+                    draw.game = kynangso::LotteryDrawGame::Province;
+                    const char* region =
+                        result ? cJSON_GetStringValue(
+                                     cJSON_GetObjectItemCaseSensitive(result, "region"))
+                               : nullptr;
+                    const auto* draws =
+                        result ? cJSON_GetObjectItemCaseSensitive(result, "draws") : nullptr;
+                    valid = valid && region && cJSON_IsArray(draws) &&
+                            cJSON_GetArraySize(draws) >= 1 && cJSON_GetArraySize(draws) <= 3;
+                    if (valid) {
+                        const char* region_name = std::strcmp(region, "MB") == 0   ? "Miền Bắc"
+                                                  : std::strcmp(region, "MT") == 0 ? "Miền Trung"
+                                                  : std::strcmp(region, "MN") == 0 ? "Miền Nam"
+                                                                                   : nullptr;
+                        valid = region_name != nullptr;
+                        if (valid) {
+                            draw.title = std::string("Xổ số ") + region_name;
+                            draw.subtitle = std::string("Kỳ ") + date;
+                        }
+                    }
+                    const cJSON* station;
+                    cJSON_ArrayForEach (station, draws) {
+                        const char* name = cJSON_GetStringValue(
+                            cJSON_GetObjectItemCaseSensitive(station, "station"));
+                        const char* station_date = cJSON_GetStringValue(
+                            cJSON_GetObjectItemCaseSensitive(station, "draw_date"));
+                        const auto* prizes = cJSON_GetObjectItemCaseSensitive(station, "prizes");
+                        if (!valid || !name || std::strlen(name) > 64 || !station_date ||
+                            std::strlen(station_date) > 16 || draw_date != station_date ||
+                            !cJSON_IsObject(prizes)) {
+                            valid = false;
+                            break;
+                        }
+                        kynangso::LotteryPage page;
+                        page.name = name;
+                        page.date = station_date;
+                        const cJSON* prize;
+                        cJSON_ArrayForEach (prize, prizes) {
+                            if (page.prizes.size() >= 12 || !prize->string ||
+                                std::strlen(prize->string) > 24 || !cJSON_IsArray(prize) ||
+                                cJSON_GetArraySize(prize) < 1 || cJSON_GetArraySize(prize) > 6) {
+                                valid = false;
+                                break;
+                            }
+                            kynangso::LotteryPrizeRow row;
+                            row.label = prize->string;
+                            const cJSON* value;
+                            cJSON_ArrayForEach (value, prize) {
+                                const char* text = cJSON_GetStringValue(value);
+                                if (!text || !*text || std::strlen(text) > 6 ||
+                                    !std::all_of(text, text + std::strlen(text),
+                                                 [](unsigned char digit) {
+                                                     return digit >= '0' && digit <= '9';
+                                                 })) {
+                                    valid = false;
+                                    break;
+                                }
+                                row.numbers.emplace_back(text);
+                            }
+                            if (!valid)
+                                break;
+                            page.prizes.push_back(std::move(row));
+                        }
+                        if (!valid || page.prizes.empty()) {
+                            valid = false;
+                            break;
+                        }
+                        draw.pages.push_back(std::move(page));
+                    }
+                    valid = valid && !draw.pages.empty();
+                }
+                cJSON_Delete(result);
+                if (valid) {
+                    draw.status_text = "Kết quả đã công bố";
+                    valid = ShowLotteryDraw(std::move(draw));
+                }
+                if (!valid && error)
+                    *error = "Dữ liệu kết quả xổ số không hợp lệ.";
+                return valid ? RobotTimeService::MediaActionResult::Complete
+                             : RobotTimeService::MediaActionResult::Failed;
+            }
             const auto* ok = result ? cJSON_GetObjectItemCaseSensitive(result, "ok") : nullptr;
             const auto* detail =
                 result ? cJSON_GetObjectItemCaseSensitive(result, "error") : nullptr;
@@ -159,7 +321,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             if (!accepted && error && cJSON_IsString(detail) && detail->valuestring)
                 *error = detail->valuestring;
             cJSON_Delete(result);
-            return accepted;
+            return accepted ? RobotTimeService::MediaActionResult::Complete
+                            : RobotTimeService::MediaActionResult::Failed;
         });
     time_service_->Start();
     std::weak_ptr<RobotTimeService> schedule_service = time_service_;

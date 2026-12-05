@@ -50,8 +50,10 @@ enum class TimeRingtone {
 // monotonic time and deliberately end on power loss. All UI runs on Application.
 class RobotTimeService : public std::enable_shared_from_this<RobotTimeService> {
 public:
+    enum class MediaActionResult { Complete, Retry, Failed };
     using Present = std::function<void(const TimeView&, TimeRingtone)>;
-    using MediaAction = std::function<bool(const std::string&, const std::string&, std::string*)>;
+    using MediaAction = std::function<MediaActionResult(const std::string&, const std::string&,
+                                                        const std::string&, std::string*)>;
     RobotTimeService(Present present, MediaAction media_action);
     ~RobotTimeService();
     bool Start();
@@ -67,14 +69,18 @@ private:
         int64_t due = 0;
         std::string title;
         std::string kind = "reminder", media_id;
+        std::string lottery_draw_date;
         int arrival_stage = 0;
         int travel = 0, prepare = 0, buffer = 0;
+        int retry_count = 0;
+        bool in_flight = false;
     };
     struct MediaJob {
         int id = 0;
         char kind[8] = {};
         char media_id[49] = {};
         char title[97] = {};
+        char draw_date[11] = {};
     };
     struct Alert {
         int id;
@@ -107,6 +113,7 @@ private:
     mutable VietnameseLunarDate lunar_cache_;
     void Tick();
     static void MediaTask(void* context);
+    void CompleteMediaJob(const MediaJob& job, MediaActionResult result);
     void Load();
     bool Save();
     std::string ArrivalCommand(const cJSON* command, const std::string& op);

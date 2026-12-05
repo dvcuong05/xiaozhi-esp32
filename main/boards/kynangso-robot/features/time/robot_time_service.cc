@@ -192,6 +192,28 @@ bool ValidMediaId(const std::string& value) {
            });
 }
 bool IsMediaSchedule(const std::string& kind) { return kind == "radio" || kind == "tv"; }
+bool IsLotterySchedule(const std::string& kind) { return kind == "lottery"; }
+bool ValidLotterySelection(const std::string& value) {
+    return value == "mb" || value == "mt" || value == "mn" || value == "mega645" ||
+           value == "power655";
+}
+bool ValidIsoDate(const std::string& value) {
+    if (value.size() != 10 || value[4] != '-' || value[7] != '-')
+        return false;
+    for (size_t index : {0U, 1U, 2U, 3U, 5U, 6U, 8U, 9U})
+        if (value[index] < '0' || value[index] > '9')
+            return false;
+    const int year =
+        (value[0] - '0') * 1000 + (value[1] - '0') * 100 + (value[2] - '0') * 10 + value[3] - '0';
+    const int month = (value[5] - '0') * 10 + value[6] - '0';
+    const int day = (value[8] - '0') * 10 + value[9] - '0';
+    if (year < 2000 || year > 2100 || month < 1 || month > 12)
+        return false;
+    static constexpr int days_per_month[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    const int max_day = days_per_month[month - 1] + (month == 2 && leap ? 1 : 0);
+    return day >= 1 && day <= max_day;
+}
 }  // namespace
 
 RobotTimeService::RobotTimeService(Present present, MediaAction media_action)
@@ -282,16 +304,50 @@ void RobotTimeService::MediaTask(void* context) {
         if (job.id == 0)
             break;
         std::string error;
-        const bool accepted =
-            self->media_action_ && self->media_action_(job.kind, job.media_id, &error);
-        if (accepted)
-            ESP_LOGI("RobotTime", "Scheduled %s accepted: %s", job.kind, job.title);
+        const auto result = self->media_action_
+                                ? self->media_action_(job.kind, job.media_id, job.draw_date, &error)
+                                : MediaActionResult::Failed;
+        self->CompleteMediaJob(job, result);
+        if (result == MediaActionResult::Complete)
+            ESP_LOGI("RobotTime", "Scheduled %s completed: %s", job.kind, job.title);
+        else if (result == MediaActionResult::Retry)
+            ESP_LOGI("RobotTime", "Scheduled %s will retry: %s", job.kind, job.title);
         else
             ESP_LOGW("RobotTime", "Scheduled %s failed: %s (%s)", job.kind, job.title,
                      error.c_str());
     }
     xSemaphoreGive(self->media_stopped_);
     vTaskDeleteWithCaps(nullptr);
+}
+
+void RobotTimeService::CompleteMediaJob(const MediaJob& job, MediaActionResult result) {
+    if (job.id <= 0 || std::strcmp(job.kind, "lottery") != 0)
+        return;
+    std::lock_guard lock(mutex_);
+    auto entry = std::find_if(entries_.begin(), entries_.end(), [&](const Entry& item) {
+        return item.id == job.id && item.kind == "lottery";
+    });
+    if (entry == entries_.end())
+        return;
+    entry->in_flight = false;
+    if (result == MediaActionResult::Retry && entry->retry_count < 3) {
+        ++entry->retry_count;
+        entry->due = ClockNow() + 10 * 60;
+    } else if (entry->days) {
+        entry->due = NextAlarm(*entry, ClockNow());
+        entry->retry_count = 0;
+        entry->lottery_draw_date.clear();
+    } else {
+        entry->enabled = false;
+        if (result == MediaActionResult::Retry) {
+            entry->title = "Kết quả chưa có · " + entry->title;
+            if (entry->title.size() > 96)
+                entry->title.resize(96);
+        }
+        entry->lottery_draw_date.clear();
+    }
+    if (!Save())
+        ESP_LOGE("RobotTime", "Cannot save lottery retry state");
 }
 
 cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) const {
@@ -305,7 +361,7 @@ cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) co
     for (const auto& entry : entries_) {
         if (!entry.id)
             continue;
-        if (summary_scope && IsMediaSchedule(entry.kind))
+        if (summary_scope && (IsMediaSchedule(entry.kind) || IsLotterySchedule(entry.kind)))
             continue;
         if (scope && std::strcmp(scope, "today") == 0 &&
             (!entry.enabled || LocalTime(entry.due).substr(0, 10) != today))
@@ -346,6 +402,10 @@ cJSON* RobotTimeService::EntriesJson(const char* scope, bool include_details) co
         cJSON_AddNumberToObject(j, "hour", e.hour);
         cJSON_AddNumberToObject(j, "minute", e.minute);
         cJSON_AddNumberToObject(j, "days", e.days);
+        if (e.retry_count)
+            cJSON_AddNumberToObject(j, "retry_count", e.retry_count);
+        if (!e.lottery_draw_date.empty())
+            cJSON_AddStringToObject(j, "lottery_draw_date", e.lottery_draw_date.c_str());
         if (e.arrival_stage)
             cJSON_AddNumberToObject(j, "arrival_stage", e.arrival_stage);
         if (e.arrival_stage == 3) {
@@ -419,14 +479,22 @@ void RobotTimeService::Load() {
             e.travel = Number(j, "travel", 0, 0, 720);
             e.prepare = Number(j, "prepare", 0, 0, 720);
             e.buffer = Number(j, "buffer", 0, 0, 180);
+            e.retry_count = Number(j, "retry_count", 0, 0, 3);
             const auto kind = Text(j, "kind");
             auto* due = cJSON_GetObjectItemCaseSensitive(j, "due");
             e.kind = kind;
             e.media_id = Text(j, "media_id");
+            e.lottery_draw_date = Text(j, "lottery_draw_date");
             const bool media = kind == "radio" || kind == "tv";
+            const bool lottery = kind == "lottery";
             if (e.id < 0 || e.hour < 0 || e.minute < 0 || e.days < 0 || e.arrival_stage < 0 ||
-                !ValidTitle(e.title) || (kind != "alarm" && kind != "reminder" && !media) ||
-                (media && !ValidMediaId(e.media_id)) || (!media && !e.media_id.empty()) ||
+                !ValidTitle(e.title) ||
+                (kind != "alarm" && kind != "reminder" && !media && !lottery) ||
+                ((media || lottery) && !ValidMediaId(e.media_id)) ||
+                (!media && !lottery && !e.media_id.empty()) ||
+                (lottery && !ValidLotterySelection(e.media_id)) ||
+                (!e.lottery_draw_date.empty() && !ValidIsoDate(e.lottery_draw_date)) ||
+                (lottery && e.retry_count > 0 && e.lottery_draw_date.empty()) ||
                 !cJSON_IsNumber(due) || !std::isfinite(due->valuedouble) ||
                 due->valuedouble < kValidTime || due->valuedouble > 4102444800LL ||
                 std::any_of(entries_.begin(), entries_.end(),
@@ -542,7 +610,7 @@ UpcomingScheduleList RobotTimeService::UpcomingSchedules(bool today_only) {
     for (const auto& entry : entries_) {
         if (!entry.id || !entry.enabled)
             continue;
-        if (IsMediaSchedule(entry.kind))
+        if (IsMediaSchedule(entry.kind) || IsLotterySchedule(entry.kind))
             continue;
         const int64_t due = entry.days != 0 && entry.due <= now ? NextAlarm(entry, now) : entry.due;
         if (due <= now)
@@ -784,20 +852,25 @@ std::string RobotTimeService::Command(const cJSON* j) {
         const auto kind = Text(j, "kind");
         const bool alarm = kind == "alarm";
         const bool media = kind == "radio" || kind == "tv";
-        if (!alarm && kind != "reminder" && !media)
-            return Status("kind phải là alarm, reminder, radio hoặc tv");
+        const bool lottery = kind == "lottery";
+        if (!alarm && kind != "reminder" && !media && !lottery)
+            return Status("kind phải là alarm, reminder, radio, tv hoặc lottery");
         e.kind = kind;
-        if (media) {
+        if (media || lottery) {
             e.media_id = Text(j, "media_id");
             if (!media_task_ || !media_queue_)
                 return Status("Lịch phát chưa sẵn sàng trên robot");
             if (!ValidMediaId(e.media_id))
-                return Status("ID đài hoặc kênh không hợp lệ");
+                return Status("ID nội dung lịch không hợp lệ");
+            if (lottery && !ValidLotterySelection(e.media_id))
+                return Status("Chọn miền Bắc, miền Trung, miền Nam hoặc Vietlott Mega/Power");
         }
         if (e.title.empty())
-            e.title = alarm
-                          ? "Báo thức"
-                          : (kind == "radio" ? "Radio" : (kind == "tv" ? "Live TV" : "Nhắc việc"));
+            e.title = alarm ? "Báo thức"
+                            : (kind == "radio" ? "Radio"
+                               : kind == "tv"  ? "Live TV"
+                               : lottery       ? "Kết quả xổ số"
+                                               : "Nhắc việc");
         if (alarm) {
             e.hour = Number(j, "hour", -1, 0, 23);
             e.minute = Number(j, "minute", -1, 0, 59);
@@ -1058,16 +1131,48 @@ void RobotTimeService::Tick() {
                     } else {
                         ESP_LOGW("RobotTime", "Missed media schedule; skipped %s", e.title.c_str());
                     }
+                } else if (e.kind == "lottery") {
+                    if (now - e.due > 600) {
+                        ESP_LOGW("RobotTime", "Missed lottery lookup; skipped %s", e.title.c_str());
+                        if (e.days)
+                            e.due = NextAlarm(e, now);
+                        else
+                            e.enabled = false;
+                        e.retry_count = 0;
+                        e.lottery_draw_date.clear();
+                        changed = true;
+                    } else if (!e.in_flight && media_queue_) {
+                        MediaJob job{};
+                        job.id = e.id;
+                        snprintf(job.kind, sizeof(job.kind), "%s", e.kind.c_str());
+                        snprintf(job.media_id, sizeof(job.media_id), "%s", e.media_id.c_str());
+                        snprintf(job.title, sizeof(job.title), "%s", e.title.c_str());
+                        if (e.lottery_draw_date.empty()) {
+                            const auto local = LocalTime(e.due);
+                            if (local.size() >= 10)
+                                e.lottery_draw_date = local.substr(0, 10);
+                        }
+                        if (!ValidIsoDate(e.lottery_draw_date))
+                            continue;
+                        snprintf(job.draw_date, sizeof(job.draw_date), "%s",
+                                 e.lottery_draw_date.c_str());
+                        if (xQueueSend(media_queue_, &job, 0) == pdTRUE) {
+                            e.in_flight = true;
+                            changed = true;
+                        }
+                    }
                 } else if (now - e.due <= 600) {
                     const bool alarm = e.kind == "alarm";
                     PushAlert(e.id, e.title, alarm ? "alarm" : "reminder",
                               alarm ? TimeRingtone::Alarm : TimeRingtone::Reminder);
                 }
-                if (e.days)
-                    e.due = NextAlarm(e, now);
-                else
-                    e.enabled = false;
-                changed = true;
+                if (e.kind != "lottery") {
+                    if (e.days)
+                        e.due = NextAlarm(e, now);
+                    else
+                        e.enabled = false;
+                    changed = true;
+                }
             }
         if (changed)
             Save();  // Worker only; never writes NVS from the audio/UI tick.

@@ -126,6 +126,12 @@ inline constexpr char kRobotTimePage[] =
     .media-scheduler .media-search { display: flex; gap: 8px; align-items: flex-end; flex: 1.5; }
     .media-scheduler .media-search .field { flex: 1; }
     .media-scheduler .days { margin-top: 8px; }
+    .lottery-scheduler { --form-accent: #f3c86a; margin-bottom: 18px; padding: 22px; background: radial-gradient(ellipse at top right, rgba(243,200,106,.12), transparent 44%), linear-gradient(145deg, #18263b, #101a2c); }
+    .lottery-scheduler .section-icon { color: var(--form-accent); }
+    .lottery-scheduler .field-row { align-items: flex-end; }
+    .lottery-scheduler .days { margin-top: 8px; }
+    #lotteryScheduleStatus { min-height: 18px; margin: 4px 0 8px; color: #8fa3bf; font-size: 11px; }
+    #lotteryScheduleStatus.error { color: #ff9aaa; }
     #mediaCatalogStatus { min-height: 18px; margin: 4px 0 8px; color: #8fa3bf; font-size: 11px; }
     #mediaCatalogStatus.error { color: #ff9aaa; }
     .form-card .section-icon { color: var(--form-accent); }
@@ -171,6 +177,7 @@ inline constexpr char kRobotTimePage[] =
     .event-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 12px; background: rgba(255,204,122,.12); color: var(--amber); font-size: 17px; }
     .event-card.reminder .event-icon { background: rgba(114,217,237,.12); color: var(--cyan); }
     .event-card.media .event-icon { background: rgba(86,217,193,.12); color: #67e4ca; }
+    .event-card.lottery .event-icon { background: rgba(243,200,106,.14); color: #f3c86a; }
     .event-main { min-width: 0; }
     .event-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .event-title { overflow-wrap: anywhere; color: #eef3ff; font-size: 14px; font-weight: 760; }
@@ -207,6 +214,7 @@ inline constexpr char kRobotTimePage[] =
       .field-row { gap: 8px; }
       .schedule-head { align-items: flex-start; flex-direction: column; }
       .media-scheduler .field-row { flex-direction: column; align-items: stretch; gap: 0; }
+      .lottery-scheduler .field-row { flex-direction: column; align-items: stretch; gap: 0; }
       .media-scheduler .media-search { width: 100%; }
     }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
@@ -439,17 +447,54 @@ inline constexpr char kRobotTimePage[] =
     </form>
   </section>
 
+  <section class="panel lottery-scheduler" aria-labelledby="lotteryScheduleHeading">
+    <div class="section-heading">
+      <span class="section-icon" aria-hidden="true">🎟</span>
+      <div><h2 id="lotteryScheduleHeading">Hẹn giờ xem kết quả xổ số</h2><p>Khi đến giờ, robot tra cứu và mở bảng kết quả trên TFT.</p></div>
+    </div>
+    <p class="hint">Chọn miền hoặc Vietlott Mega/Power. Nếu kết quả chưa công bố đầy đủ, robot thử lại tối đa 3 lần, mỗi lần cách nhau 10 phút. Lịch cần giờ mạng, kết nối WSS và worker PSRAM.</p>
+    <form id="lotteryScheduleForm">
+      <div class="field-row">
+        <label class="field">Loại kết quả<select name="media_id" required>
+          <option value="mb">Xổ số Miền Bắc</option>
+          <option value="mt">Xổ số Miền Trung</option>
+          <option value="mn">Xổ số Miền Nam</option>
+          <option value="mega645">Vietlott Mega 6/45</option>
+          <option value="power655">Vietlott Power 6/55</option>
+        </select></label>
+        <label class="field">Ngày giờ tra cứu · giờ Việt Nam<input name="at" type="datetime-local" required></label>
+      </div>
+      <div class="days" id="lotteryDays" aria-label="Ngày lặp hằng tuần"></div>
+      <small class="hint">Không chọn thứ để chạy một lần. Chọn thứ để lặp hằng tuần; mỗi lượt tra kết quả đúng ngày lịch.</small>
+      <p id="lotteryScheduleStatus" role="status" aria-live="polite"></p>
+      <button class="primary" type="submit">Lưu lịch xổ số</button>
+    </form>
+  </section>
+
+  <section class="panel schedules service-schedules">
+    <div class="section-heading schedule-head">
+      <div class="schedule-title"><span class="section-icon" aria-hidden="true">◷</span><div><h2>Lịch dịch vụ</h2><p>Radio, Live TV và xổ số chạy theo lịch riêng; không đưa vào todo/calendar.</p></div></div>
+      <span class="schedule-count" id="serviceScheduleCount">0 lịch</span>
+    </div>
+    <div class="filters" role="group" aria-label="Lọc lịch dịch vụ">
+      <button class="filter" type="button" data-service-filter="all" aria-pressed="true">Tất cả</button>
+      <button class="filter" type="button" data-service-filter="radio" aria-pressed="false">Radio</button>
+      <button class="filter" type="button" data-service-filter="tv" aria-pressed="false">Live TV</button>
+      <button class="filter" type="button" data-service-filter="lottery" aria-pressed="false">Xổ số</button>
+      <button class="filter" type="button" data-service-filter="disabled" aria-pressed="false">Đã tắt</button>
+    </div>
+    <div id="serviceList" aria-live="polite"></div>
+  </section>
+
   <section class="panel schedules">
     <div class="section-heading schedule-head">
-      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Lịch của bạn</h2><p>Quản lý tối đa 8 báo thức, nhắc việc và lịch phát media.</p></div></div>
+      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Todo & lịch cá nhân</h2><p>Báo thức và nhắc việc cá nhân.</p></div></div>
       <span class="schedule-count" id="scheduleCount">0 / 8 lịch</span>
     </div>
     <div class="filters" role="group" aria-label="Lọc lịch">
       <button class="filter" type="button" data-filter="all" aria-pressed="true">Tất cả</button>
       <button class="filter" type="button" data-filter="alarm" aria-pressed="false">Báo thức</button>
       <button class="filter" type="button" data-filter="reminder" aria-pressed="false">Nhắc việc</button>
-      <button class="filter" type="button" data-filter="radio" aria-pressed="false">Radio</button>
-      <button class="filter" type="button" data-filter="tv" aria-pressed="false">Live TV</button>
       <button class="filter" type="button" data-filter="disabled" aria-pressed="false">Đã tắt</button>
     </div>
     <div id="list" aria-live="polite"></div>
@@ -516,6 +561,7 @@ inline constexpr char kRobotTimePage[] =
     let busy = false;
     let polling = false;
     let currentFilter = 'all';
+    let serviceFilter = 'all';
     let latestState = null;
     let mediaCatalogBusy = false;
 
@@ -535,6 +581,7 @@ inline constexpr char kRobotTimePage[] =
     addWeekdays('#days');
     addWeekdays('#reminderDays');
     addWeekdays('#mediaDays');
+    addWeekdays('#lotteryDays');
 
     function setText(selector, value) { $(selector).textContent = value; }
     function makeChip(text, className) {
@@ -561,18 +608,19 @@ inline constexpr char kRobotTimePage[] =
     function formatDays(mask) {
       return dayNames.filter((_, index) => Number(mask) & (1 << index)).join(' · ');
     }
-    function renderSchedule(entries) {
-      const list = $('#list');
+    function renderSchedule(entries, listSelector = '#list', activeFilter = currentFilter, filterSelector = '[data-filter]') {
+      const list = $(listSelector);
       list.replaceChildren();
       const enabled = entries.filter(entry => entry.enabled);
       const next = enabled.reduce((best, entry) => !best || Number(entry.due) < Number(best.due) ? entry : best, null);
       const visible = entries.filter(entry => {
-        if (['alarm', 'reminder', 'radio', 'tv'].includes(currentFilter)) return entry.kind === currentFilter;
-        if (currentFilter === 'disabled') return !entry.enabled;
+        if (['alarm', 'reminder', 'radio', 'tv', 'lottery'].includes(activeFilter)) return entry.kind === activeFilter;
+        if (activeFilter === 'disabled') return !entry.enabled;
         return true;
       });
-      document.querySelectorAll('[data-filter]').forEach(button => {
-        button.setAttribute('aria-pressed', String(button.dataset.filter === currentFilter));
+      document.querySelectorAll(filterSelector).forEach(button => {
+        const buttonFilter = button.dataset.filter ?? button.dataset.serviceFilter;
+        button.setAttribute('aria-pressed', String(buttonFilter === activeFilter));
       });
 
       if (!visible.length) {
@@ -580,9 +628,11 @@ inline constexpr char kRobotTimePage[] =
         empty.className = 'empty-state';
         const icon = document.createElement('span');
         icon.className = 'empty-icon';
-        icon.textContent = currentFilter === 'all' ? '✦' : '⌕';
+        icon.textContent = activeFilter === 'all' ? '✦' : '⌕';
         const message = document.createElement('div');
-        message.textContent = currentFilter === 'all' ? 'Chưa có lịch nào. Tạo báo thức, nhắc việc hoặc lịch phát ở phía trên nhé.' : 'Không có mục nào trong bộ lọc này.';
+        message.textContent = listSelector === '#serviceList'
+          ? (activeFilter === 'all' ? 'Chưa có lịch dịch vụ. Tạo lịch Radio, Live TV hoặc xổ số ở phía trên.' : 'Không có mục dịch vụ nào trong bộ lọc này.')
+          : (activeFilter === 'all' ? 'Chưa có lịch nào. Tạo báo thức hoặc nhắc việc cá nhân ở phía trên nhé.' : 'Không có mục nào trong bộ lọc này.');
         empty.append(icon, message);
         list.append(empty);
         return;
@@ -607,17 +657,17 @@ inline constexpr char kRobotTimePage[] =
         const remove = document.createElement('button');
         const timestamp = Number(entry.due) || 0;
 
-        card.className = 'event-card ' + (['alarm', 'reminder'].includes(entry.kind) ? entry.kind : 'media') + (entry.enabled ? '' : ' disabled') + (isNext ? ' next' : '');
+        card.className = 'event-card ' + (['alarm', 'reminder', 'lottery'].includes(entry.kind) ? entry.kind : 'media') + (entry.enabled ? '' : ' disabled') + (isNext ? ' next' : '');
         top.className = 'event-top';
         icon.className = 'event-icon';
         icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = entry.kind === 'alarm' ? '◷' : entry.kind === 'reminder' ? '✓' : entry.kind === 'radio' ? '♫' : '▣';
+        icon.textContent = entry.kind === 'alarm' ? '◷' : entry.kind === 'reminder' ? '✓' : entry.kind === 'radio' ? '♫' : entry.kind === 'lottery' ? '🎟' : '▣';
         main.className = 'event-main';
         titleLine.className = 'event-title-line';
         title.className = 'event-title';
         title.textContent = entry.title;
         kind.className = 'event-kind';
-        kind.textContent = ({alarm:'BÁO THỨC', reminder:'NHẮC VIỆC', radio:'RADIO', tv:'LIVE TV'})[entry.kind] || 'LỊCH';
+        kind.textContent = ({alarm:'BÁO THỨC', reminder:'NHẮC VIỆC', radio:'RADIO', tv:'LIVE TV', lottery:'XỔ SỐ'})[entry.kind] || 'LỊCH';
         date.className = 'event-date';
         date.textContent = formatDate(timestamp);
         time.className = 'event-time';
@@ -626,6 +676,8 @@ inline constexpr char kRobotTimePage[] =
         meta.append(makeChip(entry.enabled ? 'Đang bật' : 'Đã tắt', entry.enabled ? 'status-on' : 'status-off'));
         meta.append(makeChip(recurring ? 'Lặp · ' + formatDays(entry.days) : 'Một lần'));
         if (isNext) meta.append(makeChip('Sắp tới', 'next-chip'));
+        if (entry.kind === 'lottery' && Number(entry.retry_count) > 0 && entry.enabled)
+          meta.append(makeChip('Chờ kết quả · lần ' + (Number(entry.retry_count) + 1) + '/4'));
 
         titleLine.append(title, kind);
         main.append(titleLine, date, time, meta);
@@ -682,11 +734,24 @@ inline constexpr char kRobotTimePage[] =
       else if (!latestState?.media_schedule_available)
         setText('#mediaCatalogStatus', 'Lịch phát cần worker PSRAM; lịch báo thức và nhắc việc vẫn hoạt động.');
     }
+    function updateLotteryScheduler() {
+      const available = Boolean(latestState?.available && latestState?.clock_ready && latestState?.media_schedule_available);
+      const form = $('#lotteryScheduleForm');
+      form.elements.media_id.disabled = busy || !available;
+      form.elements.at.disabled = busy || !available;
+      $('#lotteryDays').querySelectorAll('input').forEach(input => input.disabled = busy || !available);
+      form.querySelector('button[type="submit"]').disabled = busy || !available;
+      const status = $('#lotteryScheduleStatus');
+      status.classList.toggle('error', !latestState?.media_schedule_available && Boolean(latestState?.available));
+      status.textContent = !latestState?.clock_ready ? 'Đang chờ đồng bộ giờ mạng trước khi tạo lịch.'
+        : !latestState?.media_schedule_available ? 'Lịch xổ số cần worker PSRAM; báo thức và nhắc việc vẫn hoạt động.' : '';
+    }
 
     function render(state) {
       latestState = state;
       updateQuickTimers();
       updateMediaScheduler();
+      updateLotteryScheduler();
       const connected = Boolean(state.available);
       $('#connection').textContent = connected ? 'Đã kết nối robot' : 'Lịch chưa sẵn sàng';
       $('#connectionPill').classList.toggle('offline', !connected);
@@ -711,7 +776,11 @@ inline constexpr char kRobotTimePage[] =
 
       const entries = Array.isArray(state.entries) ? state.entries : [];
       setText('#scheduleCount', entries.length + ' / 8 lịch');
-      renderSchedule(entries);
+      const serviceEntries = entries.filter(entry => ['radio', 'tv', 'lottery'].includes(entry.kind));
+      const personalEntries = entries.filter(entry => !['radio', 'tv', 'lottery'].includes(entry.kind));
+      setText('#serviceScheduleCount', serviceEntries.length + ' lịch');
+      renderSchedule(serviceEntries, '#serviceList', serviceFilter, '[data-service-filter]');
+      renderSchedule(personalEntries);
       renderArrival(entries);
     }
 
@@ -736,6 +805,7 @@ inline constexpr char kRobotTimePage[] =
         enabledButtons.forEach(button => button.disabled = false);
         updateQuickTimers();
         updateMediaScheduler();
+        updateLotteryScheduler();
         $('#convertLunarDate').disabled = !$('#lunarConvertForm').elements.day.value;
         $('#useLunarResult').disabled = !convertedDate;
         $('#saveArrival').disabled = !arrivalDraft;
@@ -756,6 +826,16 @@ inline constexpr char kRobotTimePage[] =
       button.onclick = () => {
         currentFilter = button.dataset.filter;
         if (latestState) renderSchedule(Array.isArray(latestState.entries) ? latestState.entries : []);
+      };
+    });
+    document.querySelectorAll('[data-service-filter]').forEach(button => {
+      button.onclick = () => {
+        serviceFilter = button.dataset.serviceFilter;
+        if (latestState) {
+          const entries = Array.isArray(latestState.entries) ? latestState.entries : [];
+          renderSchedule(entries.filter(entry => ['radio', 'tv', 'lottery'].includes(entry.kind)),
+            '#serviceList', serviceFilter, '[data-service-filter]');
+        }
       };
     });
 
@@ -834,6 +914,14 @@ inline constexpr char kRobotTimePage[] =
       if (!values.get('media_id') || !selected) return;
       send({op:'add', kind:values.get('kind'), media_id:values.get('media_id'),
         title:selected.textContent, at:values.get('at'), days:selectedDays('#mediaDays')});
+    });
+    $('#lotteryScheduleForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const selection = String(values.get('media_id'));
+      const title = event.currentTarget.elements.media_id.selectedOptions[0]?.textContent || 'Kết quả xổ số';
+      send({op:'add', kind:'lottery', media_id:selection, title,
+        at:values.get('at'), days:selectedDays('#lotteryDays')});
     });
     loadMediaCatalog();
     let lunarPreviewRequest = 0;

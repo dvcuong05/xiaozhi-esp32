@@ -1,7 +1,8 @@
 # Lịch cá nhân và lịch phát trên robot
 
-Robot lưu báo thức, nhắc việc và lịch phát trực tiếp trong NVS. Lịch tiếp tục
-chạy sau khi khởi động lại và không cần microSD. Mỗi robot giữ tối đa tám lịch.
+Robot lưu báo thức, nhắc việc, lịch xổ số và lịch phát trực tiếp trong NVS.
+Lịch tiếp tục chạy sau khi khởi động lại và không cần microSD. Mỗi robot giữ
+tối đa tám lịch.
 
 ## Tạo lịch Radio hoặc Live TV
 
@@ -33,6 +34,25 @@ TV dùng kênh đang bật trong catalog dịch vụ hoặc catalog riêng của
 - Nếu PSRAM không đủ để tạo worker mạng riêng, lịch báo thức và nhắc việc vẫn
   hoạt động; phần tạo lịch phát sẽ báo chưa sẵn sàng.
 
+## Hẹn giờ xem kết quả xổ số
+
+1. Trong `/time`, chọn Miền Bắc, Miền Trung, Miền Nam, Vietlott Mega 6/45 hoặc
+   Power 6/55; đặt giờ tra cứu theo giờ Việt Nam.
+2. Không chọn thứ để tra một lần. Chọn thứ để lặp hằng tuần từ ngày đã chọn.
+3. Khi đến giờ, worker riêng yêu cầu backend tra đúng ngày xổ số đã hẹn. Kết quả
+   XSKT hiện thành bảng giải theo từng đài; Vietlott hiện bảng số trúng trên TFT.
+4. Nếu nguồn chưa có kết quả đầy đủ, robot thử lại tối đa ba lần nữa, cách nhau
+   10 phút. Sau lần thứ tư chưa có kết quả, lịch một lần tự tắt; lịch lặp chuyển
+   sang kỳ tuần kế tiếp. Bộ đếm retry và ngày kỳ quay được giữ trong NVS.
+   Mỗi lần chạy có cửa sổ trễ tối đa 10 phút; nếu robot offline quá cửa sổ đó,
+   robot bỏ lượt để tránh truy vấn dồn dập khi kết nối lại.
+
+Lịch xổ số nằm trong **Lịch dịch vụ** riêng ở `/time`, tách khỏi todo/lịch cá nhân.
+Nó không chen vào Daily Briefing hoặc lịch sắp tới trên TFT; chỉ khi có kết quả
+thì robot mới mở bảng lên TFT. Không có polling nền: mỗi lần gọi API chỉ xảy ra
+khi lịch đến hạn hoặc một lần retry tới giờ. Xổ số dùng worker PSRAM và queue
+lịch media hiện có, không tạo task hay queue mới.
+
 ## Luồng kỹ thuật
 
 `RobotTimeService` dùng task lịch 1 giây sẵn có và một queue cố định tối đa tám
@@ -41,9 +61,10 @@ mới gọi Device Bridge. Như vậy HTTP/WSS không chạy trong task lịch h
 thanh. Backend xác thực `device_id`, kiểm tra đài đã lưu hoặc kênh khả dụng,
 rồi cấp phiên stream ngắn hạn theo luồng phát hiện có.
 
-Lịch phát được ghi cùng `entries_v1` trong NVS. Schema giữ `kind` là `radio`/
-`tv` và `media_id`; alarm/reminder cũ tiếp tục đọc từ cùng schema. API danh sách
-trên webserver chỉ trả metadata, không trả URL hay token.
+Lịch phát và xổ số được ghi cùng `entries_v1` trong NVS. Schema dùng `kind` là
+`radio`/`tv`/`lottery` cùng ID lựa chọn; alarm/reminder cũ tiếp tục đọc từ cùng
+schema. Retry xổ số lưu ngày kỳ quay để qua nửa đêm hoặc reboot không truy vấn
+sai kỳ. API danh sách trên webserver chỉ trả metadata, không trả URL hay token.
 
 ## Kiểm tra sau khi build/flash
 
@@ -55,6 +76,9 @@ trên webserver chỉ trả metadata, không trả URL hay token.
 4. Đặt báo thức/nhắc việc cùng danh sách để xác nhận tổng giới hạn tám mục và
    thao tác bật/tắt/xóa của từng loại không làm đổi loại lịch.
 5. Không coi build hoặc RPC `accepted` là nghiệm thu vật lý âm thanh/hình ảnh.
+6. Tạo từng loại lịch xổ số; kiểm tra kết quả đúng ngày trên TFT, rồi kiểm tra
+   một kỳ chưa có kết quả để thấy ba lần retry cách nhau 10 phút. Khởi động lại
+   trong lúc chờ và xác nhận ngày kỳ cùng số lần thử được giữ nguyên.
 
 ## Kết quả nghiệm thu
 

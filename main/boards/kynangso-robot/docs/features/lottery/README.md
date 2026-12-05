@@ -45,4 +45,4 @@ không tải ảnh và không chạy polling; firmware không quyết định ti
 
 **Trạng thái:** phần mã đã tích hợp và build thành công trên nhánh hiện tại; robot thật chưa được flash/xác nhận.
 
-Backend API, cache, webhook và vận hành được mô tả trong [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).
+Backend chỉ gọi XoSoAPI khi người dùng hỏi; không polling, webhook hay lưu kết quả. Chi tiết xem [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).

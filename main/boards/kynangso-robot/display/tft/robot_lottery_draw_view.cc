@@ -3,6 +3,7 @@
 #include <esp_random.h>
 
 #include <algorithm>
+#include <cctype>
 #include <utility>
 
 LV_FONT_DECLARE(robot_time_font_14);
@@ -57,6 +58,48 @@ int GridSecondRowY(int height) { return GridFirstRowY(height) + GridCellHeight(h
 int SpecialCellY(int height) { return GridSecondRowY(height) + GridCellHeight(height) + 7; }
 
 constexpr int kSpecialCellHeight = 39;
+
+std::string FormatPrizeLabel(const std::string& label) {
+    std::string normalized;
+    normalized.reserve(label.size());
+    for (unsigned char ch : label) {
+        if (std::isalnum(ch))
+            normalized.push_back(static_cast<char>(std::tolower(ch)));
+    }
+
+    if (normalized == "db" || normalized == "gdb" || normalized == "g0" || normalized == "0" ||
+        normalized == "dacbiet" || normalized == "giaidb" || normalized == "giaidacbiet" ||
+        normalized == "special" || normalized == "jackpot")
+        return "ĐẶC BIỆT";
+
+    static constexpr const char* kVietnameseRanks[] = {
+        "", "GIẢI I", "GIẢI 2", "GIẢI 3", "GIẢI 4", "GIẢI 5", "GIẢI 6", "GIẢI 7", "GIẢI 8"};
+    static constexpr const char* kRankAliases[][5] = {
+        {nullptr, nullptr, nullptr, nullptr, nullptr}, {"g1", "giai1", "1", "nhat", "first"},
+        {"g2", "giai2", "2", "nhi", "second"},         {"g3", "giai3", "3", "ba", "third"},
+        {"g4", "giai4", "4", "tu", "fourth"},          {"g5", "giai5", "5", "nam", "fifth"},
+        {"g6", "giai6", "6", "sau", "sixth"},          {"g7", "giai7", "7", "bay", "seventh"},
+        {"g8", "giai8", "8", "tam", "eighth"},
+    };
+    for (size_t rank = 1; rank <= 8; ++rank) {
+        for (const char* alias : kRankAliases[rank]) {
+            if (normalized == alias)
+                return kVietnameseRanks[rank];
+        }
+    }
+
+    std::string uppercase = label;
+    std::transform(uppercase.begin(), uppercase.end(), uppercase.begin(), [](unsigned char ch) {
+        return ch < 0x80 ? static_cast<char>(std::toupper(ch)) : static_cast<char>(ch);
+    });
+    return uppercase;
+}
+
+std::string FormatVietnameseDate(const std::string& date) {
+    if (date.size() == 10 && date[4] == '-' && date[7] == '-')
+        return date.substr(8, 2) + "-" + date.substr(5, 2) + "-" + date.substr(0, 4);
+    return date;
+}
 
 const lv_font_t* GridNumberFont(int cell_height) {
     return cell_height >= 47 ? &robot_info_bold_36 : &robot_info_bold_20;
@@ -384,12 +427,14 @@ void RobotLotteryDrawView::UpdateFrame() {
             lv_obj_remove_flag(table_, LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(title_, page.name.c_str());
-            lv_label_set_text(subtitle_, page.date.c_str());
+            const auto display_date = FormatVietnameseDate(page.date);
+            lv_label_set_text(subtitle_, display_date.c_str());
             lv_table_set_row_count(body_, static_cast<uint32_t>(page.prizes.size() + 1));
             lv_table_set_cell_value(body_, 0, 0, "GIẢI");
             lv_table_set_cell_value(body_, 0, 1, "KẾT QUẢ");
             for (size_t row_index = 0; row_index < page.prizes.size(); ++row_index) {
                 const auto& prize = page.prizes[row_index];
+                const auto display_label = FormatPrizeLabel(prize.label);
                 std::string values;
                 for (size_t number_index = 0; number_index < prize.numbers.size(); ++number_index) {
                     if (number_index > 0)
@@ -397,7 +442,7 @@ void RobotLotteryDrawView::UpdateFrame() {
                     values += prize.numbers[number_index];
                 }
                 lv_table_set_cell_value(body_, static_cast<uint32_t>(row_index + 1), 0,
-                                        prize.label.c_str());
+                                        display_label.c_str());
                 lv_table_set_cell_value(body_, static_cast<uint32_t>(row_index + 1), 1,
                                         values.c_str());
             }

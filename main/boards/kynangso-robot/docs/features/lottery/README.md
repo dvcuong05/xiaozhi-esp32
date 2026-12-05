@@ -78,4 +78,4 @@ flash với parser mới hay chưa.
 
 ### Bảng kết quả trên TFT
 
-Mỗi đài có một trang tự cuộn trong khoảng 15 giây. Miền Bắc hiển thị từ Đặc biệt đến Giải Bảy, miền Trung và miền Nam từ Giải Tám đến Đặc biệt. Robot đọc giải đặc biệt từng đài. Khi dò vé, giải đặc biệt XSKT và vé Vietlott trúng có pháo hoa; giải thường XSKT có hiệu ứng nhẹ hơn.
+Mỗi đài có một trang tự cuộn trong khoảng 15 giây. Nhãn hạng giải được chuẩn hóa thành tiếng Việt viết hoa (`ĐẶC BIỆT`, `GIẢI I`, `GIẢI 2` đến `GIẢI 8`) kể cả khi backend gửi mã nội bộ như `db`, `g1`. Ngày quay hiển thị theo định dạng Việt Nam `dd-mm-yyyy`; dữ liệu ISO chỉ dùng cho kiểm tra lịch. Miền Bắc hiển thị từ Đặc biệt đến Giải Bảy, miền Trung và miền Nam từ Giải Tám đến Đặc biệt. Robot đọc giải đặc biệt từng đài. Khi dò vé, giải đặc biệt XSKT và vé Vietlott trúng có pháo hoa; giải thường XSKT có hiệu ứng nhẹ hơn.

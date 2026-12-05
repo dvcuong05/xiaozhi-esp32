@@ -21,6 +21,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_font.c"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_bold_20.c"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_bold_36.c"
+    "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_bold_48.c"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_screen_layout.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_spectrum.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_time_font.c"

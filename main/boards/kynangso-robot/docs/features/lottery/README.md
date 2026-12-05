@@ -33,11 +33,11 @@ số Power đặc biệt hoặc độ dài nội dung không hợp lệ. Robot k
 | Trường hợp | TFT | OLED phụ |
 | --- | --- | --- |
 | Tra Mega/Power theo kỳ | Sáu số chính lớn, đậm; Power có thêm ô số đặc biệt | Tóm tắt ngắn nếu màn hình khả dụng |
-| Xin số may mắn XSKT | Một số hai chữ số từ `00` đến `99` | Tóm tắt ngắn nếu màn hình khả dụng |
+| Xin số tham khảo XSKT | Một số hai chữ số từ API; mặc định Miền Nam nếu không nêu miền | Tóm tắt ngắn nếu màn hình khả dụng |
 | Xin số may mắn Mega/Power | Sáu số khác nhau trong miền hợp lệ | Tóm tắt ngắn nếu màn hình khả dụng |
 | Có vé trúng/không trúng | Dòng trạng thái tương ứng, giữ màu tương phản | Không khẳng định thưởng tiền mặt |
 
-Các ô số dùng nền tối, viền và chữ vàng gold; hiệu ứng chạy liên tục rồi dừng từng ô theo thứ tự.
+Các ô số dùng nền tối, viền và chữ vàng gold; hiệu ứng chạy liên tục rồi dừng từng ô theo thứ tự. Với một số XSKT, chữ số lớn hơn và căn giữa trong ô. Tiêu đề giữ gọn là “Số may mắn”; loại hình/miền nằm ở dòng dưới, còn footer được nâng lên để không bị cắt.
 Animation chạy bằng LVGL timer ngắn hạn, không tạo task, không ghi NVS/microSD, không tải ảnh,
 không polling. Timer tạm dừng nếu màn hình bị ẩn bởi trạng thái ưu tiên cao và tiếp tục khi được hiện lại.
 Kết thúc hiệu ứng, TFT tự trở về giao diện đang chạy trước đó.
@@ -49,11 +49,11 @@ Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XS
 
 - [x] Giữ `display.lottery_result` cho thẻ thông báo ngắn; thêm `display.lottery_draw` và xác thực payload.
 - [x] Thêm giao diện TFT gold, animation dừng số theo thứ tự và thông báo OLED tùy chọn.
-- [x] Build board KyNangSo 2.5.5 bằng `kynangso-build-firmware.bat`; app `0x3885c0` byte, còn `0x67a40` byte trong partition ứng dụng.
+- [x] Build board KyNangSo 2.5.5 bằng `kynangso-build-firmware.bat`; app `0x3926f0` byte, còn `0x5d910` byte (9%) trong partition ứng dụng.
 - [ ] Thử trên robot thật: kết quả Mega/Power, số may mắn XSKT/Vietlott, OLED có/không có và màn ưu tiên cao.
 
 **Trạng thái:** mã đã tích hợp và build thành công; robot thật chưa được flash/xác nhận.
 
-Backend chỉ gọi XoSoAPI khi người dùng hỏi kết quả; số may mắn được sinh ngẫu nhiên tại backend,
-không gọi nguồn và không lưu. Không có polling, webhook hay lưu kết quả. Chi tiết xem
+Backend chỉ gọi XoSoAPI khi người dùng hỏi. Số tham khảo XSKT dùng API soi cầu, mặc định miền Nam;
+số Mega/Power vẫn ngẫu nhiên tại backend. Không có polling, webhook hay lưu kết quả. Chi tiết xem
 [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).

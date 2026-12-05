@@ -58,13 +58,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--font", type=Path, help="Existing source TTF; otherwise download it")
     parser.add_argument("--weight", choices=("regular", "bold"), default="regular")
-    parser.add_argument("--size", type=int, choices=(10, 14, 16, 20, 36), default=14,
+    parser.add_argument("--size", type=int, choices=(10, 14, 16, 20, 36, 48), default=14,
                         help="Font size in pixels (default: 14)")
     args = parser.parse_args()
     if (args.weight, args.size) not in {
-        ("regular", 10), ("regular", 14), ("regular", 16), ("bold", 20), ("bold", 36)
+        ("regular", 10), ("regular", 14), ("regular", 16), ("bold", 20),
+        ("bold", 36), ("bold", 48)
     }:
-        parser.error("regular fonts support 10/14/16 px; bold fonts support 20/36 px")
+        parser.error("regular fonts support 10/14/16 px; bold fonts support 20/36/48 px")
     with tempfile.TemporaryDirectory(prefix="kynangso-time-font-") as temporary:
         font = args.font
         if font is None:
@@ -83,6 +84,7 @@ def main():
             ("regular", 16): ("robot_info_font_16", "display/tft/robot_info_font.c"),
             ("bold", 20): ("robot_info_bold_20", "display/tft/robot_info_bold_20.c"),
             ("bold", 36): ("robot_info_bold_36", "display/tft/robot_info_bold_36.c"),
+            ("bold", 48): ("robot_info_bold_48", "display/tft/robot_info_bold_48.c"),
         }
         font_name, output_path = outputs[(args.weight, args.size)]
         output = BOARD / output_path

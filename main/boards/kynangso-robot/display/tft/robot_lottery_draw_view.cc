@@ -8,6 +8,7 @@
 LV_FONT_DECLARE(robot_time_font_14);
 LV_FONT_DECLARE(robot_info_bold_20);
 LV_FONT_DECLARE(robot_info_bold_36);
+LV_FONT_DECLARE(robot_info_bold_48);
 
 namespace kynangso {
 namespace {
@@ -46,6 +47,14 @@ lv_obj_t* CreateCenteredLabel(lv_obj_t* parent, int width, int height, const lv_
     lv_obj_center(label);
     return label;
 }
+
+int GridCellHeight(int height) { return std::min(58, std::max(42, (height - 154) / 2)); }
+
+int GridFirstRowY(int height) { return height < 280 ? 48 : 57; }
+
+int GridSecondRowY(int height) { return GridFirstRowY(height) + GridCellHeight(height) + 7; }
+
+int SpecialCellY(int height) { return GridSecondRowY(height) + GridCellHeight(height) + 7; }
 }  // namespace
 
 RobotLotteryDrawView::RobotLotteryDrawView(int width, int height, const lv_font_t* fallback_font,
@@ -107,8 +116,8 @@ void RobotLotteryDrawView::Build() {
     lv_obj_set_style_text_color(subtitle_, lv_color_hex(0xC8D4E3), 0);
 
     status_ = lv_label_create(card_);
-    lv_obj_set_pos(status_, 8, height_ - 18);
-    lv_obj_set_size(status_, width_ - 16, 12);
+    lv_obj_set_pos(status_, 8, height_ - 32);
+    lv_obj_set_size(status_, width_ - 16, 20);
     lv_label_set_long_mode(status_, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(status_, &text_font_, 0);
     lv_obj_set_style_text_color(status_, lv_color_hex(kGold), 0);
@@ -117,24 +126,24 @@ void RobotLotteryDrawView::Build() {
     const int side_padding = 10;
     const int gap = 7;
     const int cell_width = (width_ - side_padding * 2 - gap * 2) / 3;
-    const int cell_height = std::min(58, std::max(48, (height_ - 114) / 2));
-    const int first_row_y = 57;
-    const int second_row_y = first_row_y + cell_height + 7;
+    const int cell_height = GridCellHeight(height_);
+    const int first_row_y = GridFirstRowY(height_);
+    const int second_row_y = GridSecondRowY(height_);
     for (size_t index = 0; index < number_cells_.size(); ++index) {
         const int column = static_cast<int>(index % 3);
         const int row = static_cast<int>(index / 3);
         const int x = side_padding + column * (cell_width + gap);
         const int y = row == 0 ? first_row_y : second_row_y;
         number_cells_[index] = CreateCell(card_, x, y, cell_width, cell_height);
-        number_labels_[index] = CreateCenteredLabel(number_cells_[index], cell_width - 4,
-                                                    cell_height - 4, &robot_info_bold_36,
-                                                    kGoldBright);
+        number_labels_[index] =
+            CreateCenteredLabel(number_cells_[index], cell_width - 4, cell_height - 4,
+                                &robot_info_bold_36, kGoldBright);
         number_text_[index] = {'0', '0', '\0'};
         lv_label_set_text_static(number_labels_[index], number_text_[index].data());
         lv_obj_add_flag(number_cells_[index], LV_OBJ_FLAG_HIDDEN);
     }
 
-    const int special_y = second_row_y + cell_height + 7;
+    const int special_y = SpecialCellY(height_);
     const int special_width = std::min(width_ - 40, 142);
     special_cell_ = CreateCell(card_, (width_ - special_width) / 2, special_y, special_width, 31);
     lv_obj_set_style_bg_color(special_cell_, lv_color_hex(0x2D2412), 0);
@@ -196,6 +205,10 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
 
     lv_label_set_text(title_, draw_.title.c_str());
     lv_label_set_text(subtitle_, draw_.subtitle.c_str());
+    if (draw_.subtitle.empty())
+        lv_obj_add_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_remove_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(status_, draw_.status_text.c_str());
     uint32_t status_color = kGold;
     if (draw_.mode == LotteryDrawMode::Lucky)
@@ -215,18 +228,21 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
         }
     }
     if (draw_.number_count == 1) {
-        const int cell_width = std::min(width_ - 52, 108);
-        const int cell_height = std::min(height_ - 112, 88);
-        lv_obj_set_pos(number_cells_[0], (width_ - cell_width) / 2, (height_ - cell_height) / 2 - 6);
+        const int cell_width = std::min(width_ - 48, 132);
+        const int cell_height = std::min(height_ - 104, 108);
+        lv_obj_set_pos(number_cells_[0], (width_ - cell_width) / 2,
+                       (height_ - cell_height) / 2 - 6);
         lv_obj_set_size(number_cells_[0], cell_width, cell_height);
-        lv_obj_set_size(number_labels_[0], cell_width - 4, cell_height - 4);
+        lv_obj_set_style_text_font(number_labels_[0], &robot_info_bold_48, 0);
+        lv_obj_set_size(number_labels_[0], cell_width - 8, 60);
+        lv_obj_center(number_labels_[0]);
     } else {
         const int side_padding = 10;
         const int gap = 7;
         const int cell_width = (width_ - side_padding * 2 - gap * 2) / 3;
-        const int cell_height = std::min(58, std::max(48, (height_ - 114) / 2));
-        const int first_row_y = 57;
-        const int second_row_y = first_row_y + cell_height + 7;
+        const int cell_height = GridCellHeight(height_);
+        const int first_row_y = GridFirstRowY(height_);
+        const int second_row_y = GridSecondRowY(height_);
         for (size_t index = 0; index < draw_.number_count; ++index) {
             const int column = static_cast<int>(index % 3);
             const int row = static_cast<int>(index / 3);
@@ -234,8 +250,10 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
                            row == 0 ? first_row_y : second_row_y);
             lv_obj_set_size(number_cells_[index], cell_width, cell_height);
             lv_obj_set_size(number_labels_[index], cell_width - 4, cell_height - 4);
+            lv_obj_set_style_text_font(number_labels_[index], &robot_info_bold_36, 0);
+            lv_obj_center(number_labels_[index]);
         }
-        const int special_y = second_row_y + cell_height + 7;
+        const int special_y = SpecialCellY(height_);
         const int special_width = std::min(width_ - 40, 142);
         lv_obj_set_pos(special_cell_, (width_ - special_width) / 2, special_y);
         lv_obj_set_size(special_cell_, special_width, 31);

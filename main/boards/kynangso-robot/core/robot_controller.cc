@@ -589,6 +589,74 @@ bool RobotController::ShowLotteryResult(std::string outcome, std::string title,
     return true;
 }
 
+bool RobotController::ShowLotteryDraw(kynangso::LotteryDraw draw) {
+    if (draw.title.empty() || draw.title.size() > 48 || draw.subtitle.size() > 40 ||
+        draw.status_text.size() > 48 || draw.number_count > draw.numbers.size())
+        return false;
+    const auto has_control = [](const std::string& text) {
+        return std::any_of(text.begin(), text.end(), [](unsigned char value) {
+            return value < 0x20 || value == 0x7f;
+        });
+    };
+    if (has_control(draw.title) || has_control(draw.subtitle) || has_control(draw.status_text))
+        return false;
+
+    uint8_t upper_bound = 99;
+    if (draw.game == kynangso::LotteryDrawGame::Mega645)
+        upper_bound = 45;
+    else if (draw.game == kynangso::LotteryDrawGame::Power655)
+        upper_bound = 55;
+
+    const size_t expected_count = draw.game == kynangso::LotteryDrawGame::Province ? 1 : 6;
+    if (draw.number_count != expected_count ||
+        (draw.mode == kynangso::LotteryDrawMode::Result &&
+         draw.game == kynangso::LotteryDrawGame::Province) ||
+        (draw.mode == kynangso::LotteryDrawMode::Lucky &&
+         draw.outcome != kynangso::LotteryDrawOutcome::Results) ||
+        (draw.has_special_number && draw.game != kynangso::LotteryDrawGame::Power655))
+        return false;
+
+    for (size_t index = 0; index < draw.number_count; ++index) {
+        const uint8_t number = draw.numbers[index];
+        if ((draw.game == kynangso::LotteryDrawGame::Province && number > upper_bound) ||
+            (draw.game != kynangso::LotteryDrawGame::Province &&
+             (number == 0 || number > upper_bound)))
+            return false;
+        for (size_t previous = 0; previous < index; ++previous) {
+            if (draw.numbers[previous] == number)
+                return false;
+        }
+    }
+    if (draw.has_special_number &&
+        (draw.special_number == 0 || draw.special_number > upper_bound ||
+         std::find(draw.numbers.begin(), draw.numbers.begin() + draw.number_count,
+                   draw.special_number) != draw.numbers.begin() + draw.number_count))
+        return false;
+
+    std::string oled_message = draw.title + "\n";
+    for (size_t index = 0; index < draw.number_count; ++index) {
+        if (index > 0)
+            oled_message += " · ";
+        if (draw.numbers[index] < 10)
+            oled_message += "0";
+        oled_message += std::to_string(draw.numbers[index]);
+    }
+    if (draw.has_special_number) {
+        oled_message += " · ĐB ";
+        if (draw.special_number < 10)
+            oled_message += "0";
+        oled_message += std::to_string(draw.special_number);
+    }
+
+    Application::GetInstance().Schedule(
+        [this, draw = std::move(draw), oled_message = std::move(oled_message)]() mutable {
+            display_.ShowLotteryDraw(std::move(draw));
+            if (secondary_.IsAvailable())
+                secondary_.ShowText(oled_message, 6500, 2);
+        });
+    return true;
+}
+
 bool RobotController::StartNameWheel(std::vector<std::string> names, std::string winner) {
     if (names.size() < 2 || names.size() > 16 || winner.empty() ||
         std::find(names.begin(), names.end(), winner) == names.end())

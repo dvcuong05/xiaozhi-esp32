@@ -6,6 +6,7 @@
 #include "features/face/face_theme_service.h"
 #include "features/motion/robot_drive.h"
 #include "features/lighting/robot_edison.h"
+#include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
@@ -64,6 +65,7 @@ public:
     bool ShowNews(std::string headline, std::string source);
     bool ShowMarketBulletin(kynangso::MarketBulletin bulletin);
     bool ShowLotteryResult(std::string outcome, std::string title, std::string detail);
+    bool ShowLotteryDraw(kynangso::LotteryDraw draw);
     bool StartNameWheel(std::vector<std::string> names, std::string winner);
     bool PreviewEmotion(int preset);
     bool PreviewFace(int emotion);

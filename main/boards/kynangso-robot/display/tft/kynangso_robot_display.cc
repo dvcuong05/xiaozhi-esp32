@@ -95,6 +95,7 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
         market_bulletin_timer_ = nullptr;
     }
     market_bulletin_view_.reset();
+    lottery_draw_view_.reset();
     lunar_calendar_view_.reset();
     if (sd_image_timer_ != nullptr) {
         lv_timer_delete(sd_image_timer_);
@@ -308,6 +309,8 @@ void KyNangSoRobotDisplay::SetupUI() {
     market_bulletin_timer_ = lv_timer_create(OnMarketBulletinTimer, 7000, this);
     if (market_bulletin_timer_ != nullptr)
         lv_timer_pause(market_bulletin_timer_);
+    lottery_draw_view_ = std::make_unique<kynangso::RobotLotteryDrawView>(
+        width_, height_, text_font, [this]() { LotteryDrawFinished(); });
     ApplyUiMode();
 }
 
@@ -348,6 +351,8 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
     const UiMode base_mode = GetBaseUiMode();
     const bool market_can_use_base_screen =
         base_mode == UiMode::NormalFace || (base_mode == UiMode::Time && !time_alert_);
+    if (market_can_use_base_screen && lottery_draw_active_)
+        return UiMode::LotteryDraw;
     if (market_can_use_base_screen && market_bulletin_active_)
         return UiMode::MarketBulletin;
     if (base_mode == UiMode::NormalFace && lunar_calendar_active_)
@@ -361,7 +366,7 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
 
 bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
     return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
-           base_mode == UiMode::NormalFace && !market_bulletin_active_ &&
+           base_mode == UiMode::NormalFace && !market_bulletin_active_ && !lottery_draw_active_ &&
            !lunar_calendar_active_ && !conversation_active_ &&
            face_preview_timer_ == nullptr && !exploring_.load() && info_shuttle_view_ != nullptr &&
            screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
@@ -434,6 +439,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
         lunar_calendar_view_->SetVisible(mode == UiMode::LunarCalendar);
     if (market_bulletin_view_ != nullptr)
         market_bulletin_view_->SetVisible(mode == UiMode::MarketBulletin);
+    if (lottery_draw_view_ != nullptr)
+        lottery_draw_view_->SetVisible(mode == UiMode::LotteryDraw);
     if (name_wheel_view_)
         name_wheel_view_->SetVisible(mode == UiMode::NameWheel);
     set_visible(sd_image_overlay_, mode == UiMode::SdImage);
@@ -610,6 +617,21 @@ void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin)
     market_bulletin_active_ = true;
     market_bulletin_view_->SetTile(market_bulletin_.tiles[0], 0,
                                    market_bulletin_.tile_count);
+    ApplyUiMode();
+}
+
+bool KyNangSoRobotDisplay::ShowLotteryDraw(kynangso::LotteryDraw draw) {
+    DisplayLockGuard lock(this);
+    if (!lock || !setup_ui_called_ || lottery_draw_view_ == nullptr ||
+        !lottery_draw_view_->Start(std::move(draw)))
+        return false;
+    lottery_draw_active_ = true;
+    ApplyUiMode();
+    return true;
+}
+
+void KyNangSoRobotDisplay::LotteryDrawFinished() {
+    lottery_draw_active_ = false;
     ApplyUiMode();
 }
 
@@ -1605,6 +1627,8 @@ void KyNangSoRobotDisplay::OnThemeTextFontChanged(const lv_font_t* text_font) {
         lunar_calendar_view_->SetFont(text_font);
     if (name_wheel_view_ != nullptr)
         name_wheel_view_->SetFont(text_font);
+    if (lottery_draw_view_ != nullptr)
+        lottery_draw_view_->SetFont(text_font);
     for (auto* label : {music_title_, music_artist_, music_progress_time_, music_previous_lyric_,
                         music_lyric_, payment_qr_caption_, live_tv_title_}) {
         if (label != nullptr) {

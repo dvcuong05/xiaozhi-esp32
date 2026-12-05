@@ -712,6 +712,102 @@ public:
             cJSON_AddStringToObject(response, "status", "queued");
             cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
             accepted = true;
+        } else if (command == "display.lottery_draw") {
+            const cJSON* mode_json = cJSON_GetObjectItemCaseSensitive(root, "mode");
+            const cJSON* game_json = cJSON_GetObjectItemCaseSensitive(root, "game");
+            const cJSON* outcome_json = cJSON_GetObjectItemCaseSensitive(root, "outcome");
+            const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");
+            const cJSON* subtitle_json = cJSON_GetObjectItemCaseSensitive(root, "subtitle");
+            const cJSON* status_json = cJSON_GetObjectItemCaseSensitive(root, "status_text");
+            const cJSON* numbers_json = cJSON_GetObjectItemCaseSensitive(root, "numbers");
+            const cJSON* special_json = cJSON_GetObjectItemCaseSensitive(root, "special_number");
+            kynangso::LotteryDraw draw{};
+            bool valid = cJSON_IsString(mode_json) && mode_json->valuestring &&
+                         cJSON_IsString(game_json) && game_json->valuestring &&
+                         cJSON_IsString(outcome_json) && outcome_json->valuestring &&
+                         cJSON_IsString(title_json) && title_json->valuestring &&
+                         std::strlen(title_json->valuestring) > 0 &&
+                         std::strlen(title_json->valuestring) <= 48 &&
+                         cJSON_IsString(subtitle_json) && subtitle_json->valuestring &&
+                         std::strlen(subtitle_json->valuestring) <= 40 &&
+                         cJSON_IsString(status_json) && status_json->valuestring &&
+                         std::strlen(status_json->valuestring) <= 48 &&
+                         cJSON_IsArray(numbers_json) && cJSON_GetArraySize(numbers_json) >= 1 &&
+                         cJSON_GetArraySize(numbers_json) <= 6;
+            if (valid) {
+                if (std::strcmp(mode_json->valuestring, "result") == 0) {
+                    draw.mode = kynangso::LotteryDrawMode::Result;
+                } else if (std::strcmp(mode_json->valuestring, "lucky") == 0) {
+                    draw.mode = kynangso::LotteryDrawMode::Lucky;
+                } else {
+                    valid = false;
+                }
+                if (std::strcmp(game_json->valuestring, "province") == 0) {
+                    draw.game = kynangso::LotteryDrawGame::Province;
+                } else if (std::strcmp(game_json->valuestring, "mega645") == 0) {
+                    draw.game = kynangso::LotteryDrawGame::Mega645;
+                } else if (std::strcmp(game_json->valuestring, "power655") == 0) {
+                    draw.game = kynangso::LotteryDrawGame::Power655;
+                } else {
+                    valid = false;
+                }
+                if (std::strcmp(outcome_json->valuestring, "results") == 0) {
+                    draw.outcome = kynangso::LotteryDrawOutcome::Results;
+                } else if (std::strcmp(outcome_json->valuestring, "win") == 0) {
+                    draw.outcome = kynangso::LotteryDrawOutcome::Win;
+                } else if (std::strcmp(outcome_json->valuestring, "no_win") == 0) {
+                    draw.outcome = kynangso::LotteryDrawOutcome::NoWin;
+                } else {
+                    valid = false;
+                }
+                draw.title = title_json->valuestring;
+                draw.subtitle = subtitle_json->valuestring;
+                draw.status_text = status_json->valuestring;
+                const int expected_count = draw.game == kynangso::LotteryDrawGame::Province ? 1 : 6;
+                const int max_number = draw.game == kynangso::LotteryDrawGame::Mega645
+                                           ? 45
+                                           : draw.game == kynangso::LotteryDrawGame::Power655 ? 55 : 99;
+                if (cJSON_GetArraySize(numbers_json) != expected_count ||
+                    (draw.mode == kynangso::LotteryDrawMode::Result &&
+                     draw.game == kynangso::LotteryDrawGame::Province))
+                    valid = false;
+                draw.number_count = static_cast<size_t>(cJSON_GetArraySize(numbers_json));
+                for (size_t index = 0; valid && index < draw.number_count; ++index) {
+                    const cJSON* number_json = cJSON_GetArrayItem(numbers_json,
+                                                                  static_cast<int>(index));
+                    if (!cJSON_IsNumber(number_json) || number_json->valuedouble < 0 ||
+                        number_json->valuedouble > max_number ||
+                        number_json->valuedouble != number_json->valueint ||
+                        (draw.game != kynangso::LotteryDrawGame::Province &&
+                         number_json->valueint == 0)) {
+                        valid = false;
+                        break;
+                    }
+                    draw.numbers[index] = static_cast<uint8_t>(number_json->valueint);
+                }
+                if (special_json != nullptr) {
+                    if (!cJSON_IsNumber(special_json) ||
+                        draw.game != kynangso::LotteryDrawGame::Power655 ||
+                        special_json->valuedouble < 1 || special_json->valuedouble > 55 ||
+                        special_json->valuedouble != special_json->valueint) {
+                        valid = false;
+                    } else {
+                        draw.has_special_number = true;
+                        draw.special_number = static_cast<uint8_t>(special_json->valueint);
+                    }
+                }
+                if (draw.mode == kynangso::LotteryDrawMode::Lucky &&
+                    draw.outcome != kynangso::LotteryDrawOutcome::Results)
+                    valid = false;
+            }
+            if (!valid || !controller_ || !controller_->ShowLotteryDraw(std::move(draw))) {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("display.lottery_draw requires valid bounded lottery numbers");
+            }
+            cJSON_AddStringToObject(response, "status", "queued");
+            cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
+            accepted = true;
         } else if (command == "wheel.start") {
             const cJSON* names_json = cJSON_GetObjectItemCaseSensitive(root, "names");
             const cJSON* winner_json = cJSON_GetObjectItemCaseSensitive(root, "winner");

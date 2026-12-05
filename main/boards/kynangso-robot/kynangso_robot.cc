@@ -718,20 +718,54 @@ public:
             draw.game = kynangso::LotteryDrawGame::Province;
             auto pages = cJSON_GetObjectItemCaseSensitive(root, "pages");
             bool valid = cJSON_IsArray(pages) && cJSON_GetArraySize(pages) >= 1 &&
-                         cJSON_GetArraySize(pages) <= 16;
+                         cJSON_GetArraySize(pages) <= 24;
             const cJSON* page;
             cJSON_ArrayForEach (page, pages) {
                 if (!valid)
                     break;
                 auto name = cJSON_GetStringValue(cJSON_GetObjectItem(page, "name"));
                 auto date = cJSON_GetStringValue(cJSON_GetObjectItem(page, "date"));
-                auto text = cJSON_GetStringValue(cJSON_GetObjectItem(page, "text"));
+                auto prizes = cJSON_GetObjectItem(page, "prizes");
                 auto effect = cJSON_GetObjectItem(page, "effect");
-                valid = name && date && text && strlen(name) <= 64 && strlen(date) <= 16 &&
-                        strlen(text) <= 2048 && cJSON_IsNumber(effect) && effect->valueint >= 0 &&
-                        effect->valueint <= 2;
+                valid = name && date && strlen(name) <= 64 && strlen(date) <= 16 &&
+                        cJSON_IsArray(prizes) && cJSON_GetArraySize(prizes) >= 1 &&
+                        cJSON_GetArraySize(prizes) <= 12 && cJSON_IsNumber(effect) &&
+                        effect->valueint >= 0 && effect->valueint <= 2;
+                if (!valid)
+                    break;
+                kynangso::LotteryPage lottery_page;
+                lottery_page.name = name;
+                lottery_page.date = date;
+                lottery_page.effect = effect->valueint;
+                const cJSON* prize;
+                cJSON_ArrayForEach (prize, prizes) {
+                    auto label = cJSON_GetStringValue(cJSON_GetObjectItem(prize, "label"));
+                    auto numbers = cJSON_GetObjectItem(prize, "numbers");
+                    if (!label || strlen(label) > 24 || !cJSON_IsArray(numbers) ||
+                        cJSON_GetArraySize(numbers) < 1 || cJSON_GetArraySize(numbers) > 12) {
+                        valid = false;
+                        break;
+                    }
+                    kynangso::LotteryPrizeRow row;
+                    row.label = label;
+                    const cJSON* number;
+                    cJSON_ArrayForEach (number, numbers) {
+                        const char* value = cJSON_GetStringValue(number);
+                        if (!value || strlen(value) < 1 || strlen(value) > 6 ||
+                            !std::all_of(value, value + strlen(value), [](unsigned char digit) {
+                                return digit >= '0' && digit <= '9';
+                            })) {
+                            valid = false;
+                            break;
+                        }
+                        row.numbers.emplace_back(value);
+                    }
+                    if (!valid)
+                        break;
+                    lottery_page.prizes.push_back(std::move(row));
+                }
                 if (valid)
-                    draw.pages.push_back({name, date, text, effect->valueint});
+                    draw.pages.push_back(std::move(lottery_page));
             }
             if (!valid || !controller_ || !controller_->ShowLotteryDraw(std::move(draw))) {
                 cJSON_Delete(response);

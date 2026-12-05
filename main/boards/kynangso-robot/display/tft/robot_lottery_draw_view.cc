@@ -175,12 +175,25 @@ void RobotLotteryDrawView::Build() {
 
     table_ = lv_obj_create(card_);
     lv_obj_remove_style_all(table_);
-    lv_obj_set_pos(table_, 8, 50);
-    lv_obj_set_size(table_, width_ - 32, height_ - 88);
-    body_ = lv_label_create(table_);
+    lv_obj_set_pos(table_, 8, 52);
+    lv_obj_set_size(table_, width_ - 32, height_ - 90);
+    body_ = lv_table_create(table_);
+    lv_obj_set_pos(body_, 0, 0);
     lv_obj_set_width(body_, width_ - 36);
-    lv_obj_set_style_text_font(body_, &text_font_, 0);
-    lv_obj_set_style_text_color(body_, lv_color_white(), 0);
+    lv_table_set_column_count(body_, 2);
+    lv_table_set_row_count(body_, 1);
+    lv_table_set_column_width(body_, 0, 78);
+    lv_table_set_column_width(body_, 1, std::max(96, width_ - 114));
+    lv_table_set_cell_value(body_, 0, 0, "GIẢI");
+    lv_table_set_cell_value(body_, 0, 1, "KẾT QUẢ");
+    lv_obj_set_style_bg_color(body_, lv_color_hex(0x17314B), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(body_, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(body_, lv_color_hex(0x45617A), LV_PART_ITEMS);
+    lv_obj_set_style_border_width(body_, 1, LV_PART_ITEMS);
+    lv_obj_set_style_pad_hor(body_, 4, LV_PART_ITEMS);
+    lv_obj_set_style_pad_ver(body_, 1, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(body_, &text_font_, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(body_, lv_color_white(), LV_PART_ITEMS);
     lv_obj_add_flag(table_, LV_OBJ_FLAG_HIDDEN);
     for (auto& spark : sparks_) {
         spark = lv_obj_create(card_);
@@ -372,7 +385,22 @@ void RobotLotteryDrawView::UpdateFrame() {
             lv_obj_remove_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(title_, page.name.c_str());
             lv_label_set_text(subtitle_, page.date.c_str());
-            lv_label_set_text(body_, page.text.c_str());
+            lv_table_set_row_count(body_, static_cast<uint32_t>(page.prizes.size() + 1));
+            lv_table_set_cell_value(body_, 0, 0, "GIẢI");
+            lv_table_set_cell_value(body_, 0, 1, "KẾT QUẢ");
+            for (size_t row_index = 0; row_index < page.prizes.size(); ++row_index) {
+                const auto& prize = page.prizes[row_index];
+                std::string values;
+                for (size_t number_index = 0; number_index < prize.numbers.size(); ++number_index) {
+                    if (number_index > 0)
+                        values += number_index % 2 == 0 ? "\n" : "  ";
+                    values += prize.numbers[number_index];
+                }
+                lv_table_set_cell_value(body_, static_cast<uint32_t>(row_index + 1), 0,
+                                        prize.label.c_str());
+                lv_table_set_cell_value(body_, static_cast<uint32_t>(row_index + 1), 1,
+                                        values.c_str());
+            }
             lv_label_set_text_fmt(status_, "%s%u / %u",
                                   page.effect == 2 ? "Trúng đặc biệt!   "
                                   : page.effect    ? "Chúc mừng!   "

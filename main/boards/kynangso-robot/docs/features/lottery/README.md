@@ -38,6 +38,8 @@ số Power đặc biệt hoặc độ dài nội dung không hợp lệ. Robot k
 | Có vé trúng/không trúng | Dòng trạng thái tương ứng, giữ màu tương phản | Không khẳng định thưởng tiền mặt |
 
 Các ô số dùng nền tối, viền và chữ vàng gold; hiệu ứng chạy liên tục rồi dừng từng ô theo thứ tự. Với một số XSKT, chữ số lớn hơn và căn giữa trong ô. Tiêu đề giữ gọn là “Số may mắn”; loại hình/miền nằm ở dòng dưới, còn footer được nâng lên để không bị cắt.
+
+Bảng kết quả XSKT có hai cột `GIẢI` và `KẾT QUẢ`. Tên giải được viết hoa đầy đủ, mỗi giải chiếm một hàng và các dãy số dài tự xuống dòng trong ô kết quả.
 Animation chạy bằng LVGL timer ngắn hạn, không tạo task, không ghi NVS/microSD, không tải ảnh,
 không polling. Timer tạm dừng nếu màn hình bị ẩn bởi trạng thái ưu tiên cao và tiếp tục khi được hiện lại.
 Kết thúc hiệu ứng, TFT tự trở về giao diện đang chạy trước đó.

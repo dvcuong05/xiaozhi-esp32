@@ -13,9 +13,16 @@ enum class LotteryDrawMode : uint8_t { Result, Lucky };
 enum class LotteryDrawGame : uint8_t { Province, Mega645, Power655 };
 enum class LotteryDrawOutcome : uint8_t { Results, Win, NoWin };
 
+struct LotteryPrizeRow {
+    std::string label;
+    std::vector<std::string> numbers;
+};
+
 struct LotteryPage {
-    std::string name, date, text;
-    int effect;
+    std::string name;
+    std::string date;
+    std::vector<LotteryPrizeRow> prizes;
+    int effect = 0;
 };
 
 struct LotteryDraw {

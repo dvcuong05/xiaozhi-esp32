@@ -50,11 +50,19 @@ lv_obj_t* CreateCenteredLabel(lv_obj_t* parent, int width, int height, const lv_
 
 int GridCellHeight(int height) { return std::min(58, std::max(42, (height - 154) / 2)); }
 
-int GridFirstRowY(int height) { return height < 280 ? 48 : 57; }
+int GridFirstRowY(int height) { return height < 280 ? 54 : 63; }
 
 int GridSecondRowY(int height) { return GridFirstRowY(height) + GridCellHeight(height) + 7; }
 
 int SpecialCellY(int height) { return GridSecondRowY(height) + GridCellHeight(height) + 7; }
+
+constexpr int kSpecialCellHeight = 39;
+
+const lv_font_t* GridNumberFont(int cell_height) {
+    return cell_height >= 47 ? &robot_info_bold_36 : &robot_info_bold_20;
+}
+
+int GridNumberLabelHeight(int cell_height) { return cell_height >= 47 ? 47 : 26; }
 }  // namespace
 
 RobotLotteryDrawView::RobotLotteryDrawView(int width, int height, const lv_font_t* fallback_font,
@@ -135,9 +143,9 @@ void RobotLotteryDrawView::Build() {
         const int x = side_padding + column * (cell_width + gap);
         const int y = row == 0 ? first_row_y : second_row_y;
         number_cells_[index] = CreateCell(card_, x, y, cell_width, cell_height);
-        number_labels_[index] =
-            CreateCenteredLabel(number_cells_[index], cell_width - 4, cell_height - 4,
-                                &robot_info_bold_36, kGoldBright);
+        number_labels_[index] = CreateCenteredLabel(number_cells_[index], cell_width - 4,
+                                                    GridNumberLabelHeight(cell_height),
+                                                    GridNumberFont(cell_height), kGoldBright);
         number_text_[index] = {'0', '0', '\0'};
         lv_label_set_text_static(number_labels_[index], number_text_[index].data());
         lv_obj_add_flag(number_cells_[index], LV_OBJ_FLAG_HIDDEN);
@@ -145,18 +153,19 @@ void RobotLotteryDrawView::Build() {
 
     const int special_y = SpecialCellY(height_);
     const int special_width = std::min(width_ - 40, 142);
-    special_cell_ = CreateCell(card_, (width_ - special_width) / 2, special_y, special_width, 31);
+    special_cell_ = CreateCell(card_, (width_ - special_width) / 2, special_y, special_width,
+                               kSpecialCellHeight);
     lv_obj_set_style_bg_color(special_cell_, lv_color_hex(0x2D2412), 0);
     auto* special_caption = lv_label_create(special_cell_);
-    lv_obj_set_pos(special_caption, 6, 8);
-    lv_obj_set_size(special_caption, special_width - 48, 14);
+    lv_obj_set_pos(special_caption, 6, (kSpecialCellHeight - 18) / 2);
+    lv_obj_set_size(special_caption, special_width - 48, 18);
     lv_label_set_text(special_caption, "ĐẶC BIỆT");
     lv_obj_set_style_text_font(special_caption, &text_font_, 0);
     lv_obj_set_style_text_color(special_caption, lv_color_hex(kGold), 0);
     lv_obj_set_style_text_align(special_caption, LV_TEXT_ALIGN_LEFT, 0);
     special_label_ = lv_label_create(special_cell_);
-    lv_obj_set_pos(special_label_, special_width - 44, 1);
-    lv_obj_set_size(special_label_, 38, 29);
+    lv_obj_set_pos(special_label_, special_width - 44, (kSpecialCellHeight - 31) / 2);
+    lv_obj_set_size(special_label_, 38, 31);
     lv_obj_set_style_text_font(special_label_, &robot_info_bold_20, 0);
     lv_obj_set_style_text_color(special_label_, lv_color_hex(kGoldBright), 0);
     lv_obj_set_style_text_align(special_label_, LV_TEXT_ALIGN_CENTER, 0);
@@ -234,7 +243,7 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
                        (height_ - cell_height) / 2 - 6);
         lv_obj_set_size(number_cells_[0], cell_width, cell_height);
         lv_obj_set_style_text_font(number_labels_[0], &robot_info_bold_48, 0);
-        lv_obj_set_size(number_labels_[0], cell_width - 8, 60);
+        lv_obj_set_size(number_labels_[0], cell_width - 8, 63);
         lv_obj_center(number_labels_[0]);
     } else {
         const int side_padding = 10;
@@ -249,14 +258,19 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
             lv_obj_set_pos(number_cells_[index], side_padding + column * (cell_width + gap),
                            row == 0 ? first_row_y : second_row_y);
             lv_obj_set_size(number_cells_[index], cell_width, cell_height);
-            lv_obj_set_size(number_labels_[index], cell_width - 4, cell_height - 4);
-            lv_obj_set_style_text_font(number_labels_[index], &robot_info_bold_36, 0);
+            lv_obj_set_size(number_labels_[index], cell_width - 4,
+                            GridNumberLabelHeight(cell_height));
+            lv_obj_set_style_text_font(number_labels_[index], GridNumberFont(cell_height), 0);
             lv_obj_center(number_labels_[index]);
         }
         const int special_y = SpecialCellY(height_);
         const int special_width = std::min(width_ - 40, 142);
         lv_obj_set_pos(special_cell_, (width_ - special_width) / 2, special_y);
-        lv_obj_set_size(special_cell_, special_width, 31);
+        lv_obj_set_size(special_cell_, special_width, kSpecialCellHeight);
+        lv_obj_set_pos(lv_obj_get_child(special_cell_, 0), 6, (kSpecialCellHeight - 18) / 2);
+        lv_obj_set_size(lv_obj_get_child(special_cell_, 0), special_width - 48, 18);
+        lv_obj_set_pos(special_label_, special_width - 44, (kSpecialCellHeight - 31) / 2);
+        lv_obj_set_size(special_label_, 38, 31);
     }
     if (draw_.has_special_number)
         lv_obj_remove_flag(special_cell_, LV_OBJ_FLAG_HIDDEN);

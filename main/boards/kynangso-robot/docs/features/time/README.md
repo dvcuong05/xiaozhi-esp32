@@ -50,16 +50,20 @@ TV dùng kênh đang bật trong catalog dịch vụ hoặc catalog riêng của
 Lịch xổ số nằm trong **Lịch dịch vụ** riêng ở `/time`, tách khỏi todo/lịch cá nhân.
 Nó không chen vào Daily Briefing hoặc lịch sắp tới trên TFT; chỉ khi có kết quả
 thì robot mới mở bảng lên TFT. Không có polling nền: mỗi lần gọi API chỉ xảy ra
-khi lịch đến hạn hoặc một lần retry tới giờ. Xổ số dùng worker PSRAM và queue
-lịch media hiện có, không tạo task hay queue mới.
+khi lịch đến hạn hoặc một lần retry tới giờ. Worker PSRAM xử lý RPC rồi gửi kết
+quả qua queue hoàn tất cố định; task lịch có stack nội bộ mới cập nhật NVS.
+Không tạo task riêng cho xổ số. Tránh gọi NVS/flash từ worker PSRAM vì ESP-IDF
+tắt cache trong lúc truy cập flash.
 
 ## Luồng kỹ thuật
 
 `RobotTimeService` dùng task lịch 1 giây sẵn có và một queue cố định tối đa tám
 job. Khi đến giờ, task lịch chỉ đẩy một job nhỏ vào queue; worker PSRAM riêng
-mới gọi Device Bridge. Như vậy HTTP/WSS không chạy trong task lịch hay task âm
-thanh. Backend xác thực `device_id`, kiểm tra đài đã lưu hoặc kênh khả dụng,
-rồi cấp phiên stream ngắn hạn theo luồng phát hiện có.
+mới gọi Device Bridge. Worker không ghi NVS: nó gửi kết quả qua queue hoàn tất,
+để task lịch dùng stack nội bộ cập nhật số lần retry và lưu bền trạng thái. Như
+vậy HTTP/WSS không chạy trong task lịch hay task âm thanh, và thao tác flash
+không chạy trên stack PSRAM. Backend xác thực `device_id`, kiểm tra đài đã lưu
+hoặc kênh khả dụng, rồi cấp phiên stream ngắn hạn theo luồng phát hiện có.
 
 Lịch phát và xổ số được ghi cùng `entries_v1` trong NVS. Schema dùng `kind` là
 `radio`/`tv`/`lottery` cùng ID lựa chọn; alarm/reminder cũ tiếp tục đọc từ cùng

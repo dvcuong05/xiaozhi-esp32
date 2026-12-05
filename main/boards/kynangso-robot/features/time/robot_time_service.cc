@@ -226,8 +226,9 @@ bool RobotTimeService::Start() {
         return false;
     if (media_action_) {
         media_queue_ = xQueueCreate(entries_.size(), sizeof(MediaJob));
+        completion_queue_ = xQueueCreate(entries_.size(), sizeof(MediaCompletion));
         media_stopped_ = xSemaphoreCreateBinary();
-        if (media_queue_ && media_stopped_ &&
+        if (media_queue_ && completion_queue_ && media_stopped_ &&
             xTaskCreateWithCaps(MediaTask, "time_media", 6144, this, 1, &media_task_,
                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS) {
             ESP_LOGI("RobotTime", "Media schedule worker ready (PSRAM stack)");
@@ -235,9 +236,12 @@ bool RobotTimeService::Start() {
             ESP_LOGW("RobotTime", "Media schedule unavailable: PSRAM worker could not start");
             if (media_queue_)
                 vQueueDelete(media_queue_);
+            if (completion_queue_)
+                vQueueDelete(completion_queue_);
             if (media_stopped_)
                 vSemaphoreDelete(media_stopped_);
             media_queue_ = nullptr;
+            completion_queue_ = nullptr;
             media_stopped_ = nullptr;
         }
     }
@@ -262,9 +266,12 @@ bool RobotTimeService::Start() {
         }
         if (media_queue_)
             vQueueDelete(media_queue_);
+        if (completion_queue_)
+            vQueueDelete(completion_queue_);
         if (media_stopped_)
             vSemaphoreDelete(media_stopped_);
         media_queue_ = nullptr;
+        completion_queue_ = nullptr;
         media_stopped_ = nullptr;
         return false;
     }
@@ -287,6 +294,10 @@ void RobotTimeService::Stop() {
         vQueueDelete(media_queue_);
         media_queue_ = nullptr;
     }
+    if (completion_queue_) {
+        vQueueDelete(completion_queue_);
+        completion_queue_ = nullptr;
+    }
     if (media_stopped_) {
         vSemaphoreDelete(media_stopped_);
         media_stopped_ = nullptr;
@@ -307,7 +318,16 @@ void RobotTimeService::MediaTask(void* context) {
         const auto result = self->media_action_
                                 ? self->media_action_(job.kind, job.media_id, job.draw_date, &error)
                                 : MediaActionResult::Failed;
-        self->CompleteMediaJob(job, result);
+        if (std::strcmp(job.kind, "lottery") == 0) {
+            MediaCompletion completion{};
+            completion.id = job.id;
+            completion.result = result;
+            snprintf(completion.media_id, sizeof(completion.media_id), "%s", job.media_id);
+            snprintf(completion.draw_date, sizeof(completion.draw_date), "%s", job.draw_date);
+            if (!self->completion_queue_ ||
+                xQueueSend(self->completion_queue_, &completion, 0) != pdTRUE)
+                ESP_LOGE("RobotTime", "Cannot queue lottery completion for %s", job.title);
+        }
         if (result == MediaActionResult::Complete)
             ESP_LOGI("RobotTime", "Scheduled %s completed: %s", job.kind, job.title);
         else if (result == MediaActionResult::Retry)
@@ -320,17 +340,19 @@ void RobotTimeService::MediaTask(void* context) {
     vTaskDeleteWithCaps(nullptr);
 }
 
-void RobotTimeService::CompleteMediaJob(const MediaJob& job, MediaActionResult result) {
-    if (job.id <= 0 || std::strcmp(job.kind, "lottery") != 0)
+void RobotTimeService::CompleteMediaJob(const MediaCompletion& completion) {
+    if (completion.id <= 0)
         return;
     std::lock_guard lock(mutex_);
     auto entry = std::find_if(entries_.begin(), entries_.end(), [&](const Entry& item) {
-        return item.id == job.id && item.kind == "lottery";
+        return item.id == completion.id && item.kind == "lottery" &&
+               item.media_id == completion.media_id &&
+               item.lottery_draw_date == completion.draw_date;
     });
     if (entry == entries_.end())
         return;
     entry->in_flight = false;
-    if (result == MediaActionResult::Retry && entry->retry_count < 3) {
+    if (completion.result == MediaActionResult::Retry && entry->retry_count < 3) {
         ++entry->retry_count;
         entry->due = ClockNow() + 10 * 60;
     } else if (entry->days) {
@@ -339,7 +361,7 @@ void RobotTimeService::CompleteMediaJob(const MediaJob& job, MediaActionResult r
         entry->lottery_draw_date.clear();
     } else {
         entry->enabled = false;
-        if (result == MediaActionResult::Retry) {
+        if (completion.result == MediaActionResult::Retry) {
             entry->title = "Kết quả chưa có · " + entry->title;
             if (entry->title.size() > 96)
                 entry->title.resize(96);
@@ -546,7 +568,8 @@ std::string RobotTimeService::Status(const char* error, const char* scope) const
         cJSON_AddStringToObject(j, "error", error);
     cJSON_AddBoolToObject(j, "available", task_ != nullptr && !stopping_);
     cJSON_AddBoolToObject(j, "media_schedule_available",
-                          media_task_ != nullptr && media_queue_ != nullptr && !stopping_);
+                          media_task_ != nullptr && media_queue_ != nullptr &&
+                              completion_queue_ != nullptr && !stopping_);
     const auto now = ClockNow();
     cJSON_AddBoolToObject(j, "clock_ready", now >= kValidTime);
     cJSON_AddBoolToObject(j, "storage_ok", storage_ok_);
@@ -858,7 +881,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
         e.kind = kind;
         if (media || lottery) {
             e.media_id = Text(j, "media_id");
-            if (!media_task_ || !media_queue_)
+            if (!media_task_ || !media_queue_ || !completion_queue_)
                 return Status("Lịch phát chưa sẵn sàng trên robot");
             if (!ValidMediaId(e.media_id))
                 return Status("ID nội dung lịch không hợp lệ");
@@ -1105,6 +1128,12 @@ std::string RobotTimeService::Command(const cJSON* j) {
 }
 
 void RobotTimeService::Tick() {
+    // NVS/flash access must run on this internal-stack task, not the network
+    // worker whose stack is allocated in PSRAM.
+    MediaCompletion completion{};
+    while (completion_queue_ && xQueueReceive(completion_queue_, &completion, 0) == pdTRUE)
+        CompleteMediaJob(completion);
+
     {
         std::lock_guard lock(mutex_);
         int64_t now = ClockNow(), mono = Mono();
@@ -1175,7 +1204,7 @@ void RobotTimeService::Tick() {
                 }
             }
         if (changed)
-            Save();  // Worker only; never writes NVS from the audio/UI tick.
+            Save();  // Scheduler task owns persistence; audio/UI paths never write NVS.
         if (running_ && !paused_ && mono >= deadline_) {
             if (!pomodoro_) {
                 running_ = false;

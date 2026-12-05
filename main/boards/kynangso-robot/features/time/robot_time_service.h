@@ -82,6 +82,12 @@ private:
         char title[97] = {};
         char draw_date[11] = {};
     };
+    struct MediaCompletion {
+        int id = 0;
+        MediaActionResult result = MediaActionResult::Failed;
+        char media_id[49] = {};
+        char draw_date[11] = {};
+    };
     struct Alert {
         int id;
         std::string title, mode;
@@ -97,7 +103,7 @@ private:
     MediaAction media_action_;
     TaskHandle_t task_ = nullptr;
     TaskHandle_t media_task_ = nullptr;
-    QueueHandle_t media_queue_ = nullptr;
+    QueueHandle_t media_queue_ = nullptr, completion_queue_ = nullptr;
     SemaphoreHandle_t stopped_ = nullptr, media_stopped_ = nullptr;
     std::atomic<bool> stopping_{false}, pending_{false};
     bool storage_ok_ = true, running_ = false, paused_ = false, pomodoro_ = false;
@@ -113,7 +119,7 @@ private:
     mutable VietnameseLunarDate lunar_cache_;
     void Tick();
     static void MediaTask(void* context);
-    void CompleteMediaJob(const MediaJob& job, MediaActionResult result);
+    void CompleteMediaJob(const MediaCompletion& completion);
     void Load();
     bool Save();
     std::string ArrivalCommand(const cJSON* command, const std::string& op);

@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 30/11/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 05/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -66,10 +66,10 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
 | Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
-| [Lịch phát Radio & Live TV](features/time/README.md) | Đã triển khai, chờ nghiệm thu trên robot | Lịch cục bộ dùng NVS; Radio từ đài đã lưu, TV từ catalog. Không đồng bộ với lịch Radio backend/MyRobot. |
+| [Lịch phát Radio & Live TV](features/time/README.md) | Đã nghiệm thu trên robot thật (05/12/2026) | Chủ robot xác nhận lịch cục bộ Radio và Live TV hoạt động ổn. Dùng NVS; Radio từ đài đã lưu, TV từ catalog. Tách biệt lịch Radio backend/MyRobot. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
-| [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã build firmware 2.5.5; chờ flash/nghiệm thu robot thật | Vietlott và số may mắn có animation nhảy số gold; XSKT có số may mắn hai chữ số. Backend chỉ truy vấn kết quả khi được hỏi; không polling hoặc lưu số/vé. |
+| [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã nghiệm thu đầy đủ trên robot thật (05/12/2026) | Chủ robot xác nhận tính năng ổn định. XSKT hiển thị bảng theo hàng với nhãn `GIẢI I`, `GIẢI 2`–`GIẢI 8` và `ĐẶC BIỆT`; Vietlott và số may mắn dùng animation gold. Backend chỉ truy vấn khi được hỏi; không polling hoặc lưu số/vé. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |

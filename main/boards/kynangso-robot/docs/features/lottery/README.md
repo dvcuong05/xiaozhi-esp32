@@ -60,6 +60,17 @@ Backend chỉ gọi XoSoAPI khi người dùng hỏi. Số tham khảo XSKT dùn
 số Mega/Power vẫn ngẫu nhiên tại backend. Không có polling, webhook hay lưu kết quả. Chi tiết xem
 [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).
 
+### Lịch xổ số theo thứ trong tuần
+
+Lịch chỉ cần giờ và một hoặc nhiều thứ lặp lại; không gắn với ngày người dùng
+tạo lịch. Khi mỗi lượt đến hạn, firmware xác định ngày hiện tại của lượt đó và
+giữ ngày này cho tối đa ba lần retry. Miền Trung/Nam có thể trả nhiều đài; robot
+chấp nhận tối đa 24 trang theo giới hạn bảng hiện có.
+
+Backend không đợi toàn miền hoàn tất: nếu có ít nhất một đài đã có bảng giải đầy
+đủ, lịch trả các đài sẵn sàng để robot hiển thị. Chỉ khi chưa có đài hoàn chỉnh
+mới trả `pending` và kích hoạt retry. Vietlott tiếp tục chờ kỳ quay hoàn chỉnh.
+
 ### Bảng kết quả trên TFT
 
 Mỗi đài có một trang tự cuộn trong khoảng 15 giây. Miền Bắc hiển thị từ Đặc biệt đến Giải Bảy, miền Trung và miền Nam từ Giải Tám đến Đặc biệt. Robot đọc giải đặc biệt từng đài. Khi dò vé, giải đặc biệt XSKT và vé Vietlott trúng có pháo hoa; giải thường XSKT có hiệu ứng nhẹ hơn.

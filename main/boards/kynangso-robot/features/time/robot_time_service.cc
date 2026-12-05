@@ -901,6 +901,15 @@ std::string RobotTimeService::Command(const cJSON* j) {
             if (e.hour < 0 || e.minute < 0 || e.days < 0)
                 return Status("Giờ/phút/ngày lặp không hợp lệ");
             e.due = NextAlarm(e, ClockNow());
+        } else if (lottery) {
+            e.hour = Number(j, "hour", -1, 0, 23);
+            e.minute = Number(j, "minute", -1, 0, 59);
+            e.days = Number(j, "days", 0, 0, 127);
+            if (e.hour < 0 || e.minute < 0 || e.days < 1)
+                return Status("Lịch xổ số cần giờ hợp lệ và ít nhất một thứ trong tuần");
+            e.due = NextAlarm(e, ClockNow());
+            if (e.due <= ClockNow())
+                return Status("Không tính được lần tra cứu xổ số kế tiếp");
         } else {
             e.days = Number(j, "days", 0, 0, 127);
             if (e.days < 0)
@@ -918,7 +927,7 @@ std::string RobotTimeService::Command(const cJSON* j) {
             if (LocalTime(e.due).substr(0, 16) != expected || e.due <= ClockNow())
                 return Status("Ngày không hợp lệ hoặc đã qua");
         }
-        if (!alarm) {
+        if (!alarm && !lottery) {
             const int64_t requested_due = e.due;
             time_t local_due = requested_due + kZone;
             tm local{};

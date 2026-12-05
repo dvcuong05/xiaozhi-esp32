@@ -452,7 +452,7 @@ inline constexpr char kRobotTimePage[] =
       <span class="section-icon" aria-hidden="true">🎟</span>
       <div><h2 id="lotteryScheduleHeading">Hẹn giờ xem kết quả xổ số</h2><p>Khi đến giờ, robot tra cứu và mở bảng kết quả trên TFT.</p></div>
     </div>
-    <p class="hint">Chọn miền hoặc Vietlott Mega/Power. Nếu kết quả chưa công bố đầy đủ, robot thử lại tối đa 3 lần, mỗi lần cách nhau 10 phút. Lịch cần giờ mạng, kết nối WSS và worker PSRAM.</p>
+    <p class="hint">Chọn miền hoặc Vietlott Mega/Power, giờ và ít nhất một thứ trong tuần. Robot tra kết quả của từng lượt chạy; nếu chưa có kết quả, robot thử lại tối đa 3 lần, mỗi lần cách nhau 10 phút.</p>
     <form id="lotteryScheduleForm">
       <div class="field-row">
         <label class="field">Loại kết quả<select name="media_id" required>
@@ -462,10 +462,10 @@ inline constexpr char kRobotTimePage[] =
           <option value="mega645">Vietlott Mega 6/45</option>
           <option value="power655">Vietlott Power 6/55</option>
         </select></label>
-        <label class="field">Ngày giờ tra cứu · giờ Việt Nam<input name="at" type="datetime-local" required></label>
+        <label class="field">Giờ tra cứu · giờ Việt Nam<input name="time" type="time" required></label>
       </div>
       <div class="days" id="lotteryDays" aria-label="Ngày lặp hằng tuần"></div>
-      <small class="hint">Không chọn thứ để chạy một lần. Chọn thứ để lặp hằng tuần; mỗi lượt tra kết quả đúng ngày lịch.</small>
+      <small class="hint">Lịch xổ số luôn lặp theo thứ đã chọn. Không cần chọn ngày dương lịch; robot tự xác định ngày của từng lượt tra cứu.</small>
       <p id="lotteryScheduleStatus" role="status" aria-live="polite"></p>
       <button class="primary" type="submit">Lưu lịch xổ số</button>
     </form>
@@ -737,15 +737,18 @@ inline constexpr char kRobotTimePage[] =
     function updateLotteryScheduler() {
       const available = Boolean(latestState?.available && latestState?.clock_ready && latestState?.media_schedule_available);
       const form = $('#lotteryScheduleForm');
+      const hasDays = selectedDays('#lotteryDays') !== 0;
       form.elements.media_id.disabled = busy || !available;
-      form.elements.at.disabled = busy || !available;
+      form.elements.time.disabled = busy || !available;
       $('#lotteryDays').querySelectorAll('input').forEach(input => input.disabled = busy || !available);
-      form.querySelector('button[type="submit"]').disabled = busy || !available;
+      form.querySelector('button[type="submit"]').disabled = busy || !available || !hasDays;
       const status = $('#lotteryScheduleStatus');
-      status.classList.toggle('error', !latestState?.media_schedule_available && Boolean(latestState?.available));
+      status.classList.toggle('error', (!latestState?.media_schedule_available && Boolean(latestState?.available)) || !hasDays);
       status.textContent = !latestState?.clock_ready ? 'Đang chờ đồng bộ giờ mạng trước khi tạo lịch.'
-        : !latestState?.media_schedule_available ? 'Lịch xổ số cần worker PSRAM; báo thức và nhắc việc vẫn hoạt động.' : '';
+        : !latestState?.media_schedule_available ? 'Lịch xổ số cần worker PSRAM; báo thức và nhắc việc vẫn hoạt động.'
+        : !hasDays ? 'Chọn ít nhất một thứ trong tuần để lặp lịch xổ số.' : '';
     }
+    $('#lotteryDays').addEventListener('change', updateLotteryScheduler);
 
     function render(state) {
       latestState = state;
@@ -919,9 +922,12 @@ inline constexpr char kRobotTimePage[] =
       event.preventDefault();
       const values = new FormData(event.currentTarget);
       const selection = String(values.get('media_id'));
+      const [hour, minute] = String(values.get('time') || '').split(':').map(Number);
+      const days = selectedDays('#lotteryDays');
+      if (days === 0 || !Number.isInteger(hour) || !Number.isInteger(minute)) return;
       const title = event.currentTarget.elements.media_id.selectedOptions[0]?.textContent || 'Kết quả xổ số';
       send({op:'add', kind:'lottery', media_id:selection, title,
-        at:values.get('at'), days:selectedDays('#lotteryDays')});
+        hour, minute, days});
     });
     loadMediaCatalog();
     let lunarPreviewRequest = 0;

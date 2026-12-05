@@ -239,7 +239,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                     const auto* draws =
                         result ? cJSON_GetObjectItemCaseSensitive(result, "draws") : nullptr;
                     valid = valid && region && cJSON_IsArray(draws) &&
-                            cJSON_GetArraySize(draws) >= 1 && cJSON_GetArraySize(draws) <= 3;
+                            cJSON_GetArraySize(draws) >= 1 && cJSON_GetArraySize(draws) <= 24;
                     if (valid) {
                         const char* region_name = std::strcmp(region, "MB") == 0   ? "Miền Bắc"
                                                   : std::strcmp(region, "MT") == 0 ? "Miền Trung"

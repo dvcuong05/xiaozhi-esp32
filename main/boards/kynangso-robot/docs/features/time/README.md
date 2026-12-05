@@ -37,13 +37,17 @@ TV dùng kênh đang bật trong catalog dịch vụ hoặc catalog riêng của
 ## Hẹn giờ xem kết quả xổ số
 
 1. Trong `/time`, chọn Miền Bắc, Miền Trung, Miền Nam, Vietlott Mega 6/45 hoặc
-   Power 6/55; đặt giờ tra cứu theo giờ Việt Nam.
-2. Không chọn thứ để tra một lần. Chọn thứ để lặp hằng tuần từ ngày đã chọn.
-3. Khi đến giờ, worker riêng yêu cầu backend tra đúng ngày xổ số đã hẹn. Kết quả
-   XSKT hiện thành bảng giải theo từng đài; Vietlott hiện bảng số trúng trên TFT.
-4. Nếu nguồn chưa có kết quả đầy đủ, robot thử lại tối đa ba lần nữa, cách nhau
-   10 phút. Sau lần thứ tư chưa có kết quả, lịch một lần tự tắt; lịch lặp chuyển
-   sang kỳ tuần kế tiếp. Bộ đếm retry và ngày kỳ quay được giữ trong NVS.
+   Power 6/55; chọn giờ Việt Nam và ít nhất một thứ trong tuần.
+2. Lịch xổ số luôn lặp theo các thứ đã chọn, không gắn với ngày tạo lịch. Khi tới
+   mỗi lượt, firmware tự xác định ngày của lượt đó để tránh hiện nhầm kỳ cũ; ngày
+   chỉ được giữ trong lúc retry qua nửa đêm hoặc reboot.
+3. Khi đến giờ, worker riêng yêu cầu backend tra kỳ của lượt hiện tại. Kết quả
+   XSKT hiện thành bảng giải của các đài đã có dữ liệu hoàn chỉnh; Vietlott hiện
+   bảng số trúng trên TFT.
+4. Nếu chưa có đài nào có kết quả hoàn chỉnh (hoặc Vietlott chưa công bố), robot
+   thử lại tối đa ba lần nữa, cách nhau 10 phút. Sau lần thứ tư chưa có kết quả,
+   lịch chuyển tới thứ đã chọn tiếp theo. Bộ đếm retry và ngày kỳ quay được giữ
+   trong NVS.
    Mỗi lần chạy có cửa sổ trễ tối đa 10 phút; nếu robot offline quá cửa sổ đó,
    robot bỏ lượt để tránh truy vấn dồn dập khi kết nối lại.
 
@@ -67,8 +71,10 @@ hoặc kênh khả dụng, rồi cấp phiên stream ngắn hạn theo luồng p
 
 Lịch phát và xổ số được ghi cùng `entries_v1` trong NVS. Schema dùng `kind` là
 `radio`/`tv`/`lottery` cùng ID lựa chọn; alarm/reminder cũ tiếp tục đọc từ cùng
-schema. Retry xổ số lưu ngày kỳ quay để qua nửa đêm hoặc reboot không truy vấn
-sai kỳ. API danh sách trên webserver chỉ trả metadata, không trả URL hay token.
+schema. Retry xổ số lưu ngày kỳ của lượt đang chạy để qua nửa đêm hoặc reboot
+không truy vấn sai kỳ. Miền Trung/Nam nhận đủ danh sách các đài đã có kết quả,
+không bị giới hạn còn ba đài. API danh sách trên webserver chỉ trả metadata,
+không trả URL hay token.
 
 ## Kiểm tra sau khi build/flash
 
@@ -80,9 +86,9 @@ sai kỳ. API danh sách trên webserver chỉ trả metadata, không trả URL 
 4. Đặt báo thức/nhắc việc cùng danh sách để xác nhận tổng giới hạn tám mục và
    thao tác bật/tắt/xóa của từng loại không làm đổi loại lịch.
 5. Không coi build hoặc RPC `accepted` là nghiệm thu vật lý âm thanh/hình ảnh.
-6. Tạo từng loại lịch xổ số; kiểm tra kết quả đúng ngày trên TFT, rồi kiểm tra
-   một kỳ chưa có kết quả để thấy ba lần retry cách nhau 10 phút. Khởi động lại
-   trong lúc chờ và xác nhận ngày kỳ cùng số lần thử được giữ nguyên.
+6. Tạo lịch xổ số theo thứ; xác nhận kỳ của từng ngày chạy hiện lên TFT. Kiểm tra
+   miền có nhiều đài và một kỳ chưa có kết quả để thấy ba lần retry cách nhau
+   10 phút. Khởi động lại trong lúc chờ và xác nhận ngày kỳ cùng số lần thử được giữ nguyên.
 
 ## Kết quả nghiệm thu
 

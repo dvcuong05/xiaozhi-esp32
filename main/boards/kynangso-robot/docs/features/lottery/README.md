@@ -51,10 +51,10 @@ Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XS
 
 - [x] Giữ `display.lottery_result` cho thẻ thông báo ngắn; thêm `display.lottery_draw` và xác thực payload.
 - [x] Thêm giao diện TFT gold, animation dừng số theo thứ tự và thông báo OLED tùy chọn.
-- [x] Build board KyNangSo 2.5.5 bằng `kynangso-build-firmware.bat`; app `0x3926f0` byte, còn `0x5d910` byte (9%) trong partition ứng dụng.
-- [ ] Thử trên robot thật: kết quả Mega/Power, số may mắn XSKT/Vietlott, OLED có/không có và màn ưu tiên cao.
+- [x] Build board KyNangSo 2.5.5 bằng `kynangso-build-firmware.bat`; app `0x393bc0` byte, còn `0x5c440` byte (9%) trong partition ứng dụng.
+- [x] Chủ robot nghiệm thu đầy đủ tính năng xổ số và xác nhận hoạt động ổn định trên robot thật.
 
-**Trạng thái:** mã đã tích hợp và build thành công; robot thật chưa được flash/xác nhận.
+**Trạng thái:** đã tích hợp, build và được chủ robot nghiệm thu trên thiết bị thật.
 
 Backend chỉ gọi XoSoAPI khi người dùng hỏi. Số tham khảo XSKT dùng API soi cầu, mặc định miền Nam;
 số Mega/Power vẫn ngẫu nhiên tại backend. Không có polling, webhook hay lưu kết quả. Chi tiết xem

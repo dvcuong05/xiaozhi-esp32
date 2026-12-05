@@ -55,3 +55,9 @@ trên webserver chỉ trả metadata, không trả URL hay token.
 4. Đặt báo thức/nhắc việc cùng danh sách để xác nhận tổng giới hạn tám mục và
    thao tác bật/tắt/xóa của từng loại không làm đổi loại lịch.
 5. Không coi build hoặc RPC `accepted` là nghiệm thu vật lý âm thanh/hình ảnh.
+
+## Kết quả nghiệm thu
+
+> Chủ robot xác nhận lịch phát Radio và Live TV hoạt động ổn trên robot thật.
+> Đây là nghiệm thu luồng sử dụng cơ bản; các trường hợp robot offline, mất WSS
+> hoặc giờ hẹn bị trễ vẫn tuân theo hành vi bỏ lượt đã mô tả ở trên.

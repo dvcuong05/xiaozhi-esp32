@@ -608,12 +608,13 @@ bool RobotController::ShowLotteryDraw(kynangso::LotteryDraw draw) {
         upper_bound = 55;
 
     const size_t expected_count = draw.game == kynangso::LotteryDrawGame::Province ? 1 : 6;
-    if (draw.number_count != expected_count ||
-        (draw.mode == kynangso::LotteryDrawMode::Result &&
-         draw.game == kynangso::LotteryDrawGame::Province) ||
-        (draw.mode == kynangso::LotteryDrawMode::Lucky &&
-         draw.outcome != kynangso::LotteryDrawOutcome::Results) ||
-        (draw.has_special_number && draw.game != kynangso::LotteryDrawGame::Power655))
+    if (draw.pages.empty() &&
+        (draw.number_count != expected_count ||
+         (draw.mode == kynangso::LotteryDrawMode::Result &&
+          draw.game == kynangso::LotteryDrawGame::Province) ||
+         (draw.mode == kynangso::LotteryDrawMode::Lucky &&
+          draw.outcome != kynangso::LotteryDrawOutcome::Results) ||
+         (draw.has_special_number && draw.game != kynangso::LotteryDrawGame::Power655)))
         return false;
 
     for (size_t index = 0; index < draw.number_count; ++index) {

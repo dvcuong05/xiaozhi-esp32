@@ -54,6 +54,9 @@ private:
     uint8_t rolling_max_ = 99;
     bool active_ = false;
 
+    lv_obj_t *table_ = nullptr, *body_ = nullptr;
+    std::array<lv_obj_t*, 24> sparks_{};
+    void Celebrate(int strength, unsigned tick);
     void Build();
     void SetNumber(size_t index, uint8_t value);
     void UpdateFrame();

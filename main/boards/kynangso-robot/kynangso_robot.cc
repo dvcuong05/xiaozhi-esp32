@@ -712,6 +712,34 @@ public:
             cJSON_AddStringToObject(response, "status", "queued");
             cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
             accepted = true;
+        } else if (command == "display.lottery_tables") {
+            kynangso::LotteryDraw draw;
+            draw.title = "Xổ số kiến thiết";
+            draw.game = kynangso::LotteryDrawGame::Province;
+            auto pages = cJSON_GetObjectItemCaseSensitive(root, "pages");
+            bool valid = cJSON_IsArray(pages) && cJSON_GetArraySize(pages) >= 1 &&
+                         cJSON_GetArraySize(pages) <= 16;
+            const cJSON* page;
+            cJSON_ArrayForEach (page, pages) {
+                if (!valid)
+                    break;
+                auto name = cJSON_GetStringValue(cJSON_GetObjectItem(page, "name"));
+                auto date = cJSON_GetStringValue(cJSON_GetObjectItem(page, "date"));
+                auto text = cJSON_GetStringValue(cJSON_GetObjectItem(page, "text"));
+                auto effect = cJSON_GetObjectItem(page, "effect");
+                valid = name && date && text && strlen(name) <= 64 && strlen(date) <= 16 &&
+                        strlen(text) <= 2048 && cJSON_IsNumber(effect) && effect->valueint >= 0 &&
+                        effect->valueint <= 2;
+                if (valid)
+                    draw.pages.push_back({name, date, text, effect->valueint});
+            }
+            if (!valid || !controller_ || !controller_->ShowLotteryDraw(std::move(draw))) {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("Invalid lottery table");
+            }
+            cJSON_AddStringToObject(response, "status", "queued");
+            accepted = true;
         } else if (command == "display.lottery_draw") {
             const cJSON* mode_json = cJSON_GetObjectItemCaseSensitive(root, "mode");
             const cJSON* game_json = cJSON_GetObjectItemCaseSensitive(root, "game");

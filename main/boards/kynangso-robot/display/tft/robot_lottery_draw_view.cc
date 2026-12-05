@@ -173,6 +173,22 @@ void RobotLotteryDrawView::Build() {
     lv_label_set_text_static(special_label_, number_text_[6].data());
     lv_obj_add_flag(special_cell_, LV_OBJ_FLAG_HIDDEN);
 
+    table_ = lv_obj_create(card_);
+    lv_obj_remove_style_all(table_);
+    lv_obj_set_pos(table_, 8, 50);
+    lv_obj_set_size(table_, width_ - 32, height_ - 88);
+    body_ = lv_label_create(table_);
+    lv_obj_set_width(body_, width_ - 36);
+    lv_obj_set_style_text_font(body_, &text_font_, 0);
+    lv_obj_set_style_text_color(body_, lv_color_white(), 0);
+    lv_obj_add_flag(table_, LV_OBJ_FLAG_HIDDEN);
+    for (auto& spark : sparks_) {
+        spark = lv_obj_create(card_);
+        lv_obj_remove_style_all(spark);
+        lv_obj_set_size(spark, 3, 3);
+        lv_obj_set_style_bg_opa(spark, LV_OPA_COVER, 0);
+        lv_obj_add_flag(spark, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -193,9 +209,11 @@ void RobotLotteryDrawView::SetFont(const lv_font_t* font) {
 
 bool RobotLotteryDrawView::Start(LotteryDraw draw) {
     if (root_ == nullptr || timer_ == nullptr || draw.title.empty() ||
-        (draw.number_count != 1 && draw.number_count != 6))
+        (draw.pages.empty() && draw.number_count != 1 && draw.number_count != 6))
         return false;
 
+    lv_obj_add_flag(table_, LV_OBJ_FLAG_HIDDEN);
+    Celebrate(0, 0);
     draw_ = std::move(draw);
     frame_ = 0;
     slot_count_ = draw_.number_count + (draw_.has_special_number ? 1 : 0);
@@ -283,6 +301,8 @@ bool RobotLotteryDrawView::Start(LotteryDraw draw) {
     }
     if (draw_.has_special_number)
         SetNumber(6, 0);
+    if (!draw_.pages.empty())
+        UpdateFrame();
     lv_timer_set_period(timer_, kFramePeriodMs);
     lv_timer_reset(timer_);
     return true;
@@ -314,7 +334,64 @@ void RobotLotteryDrawView::SetNumber(size_t index, uint8_t value) {
         lv_obj_invalidate(label);
 }
 
+void RobotLotteryDrawView::Celebrate(int strength, unsigned tick) {
+    static constexpr int dx[] = {0, 7, 10, 7, 0, -7, -10, -7}, dy[] = {-10, -7, 0, 7, 10, 7, 0, -7};
+    for (unsigned i = 0; i < sparks_.size(); ++i) {
+        auto spark = sparks_[i];
+        unsigned burst = i / 8, phase = (tick + burst * 7) % 25;
+        if (!strength || burst >= unsigned(strength == 2 ? 3 : 1) || phase > 19) {
+            lv_obj_add_flag(spark, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(spark, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(spark,
+                                  lv_color_hex(burst == 0   ? 0xFFD45C
+                                               : burst == 1 ? 0xFF7197
+                                                            : 0x57DBFF),
+                                  0);
+        lv_obj_set_pos(spark, (width_ - 12) * (1 + burst * 2) / 6 + dx[i % 8] * int(phase) / 6,
+                       height_ / 3 + int(burst % 2) * height_ / 3 + dy[i % 8] * int(phase) / 6 +
+                           int(phase * phase) / 80);
+    }
+}
+
 void RobotLotteryDrawView::UpdateFrame() {
+    if (!draw_.pages.empty()) {
+        constexpr unsigned ticks = (15000 + kFramePeriodMs - 1) / kFramePeriodMs;
+        unsigned index = frame_ / ticks, t = frame_ % ticks;
+        if (index >= draw_.pages.size()) {
+            active_ = false;
+            lv_timer_pause(timer_);
+            if (on_finished_)
+                on_finished_();
+            return;
+        }
+        const auto& page = draw_.pages[index];
+        if (t == 0) {
+            lv_obj_remove_flag(table_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(subtitle_, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(title_, page.name.c_str());
+            lv_label_set_text(subtitle_, page.date.c_str());
+            lv_label_set_text(body_, page.text.c_str());
+            lv_label_set_text_fmt(status_, "%s%u / %u",
+                                  page.effect == 2 ? "Trúng đặc biệt!   "
+                                  : page.effect    ? "Chúc mừng!   "
+                                                   : "",
+                                  index + 1, unsigned(draw_.pages.size()));
+            lv_obj_update_layout(table_);
+            lv_obj_scroll_to_y(table_, 0, LV_ANIM_OFF);
+        }
+        int overflow = std::max(0, int(lv_obj_get_height(body_) - lv_obj_get_height(table_)));
+        lv_obj_scroll_to_y(
+            table_, overflow * std::clamp(int(t) - 22, 0, int(ticks) - 44) / (int(ticks) - 44),
+            LV_ANIM_OFF);
+        Celebrate(t < 45 ? page.effect : 0, t);
+        return;
+    }
+    if (draw_.outcome == LotteryDrawOutcome::Win &&
+        frame_ >= kRollStartFrame + slot_count_ * kRollStepFrames)
+        Celebrate(2, frame_);
+
     for (size_t index = 0; index < slot_count_; ++index) {
         const size_t stop_frame = kRollStartFrame + index * kRollStepFrames;
         const bool stopped = frame_ >= stop_frame;

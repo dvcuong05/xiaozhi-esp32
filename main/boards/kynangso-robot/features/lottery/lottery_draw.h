@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace kynangso {
 
@@ -12,7 +13,13 @@ enum class LotteryDrawMode : uint8_t { Result, Lucky };
 enum class LotteryDrawGame : uint8_t { Province, Mega645, Power655 };
 enum class LotteryDrawOutcome : uint8_t { Results, Win, NoWin };
 
+struct LotteryPage {
+    std::string name, date, text;
+    int effect;
+};
+
 struct LotteryDraw {
+    std::vector<LotteryPage> pages;
     LotteryDrawMode mode = LotteryDrawMode::Result;
     LotteryDrawGame game = LotteryDrawGame::Mega645;
     LotteryDrawOutcome outcome = LotteryDrawOutcome::Results;

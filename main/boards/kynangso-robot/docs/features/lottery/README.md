@@ -57,3 +57,7 @@ Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XS
 Backend chỉ gọi XoSoAPI khi người dùng hỏi. Số tham khảo XSKT dùng API soi cầu, mặc định miền Nam;
 số Mega/Power vẫn ngẫu nhiên tại backend. Không có polling, webhook hay lưu kết quả. Chi tiết xem
 [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).
+
+### Bảng kết quả trên TFT
+
+Mỗi đài có một trang tự cuộn trong khoảng 15 giây. Miền Bắc hiển thị từ Đặc biệt đến Giải Bảy, miền Trung và miền Nam từ Giải Tám đến Đặc biệt. Robot đọc giải đặc biệt từng đài. Khi dò vé, giải đặc biệt XSKT và vé Vietlott trúng có pháo hoa; giải thường XSKT có hiệu ứng nhẹ hơn.

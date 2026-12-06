@@ -436,12 +436,14 @@ static constexpr char kIndexHtml[] =
     let joystickPointer = null, joystickTimer = 0, joystickSocket = null;
     let joystickX = 0, joystickY = 0;
     const joystickPending = [];
+    let joystickLastRejection = '';
     let joystickConnectDeadline = 0;
     let joystickReadyDeadline = 0;
     function releaseJoystick(message = 'Đã nhả joystick.') {
         if (joystickPointer === null && !joystickSocket) return;
         const wasDriving = joystickPointer !== null;
         joystickPointer = null;
+        joystickLastRejection = '';
         clearInterval(joystickTimer);
         joystickStick.style.transform = 'translate(-50%,-50%)';
         say('moveStatus', message);
@@ -488,6 +490,7 @@ static constexpr char kIndexHtml[] =
         const socket = new WebSocket('ws://' + location.host + '/api/joystick/stream');
         joystickSocket = socket;
         joystickPending.length = 0;
+        joystickLastRejection = '';
         joystickConnectDeadline = performance.now() + 1500;
         const disconnected = () => {
             if (joystickSocket === socket)
@@ -503,12 +506,24 @@ static constexpr char kIndexHtml[] =
             refreshJoystick(socket);
         });
         socket.addEventListener('message', event => {
-            if (joystickSocket !== socket || event.data !== '1') return;
+            if (joystickSocket !== socket || !['1', 'H', 'U', 'E'].includes(event.data)) return;
             if (joystickPending.length && performance.now() - joystickPending[0] >= 300) {
                 releaseJoystick('Phản hồi joystick đến quá muộn. Hãy nhấn lại để lái.');
                 return;
             }
             joystickPending.shift();
+            if (event.data !== '1') {
+                const messages = {
+                    H: 'Bảo vệ VL53L0X đang chặn hướng tiến/xoay. Kéo joystick lùi để rời mép hoặc vật cản.',
+                    U: 'Cảm biến khoảng cách chưa sẵn sàng hoặc đang hiệu chuẩn; lệnh này bị khóa an toàn.',
+                    E: 'Bộ điều khiển động cơ từ chối lệnh. Kiểm tra cấu hình motor và console robot.'
+                };
+                if (joystickLastRejection !== event.data)
+                    say('moveStatus', messages[event.data]);
+                joystickLastRejection = event.data;
+                return;
+            }
+            joystickLastRejection = '';
             say('moveStatus', 'Đang điều khiển joystick.', true);
         });
         joystickTimer = setInterval(() => refreshJoystick(socket), 100);

@@ -21,6 +21,7 @@ public:
     enum class Direction { Forward, Backward, Left, Right };
     enum class Routine { Lively, Dance, Explore };
     enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
+    enum class SafetyBlockReason { None, SensorUnavailable, Hazard };
     struct SafetySnapshot {
         bool enabled = false;
         bool sensor_ready = false;
@@ -44,9 +45,11 @@ public:
     bool Move(Direction direction, int steps, int delay_ms = 0);
     bool MoveSlow(Direction direction, int duration_ms, int power_percent);
     bool DriveJoystick(int x, int y, int& turn);
+    SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
     bool IsRoutineRunning() const { return routine_running_.load(); }
+    void CancelRoutineForManualControl();
     LightCue GetRoutineLightCue() const {
         return !routine_running_.load() || routine_cancel_.load() ? LightCue::Off
                                                                   : routine_light_.load();
@@ -120,9 +123,11 @@ private:
     static void StopTimer(void* context);
     static void RoutineTask(void* context);
     void RunRoutine(Routine routine);
-    bool MoveWheels(int left, int right, int steps, int delay_ms, int power_override = -1);
+    bool MoveWheels(int left, int right, int steps, int delay_ms, int power_override = -1,
+                    int right_power_override = -1);
     void StopMotion();
-    void SetOutputsLocked(int left, int right, int power_override = -1);
+    void SetOutputsLocked(int left, int right, int power_override = -1,
+                          int right_power_override = -1);
     bool MotionAllowed(int left, int right) const;
     void PublishExplorationCue(kynangso::ExplorationCue cue, int range_mm);
     void RunExploration();

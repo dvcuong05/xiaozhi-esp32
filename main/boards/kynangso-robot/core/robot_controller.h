@@ -82,6 +82,7 @@ public:
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);
     bool Step(int steps, int delay_ms = 0);
     bool DriveJoystick(int x, int y);
+    RobotDrive::SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     RobotEdison& Edison() { return edison_; }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);

@@ -1303,6 +1303,7 @@ namespace {
 struct JoystickSession {
     std::function<void(bool)>* power;
     int64_t last_command_us = 0;
+    char last_rejection = 0;
 };
 }  // namespace
 
@@ -1372,12 +1373,23 @@ esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
                  static_cast<long long>((now_us - session->last_command_us) / 1000));
         return ESP_FAIL;
     }
-    if (!server->controller_.DriveJoystick(axes[0] - 100, axes[1] - 100)) {
-        ESP_LOGW(TAG, "Joystick: motor controller rejected command");
-        return ESP_FAIL;
-    }
     session->last_command_us = now_us;
-    uint8_t ack[] = {'1'};
+    const int x = axes[0] - 100;
+    const int y = axes[1] - 100;
+    char acknowledgement = '1';
+    if (!server->controller_.DriveJoystick(x, y)) {
+        const auto reason = server->controller_.GetJoystickSafetyBlockReason(x, y);
+        acknowledgement = reason == RobotDrive::SafetyBlockReason::SensorUnavailable ? 'U'
+                          : reason == RobotDrive::SafetyBlockReason::Hazard          ? 'H'
+                                                                                     : 'E';
+        if (session->last_rejection != acknowledgement) {
+            ESP_LOGW(TAG, "Joystick: command rejected (%c)", acknowledgement);
+            session->last_rejection = acknowledgement;
+        }
+    } else {
+        session->last_rejection = 0;
+    }
+    uint8_t ack[] = {static_cast<uint8_t>(acknowledgement)};
     httpd_ws_frame_t reply = {};
     reply.type = HTTPD_WS_TYPE_TEXT;
     reply.payload = ack;

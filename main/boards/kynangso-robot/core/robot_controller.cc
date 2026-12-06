@@ -952,24 +952,45 @@ bool RobotController::ConfigureMotor(const MotorConfig& config) {
 
 bool RobotController::Move(RobotDrive::Direction direction, int steps, int delay_ms) {
     StopScript();
+    if (drive_.IsRoutineRunning() || display_.IsExploring()) {
+        exploration_ui_generation_->fetch_add(1);
+        drive_.CancelRoutineForManualControl();
+        edison_.SetTurnSignal(0, 0);
+    }
     display_.StopExploration();
     return drive_.Move(direction, steps, delay_ms);
 }
 bool RobotController::Step(int steps, int delay_ms) {
     StopScript();
-    if (steps != 0)
+    if (steps != 0) {
+        if (drive_.IsRoutineRunning() || display_.IsExploring()) {
+            exploration_ui_generation_->fetch_add(1);
+            drive_.CancelRoutineForManualControl();
+            edison_.SetTurnSignal(0, 0);
+        }
         display_.StopExploration();
+    }
     return drive_.Step(steps, delay_ms);
 }
 bool RobotController::DriveJoystick(int x, int y) {
-    if (x < -15 || x > 15 || y < -15 || y > 15)
+    const bool manual_input = x < -15 || x > 15 || y < -15 || y > 15;
+    if (manual_input) {
         StopScript();
-    if (x < -15 || x > 15 || y < -15 || y > 15)
+        if (drive_.IsRoutineRunning() || display_.IsExploring()) {
+            exploration_ui_generation_->fetch_add(1);
+            drive_.CancelRoutineForManualControl();
+            edison_.SetTurnSignal(0, 0);
+        }
+    }
+    if (manual_input)
         display_.StopExploration();
     int turn;
     const bool accepted = drive_.DriveJoystick(x, y, turn);
     edison_.SetTurnSignal(accepted ? turn : 0, RobotDrive::kJoystickLeaseMs);
     return accepted;
+}
+RobotDrive::SafetyBlockReason RobotController::GetJoystickSafetyBlockReason(int x, int y) const {
+    return drive_.GetJoystickSafetyBlockReason(x, y);
 }
 
 void RobotController::Stop() {

@@ -18,13 +18,44 @@ constexpr ledc_channel_t kMotorChannels[] = {LEDC_CHANNEL_4, LEDC_CHANNEL_5, LED
 constexpr uint32_t kMotorMaxDuty = (1U << 8) - 1;
 constexpr int kExploreMotorPowerPercent = 75;
 constexpr int kExploreKickPowerPercent = 90;
-constexpr int kExploreKickDurationMs = 100;
-constexpr int kExploreForwardMs = 280;
-constexpr int kExploreReverseMs = 280;
-constexpr int kExploreTurnMs = 260;
-constexpr int kExploreClearPauseMs = 260;
+constexpr int kExploreInnerWheelPowerPercent = 55;
+constexpr int kExploreMotorLeaseMs = 260;
+constexpr int kExploreControlIntervalMs = 100;
+constexpr int kExploreCruiseMs = 1000;
+constexpr int kExploreSweepMs = 500;
+constexpr int kExploreReverseMs = 360;
+constexpr int kExploreTurnMs = 420;
+constexpr int kExploreMaxEdgeRecoveries = 8;
+constexpr int kExploreMaxObstacleRecoveries = 10;
 constexpr int kExploreSensorStartupWaitMs = 2500;
 constexpr int kExploreSensorPollMs = 50;
+
+void MapJoystickAxesToWheels(int x, int y, int& left, int& right, int& turn) {
+    turn = 0;
+    if (std::abs(x) <= 15 && std::abs(y) <= 15) {
+        left = right = 0;
+        return;
+    }
+    const int direction = y > 0 ? 1 : -1;
+    if (std::abs(y) <= 15) {
+        turn = x > 0 ? 1 : -1;
+        left = turn;
+        right = -turn;
+        return;
+    }
+    if (std::abs(x) <= 15 || std::abs(x) * 3 < std::abs(y)) {
+        left = right = direction;
+        return;
+    }
+    turn = x > 0 ? 1 : -1;
+    if (x * y > 0) {
+        left = direction;
+        right = 0;
+    } else {
+        left = 0;
+        right = direction;
+    }
+}
 
 }  // namespace
 
@@ -142,7 +173,8 @@ bool RobotDrive::InitPwmLocked() {
     return true;
 }
 
-void RobotDrive::SetOutputsLocked(int left, int right, int power_override) {
+void RobotDrive::SetOutputsLocked(int left, int right, int power_override,
+                                  int right_power_override) {
     if (inhibited_.load())
         left = right = 0;
     if (left_inverted_)
@@ -154,12 +186,13 @@ void RobotDrive::SetOutputsLocked(int left, int right, int power_override) {
     if (pwm_ready_) {
         const int configured_left_power = swap_channels_ ? right_power_ : left_power_;
         const int configured_right_power = swap_channels_ ? left_power_ : right_power_;
-        const uint32_t left_power = power_override >= 0
-                                        ? power_override * configured_left_power / 100
-                                        : configured_left_power;
-        const uint32_t right_power = power_override >= 0
-                                         ? power_override * configured_right_power / 100
-                                         : configured_right_power;
+        const uint32_t requested_left_scale = power_override >= 0 ? power_override : 100;
+        const uint32_t requested_right_scale =
+            right_power_override >= 0 ? right_power_override : requested_left_scale;
+        const uint32_t left_scale = swap_channels_ ? requested_right_scale : requested_left_scale;
+        const uint32_t right_scale = swap_channels_ ? requested_left_scale : requested_right_scale;
+        const uint32_t left_power = left_scale * configured_left_power / 100;
+        const uint32_t right_power = right_scale * configured_right_power / 100;
         // ESP32-S3 cannot safely use the 2^resolution duty value at 100%.
         const uint32_t left_duty = left_power * kMotorMaxDuty / 100;
         const uint32_t right_duty = right_power * kMotorMaxDuty / 100;
@@ -235,24 +268,31 @@ bool RobotDrive::MoveSlow(Direction direction, int duration_ms, int power_percen
 bool RobotDrive::DriveJoystick(int x, int y, int& turn) {
     // The current H-bridge interface uses fixed power. With a diagonal input
     // the inner wheel stops while the outer wheel keeps moving.
-    turn = 0;
-    if (std::abs(x) <= 15 && std::abs(y) <= 15) {
+    int left = 0;
+    int right = 0;
+    MapJoystickAxesToWheels(x, y, left, right, turn);
+    if (left == 0 && right == 0) {
         Stop();
         return true;
     }
-    const int direction = y > 0 ? 1 : -1;
-    if (std::abs(y) <= 15) {
-        turn = x > 0 ? 1 : -1;
-        return MoveWheels(turn, -turn, kJoystickLeaseMs, 1);
-    }
-    if (std::abs(x) <= 15 || std::abs(x) * 3 < std::abs(y))
-        return MoveWheels(direction, direction, kJoystickLeaseMs, 1);
-    turn = x > 0 ? 1 : -1;
-    return x * y > 0 ? MoveWheels(direction, 0, kJoystickLeaseMs, 1)
-                     : MoveWheels(0, direction, kJoystickLeaseMs, 1);
+    return MoveWheels(left, right, kJoystickLeaseMs, 1);
 }
 
-bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int power_override) {
+RobotDrive::SafetyBlockReason RobotDrive::GetJoystickSafetyBlockReason(int x, int y) const {
+    int left = 0;
+    int right = 0;
+    int turn = 0;
+    MapJoystickAxesToWheels(x, y, left, right, turn);
+    if (MotionAllowed(left, right))
+        return SafetyBlockReason::None;
+    if (safety_calibrating_.load() || !safety_sensor_ready_.load() ||
+        !safety_reading_valid_.load() || (safety_desk_mode_.load() && !safety_calibrated_.load()))
+        return SafetyBlockReason::SensorUnavailable;
+    return SafetyBlockReason::Hazard;
+}
+
+bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int power_override,
+                            int right_power_override) {
     if (inhibited_.load() || !MotionAllowed(left, right))
         return false;
     if (steps <= 0 || steps > kMaxSteps || delay_ms < 0 || delay_ms > kMaxDelayMs ||
@@ -264,7 +304,8 @@ bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int po
         xSemaphoreGive(mutex_);
         return false;
     }
-    if (power_override >= 0 && (power_override < 15 || power_override > 100)) {
+    if ((power_override >= 0 && (power_override < 15 || power_override > 100)) ||
+        (right_power_override >= 0 && (right_power_override < 15 || right_power_override > 100))) {
         xSemaphoreGive(mutex_);
         return false;
     }
@@ -295,7 +336,7 @@ bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int po
     esp_err_t result = esp_timer_start_once(stop_timer_, duration_us);
     if (result == ESP_OK) {
         deadline_us_ = esp_timer_get_time() + duration_us;
-        SetOutputsLocked(left, right, power_override);
+        SetOutputsLocked(left, right, power_override, right_power_override);
         active_left_ = left;
         active_right_ = right;
         running_ = true;
@@ -350,12 +391,16 @@ bool RobotDrive::StartRoutine(Routine routine) {
 
 void RobotDrive::RoutineTask(void* context) {
     auto* drive = static_cast<RobotDrive*>(context);
-    drive->RunRoutine(drive->routine_);
+    const Routine routine = drive->routine_;
+    drive->RunRoutine(routine);
     drive->StopMotion();
     xSemaphoreTake(drive->mutex_, portMAX_DELAY);
     drive->routine_task_ = nullptr;
     drive->routine_running_.store(false);
     xSemaphoreGive(drive->mutex_);
+    if (routine == Routine::Explore)
+        drive->PublishExplorationCue(kynangso::ExplorationCue::Stopped,
+                                     drive->safety_range_mm_.load());
     vTaskDelete(nullptr);
 }
 
@@ -416,11 +461,15 @@ void RobotDrive::RunRoutine(Routine routine) {
 }
 
 void RobotDrive::RunExploration() {
+    enum class Phase : uint8_t { Cruise, Sweep, Reverse, Turn };
+    Phase phase = Phase::Cruise;
+    int phase_remaining_ms = kExploreCruiseMs;
     int turn_direction = 0;
     int repeated_edges = 0;
     int repeated_obstacles = 0;
     int invalid_edge_waits = 0;
-    bool turn_after_hazard = false;
+    bool active_turn_left = true;
+    bool motor_started = false;
     kynangso::ExplorationCue last_cue = kynangso::ExplorationCue::Stopped;
     int last_published_range_mm = -1;
     auto publish_cue = [this, &last_cue, &last_published_range_mm](kynangso::ExplorationCue cue,
@@ -433,29 +482,13 @@ void RobotDrive::RunExploration() {
             PublishExplorationCue(cue, range_mm);
         }
     };
-    auto start_exploration_pulse = [this](int left, int right, int duration_ms) {
-        const int kick_ms = std::min(kExploreKickDurationMs, duration_ms / 3);
-        if (!MoveWheels(left, right, kick_ms, 1, kExploreKickPowerPercent))
-            return -1;
-        for (int elapsed = 0; elapsed < kick_ms && !routine_cancel_.load(); elapsed += 10)
-            vTaskDelay(pdMS_TO_TICKS(std::min(10, kick_ms - elapsed)));
-        if (routine_cancel_.load()) {
-            StopMotion();
-            return -1;
-        }
-        const int cruise_ms = duration_ms - kick_ms;
-        return cruise_ms > 0 && MoveWheels(left, right, cruise_ms, 1, kExploreMotorPowerPercent)
-                   ? cruise_ms
-                   : -1;
-    };
     publish_cue(kynangso::ExplorationCue::Scanning, safety_range_mm_.load());
 
     // Enabling protection clears the previous sample and wakes the sensor task.
     // Wait asynchronously here so the request handler stays responsive and no
     // motor can move until a fresh safe sample (or a confirmed desk edge) exists.
     bool initial_reading_ready = false;
-    for (int elapsed_ms = 0;
-         elapsed_ms < kExploreSensorStartupWaitMs && !routine_cancel_.load();
+    for (int elapsed_ms = 0; elapsed_ms < kExploreSensorStartupWaitMs && !routine_cancel_.load();
          elapsed_ms += kExploreSensorPollMs) {
         const SafetySnapshot safety = GetDistanceSafety();
         if (!safety.enabled || safety.calibrating || !safety.sensor_ready ||
@@ -469,7 +502,6 @@ void RobotDrive::RunExploration() {
     }
     if (!initial_reading_ready && !routine_cancel_.load()) {
         ESP_LOGW(kTag, "Exploration stopped while waiting for a fresh VL53L0X sample");
-        PublishExplorationCue(kynangso::ExplorationCue::Stopped, safety_range_mm_.load());
         return;
     }
 
@@ -485,6 +517,8 @@ void RobotDrive::RunExploration() {
             break;
         }
         if (awaiting_edge_confirmation) {
+            StopMotion();
+            motor_started = false;
             publish_cue(kynangso::ExplorationCue::Scanning, safety.range_mm);
             // Give the sensor one more sample to confirm a possible desk edge.
             if (++invalid_edge_waits > 3) {
@@ -496,106 +530,118 @@ void RobotDrive::RunExploration() {
         }
         invalid_edge_waits = 0;
 
-        // A forward interlock may remain latched for a few sensor samples after
-        // backing up. Always perform the reverse-only arc before asking it to
-        // allow forward motion; a pivot with a forward wheel would be rejected.
-        if (turn_after_hazard) {
-            const bool turn_left = turn_direction == 0;
-            turn_direction ^= 1;
-            const auto cue = turn_left ? kynangso::ExplorationCue::TurningLeft
-                                       : kynangso::ExplorationCue::TurningRight;
-            publish_cue(cue, safety.range_mm);
-            routine_light_.store(turn_left ? LightCue::Left : LightCue::Right);
-            const int turn_wait_ms =
-                start_exploration_pulse(turn_left ? -1 : 0, turn_left ? 0 : -1, kExploreTurnMs);
-            if (turn_wait_ms < 0) {
-                if (!routine_cancel_.load())
-                    ESP_LOGE(kTag, "Exploration reverse arc was rejected; stopping routine");
-                break;
-            }
-            for (int elapsed = 0; elapsed < turn_wait_ms && !routine_cancel_.load(); elapsed += 20)
-                vTaskDelay(pdMS_TO_TICKS(std::min(20, turn_wait_ms - elapsed)));
-            StopMotion();
-            routine_light_.store(LightCue::Pause);
-            publish_cue(kynangso::ExplorationCue::Reversing, safety.range_mm);
-            for (int elapsed = 0; elapsed < kExploreClearPauseMs && !routine_cancel_.load();
-                 elapsed += 20)
-                vTaskDelay(pdMS_TO_TICKS(std::min(20, kExploreClearPauseMs - elapsed)));
-            turn_after_hazard = false;
-            continue;
-        }
-
-        Direction direction = Direction::Forward;
-        int duration_ms = kExploreForwardMs;
-        LightCue cue = LightCue::Forward;
-        if (safety.table_edge) {
-            if (++repeated_edges > 5) {
-                ESP_LOGW(kTag, "Exploration stopped after repeated table-edge readings");
-                break;
-            }
-            publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
-            direction = Direction::Backward;
-            duration_ms = kExploreReverseMs;
-            cue = LightCue::Backward;
-            turn_after_hazard = true;
-        } else if (safety.obstacle) {
-            if (++repeated_obstacles > 8) {
-                ESP_LOGW(kTag, "Exploration stopped because the path remains blocked at %d mm",
-                         safety.range_mm);
-                break;
-            }
-            publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
-            direction = Direction::Backward;
-            duration_ms = kExploreReverseMs;
-            cue = LightCue::Backward;
-            turn_after_hazard = true;
-        } else {
+        const bool hazard = safety.table_edge || safety.obstacle;
+        if (!hazard) {
             repeated_edges = 0;
             repeated_obstacles = 0;
-            publish_cue(safety.range_mm <= 500 ? kynangso::ExplorationCue::Curious
-                                               : kynangso::ExplorationCue::Scanning,
-                        safety.range_mm);
         }
 
-        const int movement_wait_ms =
-            start_exploration_pulse(direction == Direction::Forward ? 1 : -1,
-                                    direction == Direction::Forward ? 1 : -1, duration_ms);
-        if (movement_wait_ms < 0) {
+        // Begin one recovery sequence per hazard encounter. The interlock remains
+        // active while the robot backs away and sweeps in reverse.
+        if (hazard && phase != Phase::Reverse && phase != Phase::Turn) {
+            motor_started = false;
+            if (safety.table_edge) {
+                if (++repeated_edges > kExploreMaxEdgeRecoveries) {
+                    ESP_LOGW(kTag, "Exploration stopped after %d unsuccessful edge recoveries",
+                             kExploreMaxEdgeRecoveries);
+                    break;
+                }
+                repeated_obstacles = 0;
+                publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
+            } else {
+                if (++repeated_obstacles > kExploreMaxObstacleRecoveries) {
+                    ESP_LOGW(
+                        kTag,
+                        "Exploration stopped after %d unsuccessful obstacle recoveries at %d mm",
+                        kExploreMaxObstacleRecoveries, safety.range_mm);
+                    break;
+                }
+                repeated_edges = 0;
+                publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
+            }
+            phase = Phase::Reverse;
+            phase_remaining_ms = kExploreReverseMs;
+            active_turn_left = turn_direction == 0;
+            turn_direction ^= 1;
+        } else if (phase == Phase::Reverse && phase_remaining_ms <= 0) {
+            phase = Phase::Turn;
+            const int attempts =
+                std::min(kExploreMaxEdgeRecoveries, repeated_edges + repeated_obstacles);
+            phase_remaining_ms = kExploreTurnMs + std::min(attempts, 3) * 70;
+        } else if (phase == Phase::Turn && phase_remaining_ms <= 0) {
+            phase = Phase::Cruise;
+            phase_remaining_ms = kExploreCruiseMs;
+        } else if (!hazard && phase == Phase::Cruise && phase_remaining_ms <= 0) {
+            phase = Phase::Sweep;
+            phase_remaining_ms = kExploreSweepMs;
+            active_turn_left = turn_direction == 0;
+            turn_direction ^= 1;
+        } else if (!hazard && phase == Phase::Sweep && phase_remaining_ms <= 0) {
+            phase = Phase::Cruise;
+            phase_remaining_ms = kExploreCruiseMs;
+        }
+
+        int left = 1;
+        int right = 1;
+        int left_power = kExploreMotorPowerPercent;
+        int right_power = kExploreMotorPowerPercent;
+        kynangso::ExplorationCue cue = kynangso::ExplorationCue::Scanning;
+        LightCue light = LightCue::Forward;
+        if (phase == Phase::Reverse) {
+            left = right = -1;
+            cue = kynangso::ExplorationCue::Reversing;
+            light = LightCue::Backward;
+        } else if (phase == Phase::Turn) {
+            left = right = -1;
+            left_power =
+                active_turn_left ? kExploreInnerWheelPowerPercent : kExploreMotorPowerPercent;
+            right_power =
+                active_turn_left ? kExploreMotorPowerPercent : kExploreInnerWheelPowerPercent;
+            cue = active_turn_left ? kynangso::ExplorationCue::TurningLeft
+                                   : kynangso::ExplorationCue::TurningRight;
+            light = active_turn_left ? LightCue::Left : LightCue::Right;
+        } else if (phase == Phase::Sweep) {
+            left_power =
+                active_turn_left ? kExploreInnerWheelPowerPercent : kExploreMotorPowerPercent;
+            right_power =
+                active_turn_left ? kExploreMotorPowerPercent : kExploreInnerWheelPowerPercent;
+            cue = active_turn_left ? kynangso::ExplorationCue::TurningLeft
+                                   : kynangso::ExplorationCue::TurningRight;
+            light = active_turn_left ? LightCue::Left : LightCue::Right;
+        } else {
+            cue = !safety.desk_mode && safety.range_mm <= 500 ? kynangso::ExplorationCue::Curious
+                                                              : kynangso::ExplorationCue::Scanning;
+        }
+
+        routine_light_.store(light);
+        publish_cue(cue, safety.range_mm);
+        const int command_left_power = motor_started ? left_power : kExploreKickPowerPercent;
+        const int command_right_power = motor_started ? right_power : kExploreKickPowerPercent;
+        if (!MoveWheels(left, right, kExploreMotorLeaseMs, 1, command_left_power,
+                        command_right_power)) {
             if (routine_cancel_.load())
                 break;
             const SafetySnapshot latest = GetDistanceSafety();
             const bool safety_blocked =
-                direction == Direction::Forward && latest.enabled &&
-                (!latest.sensor_ready || !latest.reading_valid || latest.calibrating ||
+                latest.enabled &&
+                (latest.calibrating || !latest.sensor_ready || !latest.reading_valid ||
                  latest.obstacle || (latest.desk_mode && latest.table_edge));
-            if (safety_blocked) {
+            if (safety_blocked && left >= 0 && right >= 0) {
+                motor_started = false;
                 publish_cue(latest.table_edge ? kynangso::ExplorationCue::Edge
                                               : kynangso::ExplorationCue::Obstacle,
                             latest.range_mm);
-                vTaskDelay(pdMS_TO_TICKS(120));
+                vTaskDelay(pdMS_TO_TICKS(kExploreControlIntervalMs));
                 continue;
             }
             ESP_LOGE(kTag, "Exploration motor pulse was rejected; stopping routine");
             break;
         }
-        routine_light_.store(cue);
-        int elapsed_ms = 0;
-        while (elapsed_ms < movement_wait_ms && !routine_cancel_.load()) {
-            const int wait_ms = std::min(20, movement_wait_ms - elapsed_ms);
-            vTaskDelay(pdMS_TO_TICKS(wait_ms));
-            elapsed_ms += wait_ms;
-        }
-        StopMotion();
-        routine_light_.store(LightCue::Pause);
-        publish_cue(direction == Direction::Backward ? kynangso::ExplorationCue::Reversing
-                    : safety.range_mm <= 500         ? kynangso::ExplorationCue::Curious
-                                                     : kynangso::ExplorationCue::Scanning,
-                    safety.range_mm);
-        const int pause_ms = safety.table_edge || safety.obstacle ? 320 : kExploreClearPauseMs;
-        for (int elapsed = 0; elapsed < pause_ms && !routine_cancel_.load(); elapsed += 20)
-            vTaskDelay(pdMS_TO_TICKS(20));
+        motor_started = true;
+        const int tick_ms = std::min(kExploreControlIntervalMs, phase_remaining_ms);
+        vTaskDelay(pdMS_TO_TICKS(tick_ms));
+        phase_remaining_ms -= tick_ms;
     }
-    PublishExplorationCue(kynangso::ExplorationCue::Stopped, safety_range_mm_.load());
 }
 
 void RobotDrive::SetExplorationObserver(ExplorationObserver observer) {
@@ -616,6 +662,24 @@ void RobotDrive::PublishExplorationCue(kynangso::ExplorationCue cue, int range_m
 void RobotDrive::Stop() {
     routine_cancel_.store(true);
     StopMotion();
+}
+
+void RobotDrive::CancelRoutineForManualControl() {
+    if (mutex_ == nullptr)
+        return;
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if (!routine_running_.load() || routine_cancel_.load()) {
+        xSemaphoreGive(mutex_);
+        return;
+    }
+    routine_cancel_.store(true);
+    if (stop_timer_ != nullptr)
+        esp_timer_stop(stop_timer_);
+    SetOutputsLocked(0, 0);
+    active_left_ = active_right_ = 0;
+    running_ = false;
+    deadline_us_ = 0;
+    xSemaphoreGive(mutex_);
 }
 
 void RobotDrive::StopMotion() {

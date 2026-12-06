@@ -52,15 +52,29 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 - Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
   đi qua interlock động cơ. Số đo lỗi, mất hoặc quá cũ sẽ chặn hướng tiến khi
   bảo vệ đang bật. Lệnh dừng và đi lùi vẫn có thể dùng để thoát khỏi vùng nguy hiểm.
-- Routine **Tự khám phá** chạy nhịp motor 260–280 ms: khởi động bằng xung 90% mức
-  công suất đã hiệu chỉnh tối đa khoảng 90 ms rồi duy trì 75% để thắng ma sát
-  tĩnh của động cơ L298N nhưng vẫn di chuyển theo nhịp ngắn; sau mỗi nhịp robot
-  dừng ngắn cho cảm biến đo lại. Khi gặp vật cản hoặc mép, robot lùi rồi dùng
-  cung lùi để đổi hướng, kể cả khi interlock còn chặn bánh tiến. Nếu đường liên
-  tục bị chặn, routine dừng sau 8 lần thử và ghi khoảng cách cuối trong log.
-  Bấm **Dừng hành vi**, joystick hoặc nói **“Dừng robot”** để dừng. Routine cần
-  bảo vệ bật, cảm biến sẵn sàng và (ở chế độ mặt bàn) đã hiệu chuẩn; sau khi bắt
-  đầu, nó chờ mẫu mới tối đa 2,5 giây trong khi motor đứng yên.
+- Routine **Tự khám phá** giữ bánh chạy liên tục bằng lệnh gia hạn mỗi 100 ms;
+  watchdog motor dừng bánh nếu task không gia hạn trong 260 ms. Công suất từng
+  bánh được điều chỉnh riêng để robot chạy thẳng rồi quét cung trái/phải rộng,
+  thay vì dừng lâu sau từng nhịp. Xung khởi động 90% chỉ dùng khi bắt đầu chạy
+  hoặc bắt đầu lượt thoát hiểm; tốc độ hành trình mặc định là 75%.
+- Khi cảm biến xác nhận mép bàn hoặc vật cản, routine lùi 360 ms rồi quét cung
+  lùi trong 420–630 ms; hướng quét luân phiên. Bảo vệ vẫn chặn bánh tiến trong
+  lúc thoát hiểm. Routine tự dừng sau tối đa 8 lượt thoát mép hoặc 10 lượt thoát
+  vật cản không thành công, hoặc khi cảm biến mất trạng thái an toàn. Đây là
+  chốt an toàn, không phải giới hạn thời gian chạy thông thường. Bấm **Dừng
+  hành vi**, điều khiển joystick hoặc nói **“Dừng robot”** để dừng.
+- Khi có lệnh lái tay, routine khám phá được hủy trước cả khi thử áp dụng hướng
+  lái. Vì vậy nếu interlock chặn hướng tiến/xoay, routine vẫn kết thúc và người
+  dùng có thể kéo joystick lùi để thoát. Joystick báo riêng trường hợp bị
+  interlock, cảm biến chưa sẵn sàng và lỗi động cơ thay vì báo chung là mất phản
+  hồi.
+- Routine tự dừng không tự tắt interlock. Nếu cảm biến vẫn báo mép/vật cản, lái
+  tiến hoặc xoay vẫn bị chặn; lùi vẫn được phép để đưa robot về vùng an toàn.
+- Routine cần bảo vệ bật, cảm biến sẵn sàng và (ở chế độ mặt bàn) đã hiệu chuẩn;
+  khi bắt đầu, nó chờ mẫu mới tối đa 2,5 giây trong khi motor đứng yên. Cảm biến
+  chĩa xuống chỉ đo mặt bàn/mép, nên robot không thể dùng số đo đó để biết vật
+  thể đang ở gần phía trước; biểu cảm “tò mò” theo khoảng cách chỉ dùng ở chế độ
+  cảm biến chĩa trước.
 - TFT chuyển sang biểu cảm tò mò riêng: mắt lia tìm đường, nhìn gần khi vật ở
   trong khoảng 500 mm, mở lớn khi gặp vật cản/mép, nhìn xuống khi lùi và nhìn
   theo hướng cung lùi. Mỗi trạng thái lấy từ VL53L0X và hướng motor hiện tại;

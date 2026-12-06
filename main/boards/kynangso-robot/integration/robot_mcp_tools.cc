@@ -1,11 +1,11 @@
 #include "integration/robot_mcp_tools.h"
-#include "sdkconfig.h"
 #include "application.h"
 #include "core/robot_controller.h"
 #include "features/motion/robot_drive.h"
 #include "features/storage/sd_storage.h"
 #include "features/time/vietnamese_lunar_calendar.h"
 #include "mcp_server.h"
+#include "sdkconfig.h"
 
 #include <esp_log.h>
 #include <algorithm>
@@ -290,8 +290,8 @@ static ToolResult SetRobotOledMarqueeSpeed(kynangso::RobotController& controller
     if (!controller.SetOledMarqueeSpeed(speed)) {
         return std::unexpected("Could not save the secondary OLED marquee speed");
     }
-    static constexpr const char* kSpeedNames[] = {"", "slow", "medium", "fast", "very fast",
-                                                  "maximum"};
+    static constexpr const char* kSpeedNames[] = {"",     "slow",      "medium",
+                                                  "fast", "very fast", "maximum"};
     return std::string("Secondary OLED marquee speed set to ") + kSpeedNames[speed];
 }
 
@@ -333,6 +333,7 @@ static ToolResult GetRobotStatus(kynangso::RobotController& controller, const Pr
     const bool moving = controller.IsRoutineRunning();
     const bool mcp_connected = Application::GetInstance().IsDeviceBridgeConnected();
     const auto sd = controller.Storage().GetStatus();
+    const auto distance = controller.GetDistanceSensorStatus();
     auto* status = cJSON_CreateObject();
     if (status == nullptr)
         return std::unexpected("Could not allocate robot status response");
@@ -344,6 +345,28 @@ static ToolResult GetRobotStatus(kynangso::RobotController& controller, const Pr
     cJSON_AddBoolToObject(status, "sd_card_mounted", sd.state == "mounted");
     cJSON_AddStringToObject(status, "sd_card_state", sd.state.c_str());
     cJSON_AddStringToObject(status, "sd_card_message", sd.message.c_str());
+    cJSON* distance_status = cJSON_CreateObject();
+    if (distance_status != nullptr) {
+        cJSON_AddBoolToObject(distance_status, "safety_enabled", distance.config.enabled);
+        cJSON_AddBoolToObject(distance_status, "sensor_ready", distance.sensor_ready);
+        cJSON_AddBoolToObject(distance_status, "reading_valid", distance.reading_valid);
+        cJSON_AddStringToObject(
+            distance_status, "mode",
+            distance.config.mode == kynangso::DistanceMountMode::Desk ? "desk" : "forward");
+        cJSON_AddBoolToObject(distance_status, "obstacle", distance.obstacle);
+        cJSON_AddBoolToObject(distance_status, "table_edge", distance.table_edge);
+        cJSON_AddBoolToObject(distance_status, "calibrated", distance.calibrated);
+        cJSON_AddStringToObject(distance_status, "calibration_state",
+                                distance.calibration_state.c_str());
+        cJSON_AddNumberToObject(distance_status, "obstacle_threshold_mm",
+                                distance.config.obstacle_threshold_mm);
+        cJSON_AddNumberToObject(distance_status, "edge_margin_mm", distance.config.edge_margin_mm);
+        cJSON_AddNumberToObject(distance_status, "range_mm", distance.range_mm);
+        cJSON_AddNumberToObject(distance_status, "age_ms", distance.age_ms);
+        cJSON_AddStringToObject(distance_status, "state", distance.state.c_str());
+        cJSON_AddStringToObject(distance_status, "message", distance.message.c_str());
+        cJSON_AddItemToObject(status, "distance_sensor", distance_status);
+    }
 
     char* json = cJSON_PrintUnformatted(status);
     cJSON_Delete(status);
@@ -406,8 +429,7 @@ static ToolResult AdvanceInfoShuttle(kynangso::RobotController& controller) {
 }
 
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
-static ToolResult BluetoothStatusTool(kynangso::RobotController& controller,
-                                      const PropertyList&) {
+static ToolResult BluetoothStatusTool(kynangso::RobotController& controller, const PropertyList&) {
     const auto status = controller.Bluetooth().GetStatus();
     cJSON* root = cJSON_CreateObject();
     if (!root)
@@ -444,7 +466,9 @@ static ToolResult BluetoothScanTool(kynangso::RobotController& controller, const
     std::string error;
     if (!controller.Bluetooth().Scan(&error))
         return std::unexpected(error);
-    return "Đã bắt đầu quét; danh sách loa sẽ hiện trên TFT. Chạm đơn chọn loa tiếp, chạm đôi kết nối nếu touch đã bật; hoặc dùng VOL/BOOT; gọi self.robot.bluetooth.status để đọc kết quả.";
+    return "Đã bắt đầu quét; danh sách loa sẽ hiện trên TFT. Chạm đơn chọn loa tiếp, chạm đôi kết "
+           "nối nếu touch đã bật; hoặc dùng VOL/BOOT; gọi self.robot.bluetooth.status để đọc kết "
+           "quả.";
 }
 
 static ToolResult BluetoothConnectTool(kynangso::RobotController& controller,
@@ -497,7 +521,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     Property edison_mode("mode", kPropertyTypeString);
     edison_mode.SetMaxLength(16);
     mcp.AddUserOnlyTool(
-        "self.robot.edison", "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
+        "self.robot.edison",
+        "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
                             "mode: on, off, warm_on, warm_off, cool_on, cool_off, auto, police, "
                             "burst, strobe, double, triple, sweep, hazard, music, duet, find, night, beacon, "
                             "warm, cool, celebrate.",
@@ -554,7 +579,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                       Property("buffer", kPropertyTypeInteger, 0, 0, 180),
                       Property("stage", kPropertyTypeInteger, 1, 1, 2)}),
         [&controller](const PropertyList& p) -> ToolResult {
-            std::unique_ptr<cJSON, decltype(&cJSON_Delete)> request(cJSON_CreateObject(), cJSON_Delete);
+            std::unique_ptr<cJSON, decltype(&cJSON_Delete)> request(cJSON_CreateObject(),
+                                                                    cJSON_Delete);
             if (!request)
                 return std::unexpected("Không đủ bộ nhớ để đọc kế hoạch");
             for (const char* key : {"op", "title", "at"})
@@ -581,15 +607,18 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "khi trả lời. Đây là truy vấn ghi chú tiến độ kể cả khi người dùng không gọi tên mục. "
         "Chỉ dùng lịch khi người dùng hỏi rõ lịch, giờ hẹn hoặc nhắc việc đến hạn. "
         "Chỉ báo chưa có ghi chú sau khi focus_status trả active=false. "
-        "Khi người dùng giao việc dài hạn, yêu cầu ghi lại tiến độ, hoặc hỏi 'tôi đang làm đến đâu?', "
+        "Khi người dùng giao việc dài hạn, yêu cầu ghi lại tiến độ, hoặc hỏi 'tôi đang làm đến "
+        "đâu?', "
         "dùng focus_status/focus_save/focus_close. focus_save lưu title, progress (đã làm đến đâu) "
         "và next_step (việc cụ thể tiếp theo). Trước khi cập nhật, gọi focus_status để giữ lại "
-        "thông tin cũ mà người dùng không nhắc đến. Chỉ cập nhật khi được yêu cầu hoặc người dùng vừa "
+        "thông tin cũ mà người dùng không nhắc đến. Chỉ cập nhật khi được yêu cầu hoặc người dùng "
+        "vừa "
         "nêu rõ tiến độ. Khi status được hỏi, gọi focus_status và đọc đúng ba trường. Nếu thiếu "
         "bước tiếp theo, hỏi người dùng thay vì tự bịa. Chỉ giữ một dự án hoạt động; focus_close "
         "xóa ghi nhớ khi người dùng kết thúc dự án. Không dùng ghi nhớ này cho việc có giờ hẹn, "
         "hãy tạo reminder bằng schedule. Chỉ ghi khi người dùng yêu cầu. "
-        "Khi hỏi lịch, dùng op=status/list để lấy toàn bộ lịch, op=today để lấy lịch đến hạn hôm nay, op=next để lấy "
+        "Khi hỏi lịch, dùng op=status/list để lấy toàn bộ lịch, op=today để lấy lịch đến hạn hôm "
+        "nay, op=next để lấy "
         "lịch kế tiếp; kết quả sắp theo giờ và due_local là giờ Việt Nam. Chỉ dùng lịch "
         "enabled=true. "
         "id dùng cho thao tác tiếp theo. Với tên lịch trùng/không rõ, hỏi lại thay vì đoán id. "
@@ -625,8 +654,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             const auto op = p["op"].value<std::string>();
             cJSON_AddNumberToObject(
                 j, "days", op == "repeat" ? p["repeat_days"].value<int>() : p["days"].value<int>());
-            auto result = op.starts_with("focus_")
-                              ? controller.FocusNote(j, op == "focus_status")
+            auto result = op.starts_with("focus_") ? controller.FocusNote(j, op == "focus_status")
                               : controller.TimeService().Command(j);
             cJSON_Delete(j);
             return result;
@@ -647,7 +675,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "hỏi đổi ngày mà không gắn với lễ hội/sự kiện. Nếu người dùng vừa hỏi ngày âm vừa nhắc "
         "Tết Trung Thu, ngày lễ hay sự kiện, kể cả câu '25.09.2026 tức Tết Trung Thu âm lịch là "
         "ngày mấy?', bắt buộc dùng MCP server lunar_calendar_events với date=2026-09-25 để ngày "
-        "âm và tên sự kiện cùng hiện trên TFT; không gọi self.calendar.lunar trước hoặc sau tool đó.",
+        "âm và tên sự kiện cùng hiện trên TFT; không gọi self.calendar.lunar trước hoặc sau tool "
+        "đó.",
         PropertyList({Property("op", kPropertyTypeString), Property("day", kPropertyTypeInteger, 0),
                       Property("month", kPropertyTypeInteger, 0),
                       Property("year", kPropertyTypeInteger, 0), lunar_leap_mode}),
@@ -715,7 +744,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "không trả lời từ khóa kích hoạt. Khi người dùng yêu cầu đổi ngôn ngữ lệnh web, truyền "
         "language=vi hoặc en. Khi người dùng yêu cầu đổi từ đánh thức, truyền wake_word bằng tên "
         "hoặc model ID: Hi Lily (wn9_hilili_tts), Jarvis (wn9_jarvis_tts), "
-        "hoặc Ivy (wn9_heyivy_tts2; cụm từ được nhận diện là 'Hey Ivy'). Cấu hình mới có hiệu lực sau khi khởi động lại robot; "
+        "hoặc Ivy (wn9_heyivy_tts2; cụm từ được nhận diện là 'Hey Ivy'). Cấu hình mới có hiệu lực "
+        "sau khi khởi động lại robot; "
         "không cần nạp lại firmware.",
         PropertyList({Property("language", kPropertyTypeString, std::string{}),
                       Property("wake_word", kPropertyTypeString, std::string{})}),
@@ -724,7 +754,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             const auto wake_word = properties["wake_word"].value<std::string>();
             if (!language.empty() || !wake_word.empty()) {
                 if (!wake_word.empty() && !controller.IsSupportedWakeWordModel(wake_word))
-                    return std::unexpected("Wake word không hỗ trợ. Hãy chọn Hi Lily, Jarvis hoặc Ivy (Hey Ivy).");
+                    return std::unexpected(
+                        "Wake word không hỗ trợ. Hãy chọn Hi Lily, Jarvis hoặc Ivy (Hey Ivy).");
                 if (!language.empty() && !controller.ConfigureConversationLanguage(language))
                     return std::unexpected("Chỉ hỗ trợ vi và en.");
                 if (!wake_word.empty() && !controller.ConfigureWakeWordModel(wake_word))
@@ -736,9 +767,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                     const auto selected = controller.WakeWordModel();
                     const auto profiles = controller.SupportedWakeWords();
                     const auto profile = std::find_if(
-                        profiles.begin(), profiles.end(), [&selected](const auto& item) {
-                            return item.first == selected;
-                        });
+                        profiles.begin(), profiles.end(),
+                        [&selected](const auto& item) { return item.first == selected; });
                     if (!result.empty())
                         result += " ";
                     result += "Đã lưu từ đánh thức " +
@@ -774,7 +804,9 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "self.robot.move",
         "Điều khiển robot hai bánh di chuyển trong thời gian ngắn khi người dùng nói tiến, "
         "lùi, rẽ trái hoặc rẽ phải. direction chỉ nhận forward, backward, left, right; "
-        "duration_ms là thời gian chạy tính bằng mili giây. Dùng self.robot.stop để dừng sớm.",
+        "duration_ms là thời gian chạy tính bằng mili giây. Lệnh tiến/lùi được kiểm tra qua "
+        "interlock VL53L0X nếu người dùng bật bảo vệ trên Dashboard. Dùng self.robot.stop để dừng "
+        "sớm.",
         PropertyList({direction, Property("duration_ms", kPropertyTypeInteger, 800, 100,
                                           RobotDrive::kMaxRunTimeMs)}),
         [&controller](const PropertyList& properties) {
@@ -785,10 +817,14 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                 PropertyList(), [&controller](const PropertyList& properties) {
                     return StopRobot(controller, properties);
                 });
-    mcp.AddTool("self.robot.be_lively",
+    mcp.AddTool(
+        "self.robot.be_lively",
                 "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
-                "mode=explore khi người dùng nói tự khám phá hoặc tò mò: mô phỏng dò tìm bằng "
-                "mắt và đèn khi robot rảnh, bánh xe đứng yên. Khi được yêu cầu phát kịch bản đã lưu, "
+        "mode=explore khi người dùng nói tự khám phá hoặc tò mò: dò tìm bằng mắt, đèn "
+        "và di chuyển chậm có bảo vệ VL53L0X. Chỉ chạy khi bảo vệ khoảng cách đã bật, "
+        "cảm biến có số đo mới; chế độ mặt bàn phải hiệu chuẩn trước. Cảm biến đơn hướng "
+        "chỉ bảo vệ vùng đo trước cảm biến. Dùng self.robot.get_status để xem distance_sensor "
+        "và self.robot.stop để dừng. Khi được yêu cầu phát kịch bản đã lưu, "
                 "dùng mode=script và name là mã kịch bản trên thẻ nhớ. Chỉ phát khi người dùng yêu cầu.",
                 PropertyList({Property("mode", kPropertyTypeString, std::string("lively")),
                               Property("name", kPropertyTypeString, std::string{})}),
@@ -798,8 +834,20 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                         return controller.PlayScript(properties["name"].value<std::string>());
                     if (mode == "explore") {
                         if (controller.StartExploration())
-                            return "Robot đang dò tìm bằng mắt, bánh xe đứng yên.";
-                        return std::unexpected("Robot đang bận hoặc khuôn mặt TFT chưa sẵn sàng.");
+                    return "Robot bắt đầu tự khám phá chậm. Nói dừng để kết thúc.";
+                const auto distance = controller.GetDistanceSensorStatus();
+                if (!distance.config.enabled)
+                    return std::unexpected(
+                        "Chưa bật bảo vệ VL53L0X trong Dashboard → Chuyển động.");
+                if (!distance.sensor_ready)
+                    return std::unexpected("VL53L0X chưa sẵn sàng: " + distance.message);
+                if (!distance.reading_valid)
+                    return std::unexpected(
+                        "Chưa có số đo VL53L0X mới. Kiểm tra dây SDA42/SCL41 và nguồn 3,3 V.");
+                if (!distance.calibrated)
+                    return std::unexpected(
+                        "Hiệu chuẩn mặt bàn trong Dashboard trước khi tự khám phá.");
+                return std::unexpected("Robot đang bận hoặc màn hình TFT chưa sẵn sàng.");
                     }
                     if (mode != "lively")
                         return std::unexpected("Hành vi không hợp lệ.");
@@ -821,25 +869,30 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "Đổi biểu cảm khuôn mặt robot trên TFT theo yêu cầu như vui, ăn ngon, buồn, khóc, ngại "
         "ngùng, ngầu, cười, ngạc nhiên, giận, buồn ngủ, bối rối, yêu thích, chóng mặt, mất tập "
         "trung, tự tin, ngáp hoặc tinh nghịch. "
-        "emotion phải là một mã hỗ trợ: neutral, happy, delicious, sad, crying, embarrassed, angry, "
-        "surprised, sleepy, confused, love, laugh, dizzy, distracted, devil, confident, cool, yawn, "
+        "emotion phải là một mã hỗ trợ: neutral, happy, delicious, sad, crying, embarrassed, "
+        "angry, "
+        "surprised, sleepy, confused, love, laugh, dizzy, distracted, devil, confident, cool, "
+        "yawn, "
         "playful, listening, speaking. Sad là buồn; crying là khóc. "
         "Không dùng công cụ này để đổi trạng thái hội thoại; listening/speaking chỉ đổi khuôn mặt. "
         "Nếu người dùng yêu cầu điều khiển đèn Edison, chỉ gửi led_mode: "
         "on=bật công tắc tổng, off=tắt cả hai đèn, "
-        "warm_on/warm_off=bật/tắt riêng đèn vàng cam, cool_on/cool_off=bật/tắt riêng đèn xanh dương, "
+        "warm_on/warm_off=bật/tắt riêng đèn vàng cam, cool_on/cool_off=bật/tắt riêng đèn xanh "
+        "dương, "
         "auto=về tự động, police=Cảnh sát 1 hoặc đèn cảnh sát luân phiên hai màu, "
         "burst=Cảnh sát 2 hoặc chớp nhanh theo cụm ba lần, nghỉ rồi lặp liên tục, "
         "strobe=chớp nhanh liên tục cả hai đèn, double=chớp đôi luân phiên, "
         "triple=chớp ba luân phiên, sweep=chạy quét từ vàng cam sang xanh dương, "
         "find=tìm robot bằng đèn 15 giây, duet=song tấu theo nhạc, "
         "hazard=cảnh báo nguy hiểm, music=chớp theo nhạc, night=đèn ngủ, beacon=đèn định vị.",
-        PropertyList({emotion, voice_edison}), [&controller](const PropertyList& properties) -> ToolResult {
+        PropertyList({emotion, voice_edison}),
+        [&controller](const PropertyList& properties) -> ToolResult {
             const auto mode = properties["led_mode"].value<std::string>();
             if (!mode.empty()) {
                 if (controller.Edison().SetMode(mode))
                     return true;
-                return std::unexpected("Đèn Edison đang tắt hoặc chế độ không hợp lệ. "
+                return std::unexpected(
+                    "Đèn Edison đang tắt hoặc chế độ không hợp lệ. "
                                        "Hãy bật đèn trước khi chọn hiệu ứng.");
             }
             return SetRobotEmotion(controller, properties);
@@ -875,8 +928,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "Hiển thị câu chữ do người dùng yêu cầu trên OLED phụ dưới dạng marquee tạm thời; "
         "không thay đổi nội dung đã lưu. duration_ms từ 1.000 đến 30.000 ms; speed từ 1 "
         "(chậm) đến 5 (cực nhanh), mặc định 2.",
-        PropertyList(
-            {oled_text, Property("duration_ms", kPropertyTypeInteger, 10000, 1000, 30000),
+        PropertyList({oled_text, Property("duration_ms", kPropertyTypeInteger, 10000, 1000, 30000),
              Property("speed", kPropertyTypeInteger, 2, 1, 5)}),
         [&controller](const PropertyList& properties) {
             return ShowRobotOledText(controller, properties);
@@ -895,7 +947,11 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "WSS bridge tới MCP server và trạng thái microSD. mcp_server_connected=true nghĩa là "
         "robot đang giữ kết nối bridge tới server. sd_card_mounted=true nghĩa là thẻ đã mount "
         "và dùng được; nếu false hãy đọc sd_card_state/message. Phần cứng không có chân "
-        "card-detect nên không thể khẳng định thẻ vật lý đã cắm khi trạng thái chưa mount.",
+        "card-detect nên không thể khẳng định thẻ vật lý đã cắm khi trạng thái chưa mount. "
+        "Nếu người dùng hỏi khoảng cách, vật cản, mép bàn hoặc an toàn di chuyển, đọc "
+        "distance_sensor gồm safety_enabled, sensor_ready, reading_valid, mode, obstacle, "
+        "table_edge, calibrated, calibration_state, range_mm, age_ms, obstacle_threshold_mm, "
+        "edge_margin_mm, state và message.",
         PropertyList(), [&controller](const PropertyList& properties) {
             return GetRobotStatus(controller, properties);
         });
@@ -941,7 +997,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         [&controller](const PropertyList&) { return AdvanceInfoShuttle(controller); });
     mcp.AddTool(
         "self.robot.dynamic_main_screen.refresh_weather",
-        "Yêu cầu cập nhật thẻ thời tiết trên Màn hình chính động khi người dùng muốn làm mới thời tiết. "
+        "Yêu cầu cập nhật thẻ thời tiết trên Màn hình chính động khi người dùng muốn làm mới thời "
+        "tiết. "
         "Chỉ dùng khi màn hình chính động và thẻ thời tiết đang bật; robot cần kết nối MCP server. "
         "Lệnh chạy nền, không chặn hội thoại. Backend có thể trả dữ liệu cache tối đa 15 phút.",
         PropertyList(), [&controller](const PropertyList&) -> ToolResult {
@@ -989,10 +1046,12 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         // list below the upstream limit even when Bluetooth is enabled.
         mcp.AddTool(
             "self.robot.bluetooth",
-            "Chỉ dùng khi người dùng hỏi hoặc yêu cầu rõ về loa Bluetooth. op=status đọc trạng thái "
+            "Chỉ dùng khi người dùng hỏi hoặc yêu cầu rõ về loa Bluetooth. op=status đọc trạng "
+            "thái "
             "và danh sách đã quét; op=scan tìm loa và ngắt loa hiện tại; op=connect chọn loa theo "
             "name khớp duy nhất trong danh sách; op=disconnect ngắt loa. Gọi status sau scan và "
-            "trước khi connect. Không tự chọn loa trùng tên hay gọi để phát nhạc, radio, TV hoặc SD.",
+            "trước khi connect. Không tự chọn loa trùng tên hay gọi để phát nhạc, radio, TV hoặc "
+            "SD.",
             PropertyList({Property("op", kPropertyTypeString), bluetooth_name}),
             [&controller](const PropertyList& properties) -> ToolResult {
                 const auto op = properties["op"].value<std::string>();
@@ -1008,14 +1067,12 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             });
 
         // Existing direct clients can continue to call the old names.
-        mcp.AddUserOnlyTool("self.robot.bluetooth.status", "Đọc trạng thái loa Bluetooth.",
-                            PropertyList(), [&controller](const PropertyList& p) {
-                                return BluetoothStatusTool(controller, p);
-                            });
-        mcp.AddUserOnlyTool("self.robot.bluetooth.scan", "Quét loa Bluetooth.",
-                            PropertyList(), [&controller](const PropertyList& p) {
-                                return BluetoothScanTool(controller, p);
-                            });
+        mcp.AddUserOnlyTool(
+            "self.robot.bluetooth.status", "Đọc trạng thái loa Bluetooth.", PropertyList(),
+            [&controller](const PropertyList& p) { return BluetoothStatusTool(controller, p); });
+        mcp.AddUserOnlyTool(
+            "self.robot.bluetooth.scan", "Quét loa Bluetooth.", PropertyList(),
+            [&controller](const PropertyList& p) { return BluetoothScanTool(controller, p); });
         mcp.AddUserOnlyTool("self.robot.bluetooth.connect", "Kết nối loa Bluetooth theo tên.",
                             PropertyList({bluetooth_name}), [&controller](const PropertyList& p) {
                                 return BluetoothConnectTool(controller, p);

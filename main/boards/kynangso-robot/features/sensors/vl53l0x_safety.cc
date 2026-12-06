@@ -1,0 +1,406 @@
+#include "features/sensors/vl53l0x_safety.h"
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <limits>
+
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+#include <esp_timer.h>
+#include <freertos/idf_additions.h>
+
+namespace kynangso {
+namespace {
+constexpr char kTag[] = "VL53L0XSafety";
+constexpr int kSensorPeriodEnabledMs = 120;
+constexpr int kSensorPeriodIdleMs = 500;
+constexpr int kMaxRangeMm = 2000;
+
+bool CheckPal(VL53L0X_Error error, const char* operation) {
+    if (error == VL53L0X_ERROR_NONE)
+        return true;
+    char message[VL53L0X_MAX_STRING_LENGTH] = {};
+    VL53L0X_GetPalErrorString(error, message);
+    ESP_LOGW(kTag, "%s failed (%d): %s", operation, error, message);
+    return false;
+}
+
+int Median3(const std::array<int, 3>& values) {
+    std::array<int, 3> sorted = values;
+    std::sort(sorted.begin(), sorted.end());
+    return sorted[1];
+}
+}  // namespace
+
+Vl53l0xSafety::Vl53l0xSafety(RobotSettings& settings, RobotDrive& drive)
+    : settings_(settings), drive_(drive), config_(settings.LoadDistanceSafety()) {}
+
+Vl53l0xSafety::~Vl53l0xSafety() {
+    stopping_.store(true);
+    for (int waited_ms = 0; task_ != nullptr && waited_ms < 1000; waited_ms += 10)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    if (task_ != nullptr) {
+        vTaskDelete(task_);
+        task_ = nullptr;
+    }
+    if (sensor_initialized_)
+        vl53l0x_idf_deinit(&sensor_);
+}
+
+bool Vl53l0xSafety::Start() {
+    if (task_ != nullptr)
+        return true;
+    stopping_.store(false);
+    PublishDriveSafety();
+    if (xTaskCreateWithCaps(SensorTask, "tof_safety", 6144, this, 2, &task_,
+                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+        task_ = nullptr;
+        std::lock_guard<std::mutex> lock(mutex_);
+        sensor_error_ = "Không tạo được tác vụ đọc cảm biến.";
+        return false;
+    }
+    return true;
+}
+
+void Vl53l0xSafety::SensorTask(void* context) {
+    static_cast<Vl53l0xSafety*>(context)->RunSensorTask();
+}
+
+bool Vl53l0xSafety::InitializeSensor() {
+    if (sensor_initialized_)
+        return true;
+    const vl53l0x_idf_config_t config = {
+        .i2c_port = I2C_NUM_0,
+        .sda_io_num = GPIO_NUM_42,
+        .scl_io_num = GPIO_NUM_41,
+        .scl_speed_hz = 100000,
+        .i2c_address_7bit = 0x29,
+        .enable_internal_pullup = 1,
+        .xshut_gpio_num = GPIO_NUM_NC,
+        .gpio1_gpio_num = GPIO_NUM_NC,
+        .existing_bus = nullptr,
+    };
+    const esp_err_t error = vl53l0x_idf_init(&sensor_, &config);
+    if (error != ESP_OK) {
+        ESP_LOGW(kTag, "I2C init failed on SDA42/SCL41: %s", esp_err_to_name(error));
+        return false;
+    }
+    sensor_initialized_ = true;
+
+    uint32_t ref_spad_count = 0;
+    uint8_t is_aperture_spads = 0;
+    uint8_t vhv_settings = 0;
+    uint8_t phase_cal = 0;
+    const bool initialized =
+        CheckPal(VL53L0X_DataInit(&sensor_), "DataInit") &&
+        CheckPal(VL53L0X_StaticInit(&sensor_), "StaticInit") &&
+        CheckPal(VL53L0X_PerformRefSpadManagement(&sensor_, &ref_spad_count, &is_aperture_spads),
+                 "RefSPAD management") &&
+        CheckPal(VL53L0X_PerformRefCalibration(&sensor_, &vhv_settings, &phase_cal),
+                 "Reference calibration") &&
+        CheckPal(VL53L0X_SetDeviceMode(&sensor_, VL53L0X_DEVICEMODE_SINGLE_RANGING),
+                 "Set single-ranging mode");
+    if (!initialized) {
+        vl53l0x_idf_deinit(&sensor_);
+        sensor_ = {};
+        sensor_initialized_ = false;
+        return false;
+    }
+    ESP_LOGI(kTag, "VL53L0X ready, I2C SDA42/SCL41 address 0x29");
+    return true;
+}
+
+bool Vl53l0xSafety::ReadRange(int* range_mm) {
+    VL53L0X_RangingMeasurementData_t measurement{};
+    const auto error = VL53L0X_PerformSingleRangingMeasurement(&sensor_, &measurement);
+    if (error != VL53L0X_ERROR_NONE || measurement.RangeStatus != 0 ||
+        measurement.RangeMilliMeter < 20 || measurement.RangeMilliMeter > kMaxRangeMm)
+        return false;
+    *range_mm = measurement.RangeMilliMeter;
+    return true;
+}
+
+void Vl53l0xSafety::RunSensorTask() {
+    while (!stopping_.load()) {
+        if (!InitializeSensor()) {
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                sensor_ready_ = false;
+                reading_valid_ = false;
+                sensor_error_ =
+                    "Không đọc được VL53L0X. Kiểm tra nguồn 3,3 V, GND, SDA42 và SCL41.";
+            }
+            PublishDriveSafety();
+            vTaskDelay(pdMS_TO_TICKS(3000));
+            continue;
+        }
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            sensor_ready_ = true;
+            sensor_error_.clear();
+        }
+        PublishDriveSafety();
+
+        if (calibration_requested_.exchange(false)) {
+            Calibrate();
+            continue;
+        }
+
+        int range_mm = 0;
+        const bool valid = ReadRange(&range_mm);
+        UpdateReading(valid, range_mm);
+
+        bool protection_enabled;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            protection_enabled = config_.enabled;
+        }
+        vTaskDelay(
+            pdMS_TO_TICKS(protection_enabled ? kSensorPeriodEnabledMs : kSensorPeriodIdleMs));
+    }
+
+    if (sensor_initialized_) {
+        vl53l0x_idf_deinit(&sensor_);
+        sensor_initialized_ = false;
+    }
+    task_ = nullptr;
+    vTaskDelete(nullptr);
+}
+
+void Vl53l0xSafety::UpdateReading(bool valid, int range_mm) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        last_read_us_ = esp_timer_get_time();
+        reading_valid_ = valid;
+        if (!valid) {
+            ++invalid_samples_;
+            obstacle_samples_ = 0;
+            obstacle_ = false;
+            obstacle_clear_samples_ = 0;
+            edge_clear_samples_ = 0;
+            if (config_.mode == DistanceMountMode::Desk && config_.desk_baseline_mm > 0 &&
+                invalid_samples_ >= 2)
+                table_edge_ = true;
+            edge_samples_ = 0;
+            range_history_ = {};
+            history_count_ = history_index_ = 0;
+        } else {
+            invalid_samples_ = 0;
+            range_history_[history_index_] = range_mm;
+            history_index_ = (history_index_ + 1) % range_history_.size();
+            history_count_ = std::min(history_count_ + 1, range_history_.size());
+            const int filtered = history_count_ == 3 ? Median3(range_history_) : range_mm;
+            range_mm_ = filtered;
+
+            bool obstacle_candidate = filtered <= config_.obstacle_threshold_mm;
+            bool edge_candidate = false;
+            if (config_.mode == DistanceMountMode::Desk && config_.desk_baseline_mm > 0) {
+                const int object_delta = std::max<int32_t>(25, config_.edge_margin_mm / 3);
+                obstacle_candidate = filtered + object_delta < config_.desk_baseline_mm;
+                edge_candidate = filtered > config_.desk_baseline_mm + config_.edge_margin_mm;
+            }
+            if (obstacle_candidate) {
+                ++obstacle_samples_;
+                obstacle_clear_samples_ = 0;
+                obstacle_ = obstacle_ || obstacle_samples_ >= 2;
+            } else {
+                obstacle_samples_ = 0;
+                obstacle_clear_samples_ = obstacle_ ? obstacle_clear_samples_ + 1 : 0;
+                if (obstacle_clear_samples_ >= 2) {
+                    obstacle_ = false;
+                    obstacle_clear_samples_ = 0;
+                }
+            }
+            if (edge_candidate) {
+                ++edge_samples_;
+                edge_clear_samples_ = 0;
+                table_edge_ = table_edge_ || edge_samples_ >= 2;
+            } else {
+                edge_samples_ = 0;
+                edge_clear_samples_ = table_edge_ ? edge_clear_samples_ + 1 : 0;
+                if (edge_clear_samples_ >= 2) {
+                    table_edge_ = false;
+                    edge_clear_samples_ = 0;
+                }
+            }
+        }
+    }
+    PublishDriveSafety();
+}
+
+void Vl53l0xSafety::PublishDriveSafety() {
+    RobotDrive::SafetySnapshot safety;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        safety.enabled = config_.enabled;
+        safety.sensor_ready = sensor_ready_;
+        safety.reading_valid = reading_valid_;
+        const int64_t age_us = last_read_us_ == 0 ? std::numeric_limits<int64_t>::max()
+                                                  : esp_timer_get_time() - last_read_us_;
+        const int freshness_limit_ms = config_.enabled ? 700 : 1500;
+        if (age_us > static_cast<int64_t>(freshness_limit_ms) * 1000)
+            safety.reading_valid = false;
+        safety.obstacle = obstacle_;
+        safety.table_edge = table_edge_;
+        safety.desk_mode = config_.mode == DistanceMountMode::Desk;
+        safety.calibrated =
+            config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
+        safety.calibrating = calibration_running_;
+        safety.range_mm = range_mm_;
+    }
+    drive_.SetDistanceSafety(safety);
+}
+
+DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
+    DistanceSensorStatus status;
+    std::lock_guard<std::mutex> lock(mutex_);
+    status.config = config_;
+    status.sensor_ready = sensor_ready_;
+    status.reading_valid = reading_valid_;
+    status.obstacle = obstacle_;
+    status.table_edge = table_edge_;
+    status.calibrated = config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
+    status.range_mm = range_mm_;
+    status.age_ms =
+        last_read_us_ == 0 ? -1 : static_cast<int>((esp_timer_get_time() - last_read_us_) / 1000);
+    status.calibration_state = calibration_state_;
+    const bool stale = status.age_ms < 0 || status.age_ms > (config_.enabled ? 700 : 1500);
+    status.reading_valid = status.reading_valid && !stale;
+
+    if (!status.sensor_ready) {
+        status.state = "sensor_unavailable";
+        status.message = sensor_error_.empty() ? "Đang khởi tạo cảm biến." : sensor_error_;
+    } else if (calibration_running_) {
+        status.state = "calibrating";
+        status.message = "Đang đo mặt bàn; tạm khóa chuyển động.";
+    } else if (config_.mode == DistanceMountMode::Desk && !status.calibrated) {
+        status.state = "calibration_required";
+        status.message = "Cần hiệu chuẩn trên mặt bàn trước khi dùng bảo vệ mép.";
+    } else if (status.table_edge) {
+        status.state = "table_edge";
+        status.message = "Phát hiện khoảng trống hoặc mép bàn phía trước.";
+    } else if (status.obstacle) {
+        status.state = "obstacle";
+        status.message = "Có vật cản trong vùng đo.";
+    } else if (!status.reading_valid) {
+        status.state = "reading_unavailable";
+        status.message = "Không có số đo mới; lệnh tiến đang bị chặn khi bật bảo vệ.";
+    } else if (config_.enabled) {
+        status.state = "clear";
+        status.message = "Đường đo đang thông thoáng.";
+    } else {
+        status.state = "monitoring";
+        status.message = "Đang đo khoảng cách; bảo vệ chuyển động đang tắt.";
+    }
+    return status;
+}
+
+bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
+    if (!RobotSettings::ValidateDistanceSafety(config))
+        return false;
+    DistanceSafetyConfig updated = config;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (updated.mode != config_.mode && updated.mode == DistanceMountMode::Desk)
+            updated.desk_baseline_mm = 0;
+    }
+    if (settings_.SaveDistanceSafety(updated) != ESP_OK)
+        return false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        config_ = updated;
+        obstacle_samples_ = edge_samples_ = 0;
+        obstacle_clear_samples_ = edge_clear_samples_ = 0;
+        obstacle_ = table_edge_ = false;
+        reading_valid_ = false;
+        last_read_us_ = 0;
+        range_history_ = {};
+        history_count_ = history_index_ = 0;
+        calibration_state_ =
+            updated.mode == DistanceMountMode::Desk && updated.desk_baseline_mm == 0 ? "required"
+                                                                                     : "idle";
+    }
+    PublishDriveSafety();
+    return true;
+}
+
+bool Vl53l0xSafety::CalibrateDeskSurface() {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!sensor_ready_ || config_.mode != DistanceMountMode::Desk || calibration_running_)
+            return false;
+        calibration_running_ = true;
+        calibration_state_ = "running";
+        reading_valid_ = false;
+        last_read_us_ = 0;
+    }
+    PublishDriveSafety();
+    drive_.Stop();
+    calibration_requested_.store(true);
+    return true;
+}
+
+bool Vl53l0xSafety::Calibrate() {
+    std::array<int, 7> samples{};
+    bool valid = true;
+    for (size_t index = 0; index < samples.size() && !stopping_.load(); ++index) {
+        if (!ReadRange(&samples[index])) {
+            valid = false;
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+    std::sort(samples.begin(), samples.end());
+    const int spread = samples.back() - samples.front();
+    if (!valid || spread > 40 || samples[3] < 20 || samples[3] > kMaxRangeMm) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            calibration_running_ = false;
+            calibration_state_ = "failed";
+        }
+        PublishDriveSafety();
+        return false;
+    }
+
+    DistanceSafetyConfig updated;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        updated = config_;
+        updated.desk_baseline_mm = samples[3];
+    }
+    if (settings_.SaveDistanceSafety(updated) != ESP_OK) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            calibration_running_ = false;
+            calibration_state_ = "failed";
+        }
+        PublishDriveSafety();
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        config_ = updated;
+        calibration_running_ = false;
+        calibration_state_ = "success";
+        edge_samples_ = obstacle_samples_ = 0;
+        edge_clear_samples_ = obstacle_clear_samples_ = 0;
+        table_edge_ = obstacle_ = false;
+        reading_valid_ = false;
+        last_read_us_ = 0;
+        range_history_ = {};
+        history_count_ = history_index_ = 0;
+    }
+    ESP_LOGI(kTag, "Desk surface calibrated at %d mm", updated.desk_baseline_mm);
+    PublishDriveSafety();
+    return true;
+}
+
+bool Vl53l0xSafety::CanExplore() const {
+    const auto status = GetStatus();
+    return status.config.enabled && status.sensor_ready && status.reading_valid &&
+           status.calibrated && status.calibration_state != "running";
+}
+
+}  // namespace kynangso

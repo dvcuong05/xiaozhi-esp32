@@ -4,10 +4,11 @@
 #include "core/robot_settings.h"
 #include "features/bluetooth/bluetooth_service.h"
 #include "features/face/face_theme_service.h"
-#include "features/motion/robot_drive.h"
 #include "features/lighting/robot_edison.h"
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
+#include "features/motion/robot_drive.h"
+#include "features/sensors/vl53l0x_safety.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
 #include "integration/web_chat_bridge.h"
@@ -15,14 +16,14 @@
 
 #include <functional>
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
-#include <atomic>
 #include <esp_timer.h>
+#include <atomic>
 #endif
-#include <mutex>
+#include <atomic>
 #include <condition_variable>
+#include <mutex>
 #include <string>
 #include <thread>
-#include <atomic>
 #include <utility>
 #include <vector>
 
@@ -57,9 +58,8 @@ public:
     bool RefreshInfoShuttleWeather();
     bool SetInfoShuttleWeather(std::string summary, int icon_kind = -1);
     void ShowLunarCalendarResult(int solar_day, int solar_month, int solar_year,
-                                 const VietnameseLunarDate& lunar,
-                                 LunarCalendarEvents events = {}, size_t event_count = 0,
-                                 bool events_loaded = false);
+                                 const VietnameseLunarDate& lunar, LunarCalendarEvents events = {},
+                                 size_t event_count = 0, bool events_loaded = false);
     bool OfflineDiagnosticsEnabled() const;
     bool ConfigureOfflineDiagnostics(bool enabled);
     bool ShowNews(std::string headline, std::string source);
@@ -75,6 +75,9 @@ public:
 
     MotorConfig GetMotorConfig() const;
     bool ConfigureMotor(const MotorConfig& config);
+    DistanceSensorStatus GetDistanceSensorStatus() const;
+    bool ConfigureDistanceSafety(const DistanceSafetyConfig& config);
+    bool CalibrateDeskSurface();
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);
     bool Step(int steps, int delay_ms = 0);
     bool DriveJoystick(int x, int y);
@@ -143,6 +146,7 @@ private:
     std::thread weather_worker_;
     RobotSettings& settings_;
     RobotDrive& drive_;
+    Vl53l0xSafety distance_safety_;
     SecondaryDisplay& secondary_;
     KyNangSoRobotDisplay& display_;
     SdStorage& storage_;
@@ -154,8 +158,12 @@ private:
     std::unique_ptr<FaceThemeService> face_themes_;
     BluetoothService bluetooth_;
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
-    struct BluetoothUiLifetime { std::atomic<bool> alive{true}; std::atomic<bool> pending{false}; };
-    std::shared_ptr<BluetoothUiLifetime> bluetooth_ui_lifetime_ = std::make_shared<BluetoothUiLifetime>();
+    struct BluetoothUiLifetime {
+        std::atomic<bool> alive{true};
+        std::atomic<bool> pending{false};
+    };
+    std::shared_ptr<BluetoothUiLifetime> bluetooth_ui_lifetime_ =
+        std::make_shared<BluetoothUiLifetime>();
     esp_timer_handle_t bluetooth_ui_timer_ = nullptr;
     std::atomic<bool> bluetooth_ui_active_{false};
     uint32_t bluetooth_operation_id_ = 0;

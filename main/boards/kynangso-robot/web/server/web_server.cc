@@ -12,9 +12,10 @@
 #include "web/ui/robot_time_web_ui.h"
 #include "web/ui/web_ui.h"
 
-#include <lwip/sockets.h>
 #include <esp_timer.h>
+#include <lwip/sockets.h>
 
+#include <mdns.h>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -26,7 +27,6 @@
 #include <memory>
 #include <mutex>
 #include <new>
-#include <mdns.h>
 #include <string>
 #include <utility>
 #include <vector>
@@ -533,7 +533,8 @@ esp_err_t WebServer::TimeApiHandler(httpd_req_t* req) {
     }
     auto& controller = GetServer(req)->controller_;
     const bool arrival = cJSON_IsString(op) && std::strncmp(op->valuestring, "arrival_", 8) == 0;
-    auto result = arrival ? controller.ArrivalPlan(command) : controller.TimeService().Command(command);
+    auto result =
+        arrival ? controller.ArrivalPlan(command) : controller.TimeService().Command(command);
     cJSON_Delete(command);
     httpd_resp_set_type(req, "application/json; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -559,8 +560,8 @@ bool WebServer::Start(int port) {
         {"/", HTTP_GET, RootHandler, this},
         {"/api/logs", HTTP_GET, LogWebSocketHandler, this, true, true},
 #if CONFIG_HTTPD_WS_PRE_HANDSHAKE_CB_SUPPORT
-        {"/api/joystick/stream", HTTP_GET, JoystickWebSocketHandler, this, true, false,
-         nullptr, CheckJoystickOrigin},
+        {"/api/joystick/stream", HTTP_GET, JoystickWebSocketHandler, this, true, false, nullptr,
+         CheckJoystickOrigin},
 #endif
         {"/api/diagnostics", HTTP_GET, ApiDiagnosticsHandler, this},
         {"/api/diagnostics", HTTP_POST, ApiDiagnosticsHandler, this},
@@ -583,6 +584,8 @@ bool WebServer::Start(int port) {
         {"/api/extensions", HTTP_POST, ApiExtensionsHandler, this},
         {"/api/config", HTTP_POST, ApiConfigHandler, this},
         {"/api/config", HTTP_GET, ApiConfigHandler, this},
+        {"/api/distance", HTTP_GET, ApiDistanceHandler, this},
+        {"/api/distance", HTTP_POST, ApiDistanceHandler, this},
         {"/api/oled_config", HTTP_POST, ApiOledConfigHandler, this},
         {"/api/oled_config", HTTP_GET, ApiOledConfigHandler, this},
         {"/api/oled_test", HTTP_POST, ApiOledTestHandler, this},
@@ -648,8 +651,8 @@ bool WebServer::Start(int port) {
         if (mdns_result == ESP_OK) {
             mdns_result = mdns_hostname_set(local_hostname_.c_str());
             if (mdns_result == ESP_OK)
-                mdns_result = mdns_service_add("KyNangSo Robot", "_kynangso", "_tcp", port,
-                                               nullptr, 0);
+                mdns_result =
+                    mdns_service_add("KyNangSo Robot", "_kynangso", "_tcp", port, nullptr, 0);
             if (mdns_result == ESP_OK)
                 mdns_active_ = true;
             else
@@ -696,13 +699,14 @@ esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
             if (!cJSON_IsString(mode) || !mode->valuestring || enabled || warm || cool)
                 return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chỉ gửi một chế độ đèn.");
             const std::string_view value(mode->valuestring);
-            if (value != "police" && value != "burst" && value != "hazard" &&
-                value != "music" && value != "night" && value != "beacon" && value != "auto" &&
-                value != "strobe" && value != "double" && value != "triple" && value != "sweep" &&
-                value != "find" && value != "duet")
+            if (value != "police" && value != "burst" && value != "hazard" && value != "music" &&
+                value != "night" && value != "beacon" && value != "auto" && value != "strobe" &&
+                value != "double" && value != "triple" && value != "sweep" && value != "find" &&
+                value != "duet")
                 return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Chế độ đèn không hợp lệ.");
             if (!edison.SetMode(value))
-                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Hãy bật công tắc tổng trước.");
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                           "Hãy bật công tắc tổng trước.");
         } else {
             if ((!enabled && !warm && !cool) || (enabled && !cJSON_IsBool(enabled)) ||
                 (warm && !cJSON_IsBool(warm)) || (cool && !cJSON_IsBool(cool)))
@@ -797,14 +801,16 @@ esp_err_t WebServer::ApiBluetoothScanHandler(httpd_req_t* req) {
         httpd_resp_set_status(req, "503 Service Unavailable");
         auto* response = cJSON_CreateObject();
         if (response == nullptr)
-            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                       "Robot không đủ bộ nhớ để xử lý yêu cầu.");
         cJSON_AddBoolToObject(response, "ok", false);
         cJSON_AddStringToObject(response, "error", error.c_str());
         return SendJson(req, response);
     }
     auto* response = cJSON_CreateObject();
     if (response == nullptr)
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                   "Robot không đủ bộ nhớ để xử lý yêu cầu.");
     cJSON_AddBoolToObject(response, "ok", true);
     cJSON_AddStringToObject(response, "message", "Đã gửi lệnh quét loa Bluetooth.");
     return SendJson(req, response);
@@ -815,8 +821,8 @@ esp_err_t WebServer::ApiBluetoothConnectHandler(httpd_req_t* req) {
     if (root == nullptr)
         return ESP_FAIL;
     char address[18] = {};
-    const bool valid = GetString(root, "address", address, sizeof(address)) &&
-                       std::strlen(address) == 17;
+    const bool valid =
+        GetString(root, "address", address, sizeof(address)) && std::strlen(address) == 17;
     cJSON_Delete(root);
     if (!valid)
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Vui lòng chọn địa chỉ loa hợp lệ.");
@@ -825,14 +831,16 @@ esp_err_t WebServer::ApiBluetoothConnectHandler(httpd_req_t* req) {
         httpd_resp_set_status(req, "409 Conflict");
         auto* response = cJSON_CreateObject();
         if (response == nullptr)
-            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                       "Robot không đủ bộ nhớ để xử lý yêu cầu.");
         cJSON_AddBoolToObject(response, "ok", false);
         cJSON_AddStringToObject(response, "error", error.c_str());
         return SendJson(req, response);
     }
     auto* response = cJSON_CreateObject();
     if (response == nullptr)
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                   "Robot không đủ bộ nhớ để xử lý yêu cầu.");
     cJSON_AddBoolToObject(response, "ok", true);
     cJSON_AddStringToObject(response, "message", "Đã gửi lệnh chuyển loa.");
     return SendJson(req, response);
@@ -844,14 +852,16 @@ esp_err_t WebServer::ApiBluetoothDisconnectHandler(httpd_req_t* req) {
         httpd_resp_set_status(req, "503 Service Unavailable");
         auto* response = cJSON_CreateObject();
         if (response == nullptr)
-            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                       "Robot không đủ bộ nhớ để xử lý yêu cầu.");
         cJSON_AddBoolToObject(response, "ok", false);
         cJSON_AddStringToObject(response, "error", error.c_str());
         return SendJson(req, response);
     }
     auto* response = cJSON_CreateObject();
     if (response == nullptr)
-        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Robot không đủ bộ nhớ để xử lý yêu cầu.");
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                   "Robot không đủ bộ nhớ để xử lý yêu cầu.");
     cJSON_AddBoolToObject(response, "ok", true);
     cJSON_AddStringToObject(response, "message", "Đã gửi lệnh ngắt loa.");
     return SendJson(req, response);
@@ -1123,7 +1133,8 @@ esp_err_t WebServer::ApiPromptHandler(httpd_req_t* req) {
     const char* op = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "op"));
     if (op && std::strcmp(op, "voice_settings") == 0) {
         auto& controller = GetServer(req)->controller_;
-        const char* language = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "language"));
+        const char* language =
+            cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "language"));
         const char* wake_model =
             cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(root, "wake_model"));
         const cJSON* wake = cJSON_GetObjectItemCaseSensitive(root, "wake_enabled");
@@ -1306,8 +1317,8 @@ esp_err_t WebServer::CheckJoystickOrigin(httpd_req_t* req) {
     // ESP-IDF writes the WebSocket header and the tiny acknowledgement in
     // separate sends. Do not let Nagle hold the payload for a TCP ACK.
     const int no_delay = 1;
-    if (setsockopt(httpd_req_to_sockfd(req), IPPROTO_TCP, TCP_NODELAY,
-                   &no_delay, sizeof(no_delay)) != 0) {
+    if (setsockopt(httpd_req_to_sockfd(req), IPPROTO_TCP, TCP_NODELAY, &no_delay,
+                   sizeof(no_delay)) != 0) {
         ESP_LOGW(TAG, "Joystick WebSocket: cannot set TCP_NODELAY");
         return ESP_FAIL;
     }
@@ -1347,8 +1358,8 @@ esp_err_t WebServer::JoystickWebSocketHandler(httpd_req_t* req) {
         return ESP_FAIL;
     }
     frame.payload = axes;
-    if (httpd_ws_recv_frame(req, &frame, sizeof(axes)) != ESP_OK ||
-        axes[0] > 200 || axes[1] > 200) {
+    if (httpd_ws_recv_frame(req, &frame, sizeof(axes)) != ESP_OK || axes[0] > 200 ||
+        axes[1] > 200) {
         return ESP_FAIL;
     }
     auto* session = static_cast<JoystickSession*>(req->sess_ctx);
@@ -1383,8 +1394,7 @@ esp_err_t WebServer::ApiJoystickHandler(httpd_req_t* req) {
     if (!root)
         return ESP_FAIL;
     int x = 0, y = 0;
-    if (!GetInteger(root.get(), "x", -100, 100, &x) ||
-        !GetInteger(root.get(), "y", -100, 100, &y))
+    if (!GetInteger(root.get(), "x", -100, 100, &x) || !GetInteger(root.get(), "y", -100, 100, &y))
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid joystick axes");
     if (!server->controller_.DriveJoystick(x, y))
         return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Motor unavailable");
@@ -1462,10 +1472,9 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
 
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
-        cJSON_AddStringToObject(response, "result",
-                               explore
-                                   ? "Đang dò tìm bằng mắt. Bánh xe đứng yên."
-                                   : "Routine started");
+        cJSON_AddStringToObject(
+            response, "result",
+            explore ? "Đang dò tìm bằng mắt. Bánh xe đứng yên." : "Routine started");
     }
     return SendJson(req, response);
 }
@@ -1595,7 +1604,8 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
         config.right_inverted = cJSON_IsTrue(right_item);
     cJSON_Delete(root);
     if (!controller.ConfigureMotor(config)) {
-        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Không áp dụng hoặc lưu được cấu hình motor.");
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                            "Không áp dụng hoặc lưu được cấu hình motor.");
         return ESP_FAIL;
     }
 
@@ -1603,6 +1613,116 @@ esp_err_t WebServer::ApiConfigHandler(httpd_req_t* req) {
     if (response != nullptr) {
         cJSON_AddStringToObject(response, "result", "Configuration saved");
     }
+    return SendJson(req, response);
+}
+
+esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
+    auto& controller = GetServer(req)->controller_;
+    if (req->method == HTTP_GET) {
+        const auto status = controller.GetDistanceSensorStatus();
+        auto* response = cJSON_CreateObject();
+        if (response != nullptr) {
+            cJSON_AddBoolToObject(response, "enabled", status.config.enabled);
+            cJSON_AddStringToObject(
+                response, "mode",
+                status.config.mode == kynangso::DistanceMountMode::Desk ? "desk" : "forward");
+            cJSON_AddNumberToObject(response, "obstacle_threshold_mm",
+                                    status.config.obstacle_threshold_mm);
+            cJSON_AddNumberToObject(response, "edge_margin_mm", status.config.edge_margin_mm);
+            cJSON_AddNumberToObject(response, "desk_baseline_mm", status.config.desk_baseline_mm);
+            cJSON_AddBoolToObject(response, "sensor_ready", status.sensor_ready);
+            cJSON_AddBoolToObject(response, "reading_valid", status.reading_valid);
+            cJSON_AddBoolToObject(response, "obstacle", status.obstacle);
+            cJSON_AddBoolToObject(response, "table_edge", status.table_edge);
+            cJSON_AddBoolToObject(response, "calibrated", status.calibrated);
+            cJSON_AddNumberToObject(response, "range_mm", status.range_mm);
+            cJSON_AddNumberToObject(response, "age_ms", status.age_ms);
+            cJSON_AddStringToObject(response, "state", status.state.c_str());
+            cJSON_AddStringToObject(response, "message", status.message.c_str());
+            cJSON_AddStringToObject(response, "calibration_state",
+                                    status.calibration_state.c_str());
+        }
+        return SendJson(req, response);
+    }
+
+    cJSON* root = ParseBody(req);
+    if (root == nullptr)
+        return ESP_FAIL;
+    const cJSON* action = cJSON_GetObjectItemCaseSensitive(root, "action");
+    if (action != nullptr) {
+        const char* action_value = cJSON_GetStringValue(action);
+        if (action_value == nullptr || std::strcmp(action_value, "calibrate") != 0) {
+            cJSON_Delete(root);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid distance action");
+            return ESP_FAIL;
+        }
+        cJSON_Delete(root);
+        if (!controller.CalibrateDeskSurface()) {
+            httpd_resp_set_status(req, "409 Conflict");
+            httpd_resp_sendstr(
+                req, "Cần cảm biến sẵn sàng và chọn chế độ mặt bàn trước khi hiệu chuẩn.");
+            return ESP_FAIL;
+        }
+        auto* response = cJSON_CreateObject();
+        cJSON_AddStringToObject(response, "result", "Đang hiệu chuẩn mặt bàn.");
+        return SendJson(req, response);
+    }
+
+    auto config = controller.GetDistanceSensorStatus().config;
+    const cJSON* enabled = cJSON_GetObjectItemCaseSensitive(root, "enabled");
+    if (enabled != nullptr && !cJSON_IsBool(enabled)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "enabled must be boolean");
+        return ESP_FAIL;
+    }
+    if (enabled != nullptr)
+        config.enabled = cJSON_IsTrue(enabled);
+    char mode[16] = {};
+    if (!GetString(root, "mode", mode, sizeof(mode), false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid distance mode");
+        return ESP_FAIL;
+    }
+    if (mode[0] != '\0') {
+        if (std::strcmp(mode, "forward") == 0)
+            config.mode = kynangso::DistanceMountMode::Forward;
+        else if (std::strcmp(mode, "desk") == 0)
+            config.mode = kynangso::DistanceMountMode::Desk;
+        else {
+            cJSON_Delete(root);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "mode must be forward or desk");
+            return ESP_FAIL;
+        }
+    }
+    int value = config.obstacle_threshold_mm;
+    if (!GetInteger(root, "obstacle_threshold_mm", 80, 1000, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid obstacle threshold");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "obstacle_threshold_mm"))
+        config.obstacle_threshold_mm = value;
+    value = config.edge_margin_mm;
+    if (!GetInteger(root, "edge_margin_mm", 30, 500, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid edge margin");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "edge_margin_mm"))
+        config.edge_margin_mm = value;
+    cJSON_Delete(root);
+
+    if (!kynangso::RobotSettings::ValidateDistanceSafety(config)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid distance safety configuration");
+        return ESP_FAIL;
+    }
+    if (!controller.ConfigureDistanceSafety(config)) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                            "Không lưu được cấu hình cảm biến vào NVS.");
+        return ESP_FAIL;
+    }
+    auto* response = cJSON_CreateObject();
+    cJSON_AddStringToObject(response, "result", "Đã lưu cấu hình cảm biến khoảng cách.");
     return SendJson(req, response);
 }
 
@@ -1687,7 +1807,9 @@ esp_err_t WebServer::ApiOledConfigHandler(httpd_req_t* req) {
 
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
-        cJSON_AddStringToObject(response, "result", "Đã lưu cấu hình OLED; đang áp dụng. Xem trạng thái kết nối để xác nhận.");
+        cJSON_AddStringToObject(
+            response, "result",
+            "Đã lưu cấu hình OLED; đang áp dụng. Xem trạng thái kết nối để xác nhận.");
     }
     return SendJson(req, response);
 }
@@ -1697,7 +1819,9 @@ esp_err_t WebServer::ApiOledTestHandler(httpd_req_t* req) {
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
         cJSON_AddStringToObject(response, "result", "Đã yêu cầu kiểm tra và khởi tạo lại OLED.");
-        cJSON_AddStringToObject(response, "note", "Kết quả sẽ xuất hiện trong trạng thái OLED; lệnh này không tự bật ngoại vi đang tắt.");
+        cJSON_AddStringToObject(
+            response, "note",
+            "Kết quả sẽ xuất hiện trong trạng thái OLED; lệnh này không tự bật ngoại vi đang tắt.");
     }
     return SendJson(req, response);
 }

@@ -1,0 +1,96 @@
+# VL53L0X · Cảm biến khoảng cách và di chuyển an toàn
+
+> Firmware KyNangSo dùng một cảm biến ToF VL53L0X để đo vùng trước hoặc vùng
+> mặt bàn. Đây là lớp hỗ trợ giảm va chạm/rơi mép, không thay thế giám sát người
+> dùng hay công tắc dừng vật lý.
+
+## Đấu nối
+
+| VL53L0X | ESP32-S3 KyNangSo |
+| --- | --- |
+| SDA | GPIO42 |
+| SCL | GPIO41 |
+| VCC/VIN | 3,3 V |
+| GND | GND chung |
+
+Firmware chạy I²C 100 kHz trên `I2C_NUM_0`. OLED phụ dùng `I2C_NUM_1`, vì vậy
+hai thiết bị không dùng chung bus. Đảm bảo module tương thích mức logic 3,3 V;
+không cấp 5 V theo nhãn VIN nếu chưa xác nhận mạch chuyển mức của chính module.
+Ưu tiên breakout có điện trở kéo lên SDA/SCL; nếu bus không ổn định, bổ sung
+điện trở kéo lên phù hợp về 3,3 V theo module đang dùng.
+
+## Chọn hướng lắp
+
+Trong **Dashboard → Chuyển động → Cảm biến khoảng cách & an toàn**, chọn đúng
+hướng cảm biến. Một cảm biến chỉ quan sát được vùng mà nó đang chĩa tới; không
+thể đồng thời nhìn vật cản phía trước và mặt bàn phía dưới.
+
+| Chế độ | Cách đặt | Hành vi khi bật bảo vệ |
+| --- | --- | --- |
+| **Chĩa về trước · tránh vật cản** | Cảm biến hướng theo chiều tiến của robot | Chặn lệnh có thành phần tiến khi có vật cản hoặc số đo mất/cũ. Lùi vẫn khả dụng để thoát; routine **Tự khám phá** lùi trước rồi mới xoay khi đường được xác nhận thông thoáng. |
+| **Chĩa xuống · bảo vệ mép** | Cảm biến nhìn xuống mặt phẳng để đo khoảng cách nền | Bấm **Hiệu chuẩn mặt bàn** khi robot đứng yên trên vùng phẳng. Khi số đo cho thấy nền biến mất, chặn tiến và routine thử lùi; nếu số đo không hợp lệ, routine chờ xác nhận ngắn rồi lùi hoặc dừng. |
+
+Ngưỡng vật cản mặc định 180 mm, có thể chỉnh 80–1000 mm. Biên nhận diện mép
+bàn mặc định 100 mm, chỉnh 30–500 mm. Hiệu chuẩn lấy nhiều mẫu liên tiếp và
+từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt bàn cần hiệu chuẩn lại.
+
+## Cách bảo vệ hoạt động
+
+- Cấu hình được lưu trong NVS (`distance_safe`). Bảo vệ mặc định tắt; cảm biến
+  vẫn được thăm dò ở tần suất thấp để dashboard/MCP có thể báo trạng thái.
+- Trong lúc hiệu chuẩn, mọi lệnh chạy bánh xe bị khóa; sau khi hiệu chuẩn cần
+  chờ số đo mới trước khi dùng bảo vệ hoặc bắt đầu tự khám phá.
+- Khi bật bảo vệ, task cảm biến đọc định kỳ, lọc ba mẫu gần nhất và yêu cầu
+  xác nhận qua nhiều mẫu trước khi đổi trạng thái vật cản/mép.
+- Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
+  đi qua interlock động cơ. Số đo lỗi, mất hoặc quá cũ sẽ chặn hướng tiến khi
+  bảo vệ đang bật. Lệnh dừng và đi lùi vẫn có thể dùng để thoát khỏi vùng nguy hiểm.
+- Routine **Tự khám phá** dùng các xung PWM ngắn ở công suất thấp, đổi hướng khi
+  gặp vật cản và thử lùi khi phát hiện mép. Khi dữ liệu cảm biến không thể xác nhận
+  an toàn, routine dừng. Bấm **Dừng hành vi**, joystick hoặc nói
+  **“Dừng robot”** để dừng. Routine chỉ được khởi chạy khi bảo vệ bật, cảm biến
+  sẵn sàng, số đo còn mới và (ở chế độ mặt bàn) đã hiệu chuẩn.
+
+### Truy vấn và điều khiển qua MCP
+
+Không thêm MCP tool mới để tránh tăng số lượng công cụ trên robot:
+
+- Hỏi **“Cảm biến khoảng cách đang đọc gì?”**, **“Có vật cản phía trước không?”**
+  hoặc **“Robot có bật bảo vệ mép bàn không?”**. Trợ lý gọi
+  `self.robot.get_status` và đọc object `distance_sensor`:
+  `safety_enabled`, `sensor_ready`, `reading_valid`, `mode`, `obstacle`,
+  `table_edge`, `calibrated`, `calibration_state`, `range_mm`, `age_ms`, `state`,
+  `message`, `obstacle_threshold_mm`, `edge_margin_mm`.
+- Nói **“Robot tự khám phá đi”** để gọi `self.robot.be_lively` với
+  `mode=explore`. Nếu điều kiện chưa đủ, MCP trả lý do và yêu cầu cấu hình/
+  hiệu chuẩn trên dashboard.
+- Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
+  `self.robot.stop` dừng ngay routine và chuyển động hiện tại.
+
+Cấu hình và hiệu chuẩn được thực hiện trong webserver; MCP chỉ truy vấn và ra
+lệnh di chuyển/tự khám phá. Như vậy robot không cần MCP tool riêng để bật một
+cấu hình an toàn chưa được xác nhận tại chỗ.
+
+## API webserver
+
+- `GET /api/distance`: trả cấu hình và trạng thái cảm biến.
+- `POST /api/distance`: lưu `enabled`, `mode` (`forward` hoặc `desk`),
+  `obstacle_threshold_mm`, `edge_margin_mm`.
+- `POST /api/distance` với `{"action":"calibrate"}`: bắt đầu hiệu chuẩn mặt bàn.
+
+## Giới hạn và bước thử an toàn
+
+VL53L0X đo khoảng cách theo vùng nhìn hẹp. Bề mặt, góc đặt, ánh sáng môi trường,
+độ phản xạ và cách lắp làm thay đổi kết quả; thông số tầm đo tối đa của nhà sản
+xuất không bảo đảm cho mọi bề mặt. Một module trước đầu xe không thấy vật cản
+bên hông/đằng sau; một module hướng xuống không phát hiện chướng ngại phía
+trước. Vì vậy không coi đây là hệ thống chống rơi đạt chuẩn an toàn.
+
+Trước khi chạy motor, kiểm tra dashboard báo cảm biến sẵn sàng và giá trị thay
+đổi hợp lý khi đưa tay vào/ra vùng đo. Lần đầu kiểm tra interlock hãy kê bánh
+khỏi mặt đất. Với chế độ mép bàn, hiệu chuẩn trên vùng phẳng, thử gần mép khi
+robot được giữ chắc và có người sẵn sàng dừng. Không để **Tự khám phá** chạy
+không giám sát.
+
+Firmware đã có cấu hình và đường xử lý. Việc xác nhận I²C, ngưỡng, dừng motor
+và phản ứng thực tế vẫn cần thử trên board có đúng module và cách lắp này.

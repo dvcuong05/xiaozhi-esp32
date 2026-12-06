@@ -13,8 +13,19 @@
 class RobotDrive {
 public:
     enum class Direction { Forward, Backward, Left, Right };
-    enum class Routine { Lively, Dance };
+    enum class Routine { Lively, Dance, Explore };
     enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
+    struct SafetySnapshot {
+        bool enabled = false;
+        bool sensor_ready = false;
+        bool reading_valid = false;
+        bool obstacle = false;
+        bool table_edge = false;
+        bool desk_mode = false;
+        bool calibrated = false;
+        bool calibrating = false;
+        int range_mm = 0;
+    };
     static constexpr int kMaxSteps = 30000;
     static constexpr int kMinDelayMs = 1;
     static constexpr int kMaxDelayMs = 100;
@@ -25,6 +36,7 @@ public:
     ~RobotDrive();
 
     bool Move(Direction direction, int steps, int delay_ms = 0);
+    bool MoveSlow(Direction direction, int duration_ms, int power_percent);
     bool DriveJoystick(int x, int y, int& turn);
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
@@ -40,13 +52,26 @@ public:
             Stop();
     }
     void SetSpeed(int delay_ms);
-    bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power, bool swap_channels);
+    bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power,
+                        bool swap_channels);
+    void SetDistanceSafety(const SafetySnapshot& status);
+    SafetySnapshot GetDistanceSafety() const;
+    bool CanExplore() const;
     void ConfigureEmotionMotion(bool enabled, int intensity);
     void SetSpeaking(bool speaking);
     bool PlayEmotion(int preset, bool preview = false);
 
 private:
     std::atomic<bool> inhibited_{false};
+    std::atomic<bool> safety_enabled_{false};
+    std::atomic<bool> safety_sensor_ready_{false};
+    std::atomic<bool> safety_reading_valid_{false};
+    std::atomic<bool> safety_obstacle_{false};
+    std::atomic<bool> safety_table_edge_{false};
+    std::atomic<bool> safety_desk_mode_{false};
+    std::atomic<bool> safety_calibrated_{false};
+    std::atomic<bool> safety_calibrating_{false};
+    std::atomic<int> safety_range_mm_{0};
     gpio_num_t left_a_;
     gpio_num_t left_b_;
     gpio_num_t right_a_;
@@ -62,6 +87,8 @@ private:
     bool pwm_ready_ = false;
     bool InitPwmLocked();
     bool running_ = false;
+    int active_left_ = 0;
+    int active_right_ = 0;
     int64_t deadline_us_ = 0;
     esp_timer_handle_t emotion_timer_ = nullptr;
     bool emotion_enabled_ = false;
@@ -84,9 +111,11 @@ private:
     static void StopTimer(void* context);
     static void RoutineTask(void* context);
     void RunRoutine(Routine routine);
-    bool MoveWheels(int left, int right, int steps, int delay_ms);
+    bool MoveWheels(int left, int right, int steps, int delay_ms, int power_override = -1);
     void StopMotion();
-    void SetOutputsLocked(int left, int right);
+    void SetOutputsLocked(int left, int right, int power_override = -1);
+    bool MotionAllowed(int left, int right) const;
+    void RunExploration();
 };
 
 #endif  // KYNANGSO_ROBOT_DRIVE_H_

@@ -16,9 +16,9 @@ namespace kynangso {
 
 // Append only: the index is persisted in the existing version-1 NVS record.
 inline constexpr const char* kFaceEmotions[] = {
-    "neutral", "happy", "sad",   "angry",      "surprised", "sleepy",    "confused", "listening",
-    "laugh",   "love",  "dizzy", "distracted", "devil",     "confident", "yawn",     "playful",
-    "delicious", "crying", "embarrassed", "cool"};
+    "neutral",   "happy",   "sad",       "angry",  "surprised",   "sleepy", "confused",
+    "listening", "laugh",   "love",      "dizzy",  "distracted",  "devil",  "confident",
+    "yawn",      "playful", "delicious", "crying", "embarrassed", "cool"};
 inline constexpr int kFaceEmotionCount = sizeof(kFaceEmotions) / sizeof(kFaceEmotions[0]);
 
 struct ExtensionConfig {
@@ -35,6 +35,16 @@ struct MotorConfig {
     bool right_inverted = true;
     int32_t left_power = 100;
     int32_t right_power = 100;
+};
+
+enum class DistanceMountMode : uint8_t { Forward = 0, Desk = 1 };
+
+struct DistanceSafetyConfig {
+    bool enabled = false;
+    DistanceMountMode mode = DistanceMountMode::Forward;
+    int32_t obstacle_threshold_mm = 180;
+    int32_t edge_margin_mm = 100;
+    int32_t desk_baseline_mm = 0;
 };
 
 struct FaceConfig {
@@ -81,6 +91,8 @@ public:
     esp_err_t SaveExtensions(const ExtensionConfig& config);
     MotorConfig LoadMotor() const;
     esp_err_t SaveMotor(const MotorConfig& config);
+    DistanceSafetyConfig LoadDistanceSafety() const;
+    esp_err_t SaveDistanceSafety(const DistanceSafetyConfig& config);
     OledConfig LoadOled() const;
     esp_err_t SaveOled(const OledConfig& config);
     esp_err_t SetOledMode(int mode);
@@ -106,6 +118,7 @@ public:
 
     static OledConfig DefaultOled();
     static bool ValidateMotor(const MotorConfig& config);
+    static bool ValidateDistanceSafety(const DistanceSafetyConfig& config);
     static bool ValidateOled(const OledConfig& config);
     static bool ValidateInfoShuttle(const InfoShuttleConfig& config);
     static bool ValidOledPins(int sda, int scl);

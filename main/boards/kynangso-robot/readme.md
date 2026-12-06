@@ -101,11 +101,14 @@ Phần mở rộng OLED và touch mặc định tắt trong NVS `robot_ext`. C�
 | microSD CS/SCK/MOSI/MISO | 48 / 39 / 38 / 40; SPI2 riêng, 10 MHz; VCC 3,3 V, nối GND chung |
 | L298N IN1/IN2 (motor A) | 11 / 12 |
 | L298N IN3/IN4 (motor B) | 13 / 14 |
+| VL53L0X SDA/SCL | 42 / 41; I²C_NUM_0 riêng với OLED; nguồn 3,3 V và GND chung |
 | OLED phụ SDA/SCL | Kconfig hoặc cấu hình web; mặc định SDA1 / SCL2, I2C_NUM_1, địa chỉ mặc định 0x3C |
 | Nguồn Bluetooth D1 Mini | Rail 3,3 V S3 → pad VCC trên D1 Mini đang dùng, GND chung; xem lưu ý bản board trong tài liệu Bluetooth |
 | OLED phụ / TFT | SSD1306 128×32 (tùy chọn, mặc định tắt) / ST7789 240×240 |
 | TFT CS/DC/RST/MOSI/SCLK/BL | 46 / 3 / 8 / 18 / 17 / 9 |
 | TTP223 I/O / VCC / GND | GPIO tùy chọn qua Kconfig (đề xuất GPIO20) / 3,3 V / GND; chỉ khởi tạo khi bật tính năng |
+
+VL53L0X được đọc trong task nền tần suất thấp. Dashboard **Chuyển động → Cảm biến khoảng cách & an toàn** chọn một trong hai cách lắp: hướng về trước để chặn lệnh tiến khi có vật cản, hoặc chĩa xuống để chặn chuyển động ra mép sau khi hiệu chuẩn mặt bàn. Bảo vệ mặc định tắt. Hướng dẫn cấu hình, hành vi API/MCP và giới hạn của một cảm biến: [VL53L0X và điều hướng an toàn](docs/features/distance-safety/README.md).
 
 > Module microSD mini mới nối CS48, MOSI38, CLK39, MISO40, VCC3,3 V và GND chung. GPIO48 được dành cho SD CS nên LED tích hợp không dùng; firmware cũng không dùng các nút âm lượng vật lý, có thể chỉnh âm lượng qua dashboard. Không dùng GPIO35–37 cho SD vì cấu hình hiện tại bật Octal PSRAM và các chân này dành cho bộ nhớ. Module microSD đời trước dùng map MISO39 và từng được thử với VCC5 V; không áp dụng pin map hoặc mức nguồn của module cũ cho module mini mới.
 
@@ -146,7 +149,7 @@ OLED dùng I²C 100 kHz và kiểm tra ACK tại địa chỉ đã cấu hình t
 
 ## Điều khiển và web API
 
-Khi Wi-Fi kết nối, địa chỉ IP hiện trên TFT và HTTP server chạy cổng 80. Trang `/` là dashboard responsive gồm bốn hướng Forward/Backward/Left/Right, Stop, lựa chọn đảo chiều từng motor, chat qua hàng đợi MCP, cấu hình TFT và nhóm điều khiển OLED. LED Control được cố ý loại khỏi UI theo yêu cầu. Forward/Backward chạy hai motor cùng chiều logic; Left/Right quay tại chỗ bằng hai motor ngược chiều logic. L298N không có điều tốc PWM trong triển khai này: hai chân EN của mạch phải được enable/jumper. Hết thời gian lệnh, timer tự đưa cả bốn chân IN về mức thấp; Stop cũng tắt ngay.
+Khi Wi-Fi kết nối, địa chỉ IP hiện trên TFT và HTTP server chạy cổng 80. Trang `/` là dashboard responsive gồm bốn hướng Forward/Backward/Left/Right, Stop, lựa chọn đảo chiều từng motor, chat qua hàng đợi MCP, cấu hình TFT và nhóm điều khiển OLED. LED Control được cố ý loại khỏi UI theo yêu cầu. Forward/Backward chạy hai motor cùng chiều logic; Left/Right quay tại chỗ bằng hai motor ngược chiều logic. Hai chân EN của L298N phải được enable/jumper. Lái thường dùng mức bật/tắt; PWM tần số cao chỉ được khởi tạo khi cần bù tốc độ hoặc chạy Tự khám phá chậm. Hết thời gian lệnh, timer tự đưa cả bốn chân IN về mức thấp; Stop cũng tắt ngay.
 
 Tên trường `steps` được giữ để tương thích API cũ nhưng **không phải số bước motor**. Thời gian chạy xấp xỉ `abs(steps) × delay_ms` mili-giây; `delay_ms` là mili-giây mỗi đơn vị, không phải tốc độ quay. Giới hạn `steps` là 1..30000 với lệnh mới, `delay_ms` là 1..100; mỗi lệnh bị giới hạn tối đa 10 giây để an toàn. Trước khi thử trên sàn, nâng robot khỏi mặt đất và dùng thời gian ngắn (ví dụ 200 đơn vị × 1 ms).
 

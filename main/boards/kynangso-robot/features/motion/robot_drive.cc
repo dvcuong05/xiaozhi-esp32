@@ -14,10 +14,10 @@ constexpr char kTag[] = "RobotDrive";
 // The TFT backlight owns low-speed timer 0/channel 0.
 constexpr ledc_mode_t kMotorMode = LEDC_LOW_SPEED_MODE;
 constexpr ledc_timer_t kMotorTimer = LEDC_TIMER_2;
-constexpr ledc_channel_t kMotorChannels[] = {
-    LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6, LEDC_CHANNEL_7};
+constexpr ledc_channel_t kMotorChannels[] = {LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6,
+                                             LEDC_CHANNEL_7};
 
-}
+}  // namespace
 
 RobotDrive::RobotDrive(gpio_num_t left_a, gpio_num_t left_b, gpio_num_t right_a, gpio_num_t right_b)
     : left_a_(left_a), left_b_(left_b), right_a_(right_a), right_b_(right_b) {
@@ -110,7 +110,7 @@ bool RobotDrive::InitPwmLocked() {
     return true;
 }
 
-void RobotDrive::SetOutputsLocked(int left, int right) {
+void RobotDrive::SetOutputsLocked(int left, int right, int power_override) {
     if (inhibited_.load())
         left = right = 0;
     if (left_inverted_)
@@ -120,8 +120,16 @@ void RobotDrive::SetOutputsLocked(int left, int right) {
     if (swap_channels_)
         std::swap(left, right);
     if (pwm_ready_) {
-        const uint32_t left_duty = (swap_channels_ ? right_power_ : left_power_) * 256 / 100;
-        const uint32_t right_duty = (swap_channels_ ? left_power_ : right_power_) * 256 / 100;
+        const int configured_left_power = swap_channels_ ? right_power_ : left_power_;
+        const int configured_right_power = swap_channels_ ? left_power_ : right_power_;
+        const uint32_t left_power = power_override >= 0
+                                        ? power_override * configured_left_power / 100
+                                        : configured_left_power;
+        const uint32_t right_power = power_override >= 0
+                                         ? power_override * configured_right_power / 100
+                                         : configured_right_power;
+        const uint32_t left_duty = left_power * 256 / 100;
+        const uint32_t right_duty = right_power * 256 / 100;
         const uint32_t duty[] = {left > 0 ? left_duty : 0, left < 0 ? left_duty : 0,
                                  right > 0 ? right_duty : 0, right < 0 ? right_duty : 0};
         // The drive mutex serializes these channels. Clearing inactive outputs
@@ -167,6 +175,30 @@ bool RobotDrive::Move(Direction direction, int steps, int delay_ms) {
     return MoveWheels(left, right, steps, delay_ms);
 }
 
+bool RobotDrive::MoveSlow(Direction direction, int duration_ms, int power_percent) {
+    if (duration_ms < 60 || duration_ms > 500 || power_percent < 15 || power_percent > 50)
+        return false;
+    int left = 0;
+    int right = 0;
+    switch (direction) {
+        case Direction::Forward:
+            left = right = 1;
+            break;
+        case Direction::Backward:
+            left = right = -1;
+            break;
+        case Direction::Left:
+            left = -1;
+            right = 1;
+            break;
+        case Direction::Right:
+            left = 1;
+            right = -1;
+            break;
+    }
+    return MoveWheels(left, right, duration_ms, 1, power_percent);
+}
+
 bool RobotDrive::DriveJoystick(int x, int y, int& turn) {
     // The current H-bridge interface uses fixed power. With a diagonal input
     // the inner wheel stops while the outer wheel keeps moving.
@@ -187,16 +219,25 @@ bool RobotDrive::DriveJoystick(int x, int y, int& turn) {
                      : MoveWheels(0, direction, kJoystickLeaseMs, 1);
 }
 
-bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms) {
-    if (inhibited_.load())
+bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int power_override) {
+    if (inhibited_.load() || !MotionAllowed(left, right))
         return false;
     if (steps <= 0 || steps > kMaxSteps || delay_ms < 0 || delay_ms > kMaxDelayMs ||
         mutex_ == nullptr || stop_timer_ == nullptr) {
         return false;
     }
     xSemaphoreTake(mutex_, portMAX_DELAY);
-    if (inhibited_.load()) {
+    if (inhibited_.load() || !MotionAllowed(left, right)) {
         xSemaphoreGive(mutex_);
+        return false;
+    }
+    if (power_override >= 0 && (power_override < 15 || power_override > 100)) {
+        xSemaphoreGive(mutex_);
+        return false;
+    }
+    if (power_override >= 0 && !pwm_ready_ && !InitPwmLocked()) {
+        xSemaphoreGive(mutex_);
+        ESP_LOGE(kTag, "Cannot initialize PWM for low-speed exploration");
         return false;
     }
     int effective_delay = delay_ms == 0 ? delay_ms_ : delay_ms;
@@ -221,10 +262,13 @@ bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms) {
     esp_err_t result = esp_timer_start_once(stop_timer_, duration_us);
     if (result == ESP_OK) {
         deadline_us_ = esp_timer_get_time() + duration_us;
-        SetOutputsLocked(left, right);
+        SetOutputsLocked(left, right, power_override);
+        active_left_ = left;
+        active_right_ = right;
         running_ = true;
     } else {
         SetOutputsLocked(0, 0);
+        active_left_ = active_right_ = 0;
         running_ = false;
         ESP_LOGE(kTag, "Cannot start motor timeout: %s", esp_err_to_name(result));
     }
@@ -244,6 +288,8 @@ bool RobotDrive::Step(int steps, int delay_ms) {
 
 bool RobotDrive::StartRoutine(Routine routine) {
     if (inhibited_.load())
+        return false;
+    if (routine == Routine::Explore && !CanExplore())
         return false;
     if (mutex_ == nullptr || stop_timer_ == nullptr) {
         return false;
@@ -281,6 +327,10 @@ void RobotDrive::RoutineTask(void* context) {
 }
 
 void RobotDrive::RunRoutine(Routine routine) {
+    if (routine == Routine::Explore) {
+        RunExploration();
+        return;
+    }
     struct Segment {
         Direction direction;
         int duration_ms;
@@ -332,6 +382,87 @@ void RobotDrive::RunRoutine(Routine routine) {
     }
 }
 
+void RobotDrive::RunExploration() {
+    int turn_direction = 0;
+    int repeated_edges = 0;
+    int repeated_obstacles = 0;
+    int invalid_edge_waits = 0;
+    bool turn_after_hazard = false;
+    while (!routine_cancel_.load()) {
+        const SafetySnapshot safety = GetDistanceSafety();
+        const bool backing_from_edge = safety.desk_mode && safety.calibrated && safety.table_edge;
+        const bool awaiting_edge_confirmation =
+            safety.desk_mode && safety.calibrated && !safety.reading_valid && !safety.table_edge;
+        if (!safety.enabled || safety.calibrating || !safety.sensor_ready ||
+            (!safety.reading_valid && !backing_from_edge && !awaiting_edge_confirmation) ||
+            (safety.desk_mode && !safety.calibrated)) {
+            ESP_LOGW(kTag, "Exploration stopped because distance safety is unavailable");
+            break;
+        }
+        if (awaiting_edge_confirmation) {
+            // Give the sensor one more sample to confirm a possible desk edge.
+            if (++invalid_edge_waits > 3) {
+                ESP_LOGW(kTag, "Exploration stopped because the desk sensor stopped reporting");
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(120));
+            continue;
+        }
+        invalid_edge_waits = 0;
+
+        Direction direction = Direction::Forward;
+        int duration_ms = 160;
+        LightCue cue = LightCue::Forward;
+        if (safety.table_edge) {
+            if (++repeated_edges > 5) {
+                ESP_LOGW(kTag, "Exploration stopped after repeated table-edge readings");
+                break;
+            }
+            direction = Direction::Backward;
+            duration_ms = 220;
+            cue = LightCue::Backward;
+            turn_after_hazard = true;
+        } else if (safety.obstacle) {
+            if (++repeated_obstacles > 8) {
+                ESP_LOGW(kTag, "Exploration stopped because the path remains blocked");
+                break;
+            }
+            direction = Direction::Backward;
+            duration_ms = 180;
+            cue = LightCue::Backward;
+            turn_after_hazard = true;
+        } else if (turn_after_hazard) {
+            direction = turn_direction == 0 ? Direction::Left : Direction::Right;
+            turn_direction ^= 1;
+            duration_ms = 240;
+            cue = direction == Direction::Left ? LightCue::Left : LightCue::Right;
+            turn_after_hazard = false;
+        } else {
+            repeated_edges = 0;
+            repeated_obstacles = 0;
+        }
+
+        if (!MoveSlow(direction, duration_ms, 25)) {
+            if (routine_cancel_.load())
+                break;
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
+        routine_light_.store(cue);
+        int elapsed_ms = 0;
+        while (elapsed_ms < duration_ms && !routine_cancel_.load()) {
+            const int wait_ms = std::min(20, duration_ms - elapsed_ms);
+            vTaskDelay(pdMS_TO_TICKS(wait_ms));
+            elapsed_ms += wait_ms;
+        }
+        StopMotion();
+        routine_light_.store(LightCue::Pause);
+        const int pause_ms = safety.table_edge ? 260 : (safety.obstacle ? 320 : 180);
+        for (int elapsed = 0; elapsed < pause_ms && !routine_cancel_.load(); elapsed += 20)
+            vTaskDelay(pdMS_TO_TICKS(20));
+    }
+}
+
 void RobotDrive::Stop() {
     routine_cancel_.store(true);
     StopMotion();
@@ -357,6 +488,7 @@ void RobotDrive::StopMotion() {
     if (stop_timer_ != nullptr)
         esp_timer_stop(stop_timer_);
     SetOutputsLocked(0, 0);
+    active_left_ = active_right_ = 0;
     running_ = false;
     deadline_us_ = 0;
     xSemaphoreGive(mutex_);
@@ -368,10 +500,76 @@ void RobotDrive::StopTimer(void* context) {
     // A callback queued for an old command must not stop a newer move.
     if (drive->running_ && esp_timer_get_time() >= drive->deadline_us_) {
         drive->SetOutputsLocked(0, 0);
+        drive->active_left_ = drive->active_right_ = 0;
         drive->running_ = false;
         drive->deadline_us_ = 0;
     }
     xSemaphoreGive(drive->mutex_);
+}
+
+bool RobotDrive::MotionAllowed(int left, int right) const {
+    if (!safety_enabled_.load() || (left == 0 && right == 0))
+        return true;
+    if (safety_calibrating_.load())
+        return false;
+    // When the sensor is unavailable or reports a hazard, allow reverse-only
+    // movement as an escape path. Any wheel moving forward remains inhibited.
+    if (left <= 0 && right <= 0)
+        return true;
+    if (!safety_sensor_ready_.load() || !safety_reading_valid_.load() ||
+        (safety_desk_mode_.load() && !safety_calibrated_.load()) ||
+        (safety_desk_mode_.load() && safety_table_edge_.load()) || safety_obstacle_.load())
+        return false;
+    return true;
+}
+
+void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
+    safety_enabled_.store(status.enabled);
+    safety_sensor_ready_.store(status.sensor_ready);
+    safety_reading_valid_.store(status.reading_valid);
+    safety_obstacle_.store(status.obstacle);
+    safety_table_edge_.store(status.table_edge);
+    safety_desk_mode_.store(status.desk_mode);
+    safety_calibrated_.store(status.calibrated);
+    safety_calibrating_.store(status.calibrating);
+    safety_range_mm_.store(status.range_mm);
+
+    if (mutex_ == nullptr)
+        return;
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    if ((running_ || emotion_active_) && !MotionAllowed(active_left_, active_right_)) {
+        if (stop_timer_ != nullptr)
+            esp_timer_stop(stop_timer_);
+        if (emotion_active_)
+            CancelEmotionLocked();
+        else {
+            SetOutputsLocked(0, 0);
+            active_left_ = active_right_ = 0;
+            running_ = false;
+            deadline_us_ = 0;
+        }
+    }
+    xSemaphoreGive(mutex_);
+}
+
+RobotDrive::SafetySnapshot RobotDrive::GetDistanceSafety() const {
+    SafetySnapshot status;
+    status.enabled = safety_enabled_.load();
+    status.sensor_ready = safety_sensor_ready_.load();
+    status.reading_valid = safety_reading_valid_.load();
+    status.obstacle = safety_obstacle_.load();
+    status.table_edge = safety_table_edge_.load();
+    status.desk_mode = safety_desk_mode_.load();
+    status.calibrated = safety_calibrated_.load();
+    status.calibrating = safety_calibrating_.load();
+    status.range_mm = safety_range_mm_.load();
+    return status;
+}
+
+bool RobotDrive::CanExplore() const {
+    const auto status = GetDistanceSafety();
+    return status.enabled && status.sensor_ready && status.reading_valid &&
+           (!status.desk_mode || status.calibrated) && !status.calibrating;
 }
 
 void RobotDrive::SetSpeed(int delay_ms) {
@@ -414,6 +612,7 @@ void RobotDrive::CancelEmotionLocked() {
         esp_timer_stop(emotion_timer_);
     if (emotion_active_)
         SetOutputsLocked(0, 0);
+    active_left_ = active_right_ = 0;
     emotion_active_ = false;
 }
 
@@ -492,7 +691,15 @@ void RobotDrive::EmotionTimer(void* context) {
             const int phase = drive->emotion_phase_++;
             const auto& pulse = patterns[drive->emotion_preset_][phase / 2];
             const bool moving = phase % 2 == 0;
-            drive->SetOutputsLocked(moving ? pulse[0] : 0, moving ? pulse[1] : 0);
+            const int left = moving ? pulse[0] : 0;
+            const int right = moving ? pulse[1] : 0;
+            if (moving && !drive->MotionAllowed(left, right)) {
+                drive->CancelEmotionLocked();
+            } else {
+                drive->SetOutputsLocked(left, right);
+                drive->active_left_ = left;
+                drive->active_right_ = right;
+            }
             drive->emotion_deadline_ =
                 now + (moving ? 80 + drive->emotion_intensity_ * 2 : 100) * 1000;
         }

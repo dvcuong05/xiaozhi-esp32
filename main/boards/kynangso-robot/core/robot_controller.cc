@@ -3,18 +3,18 @@
 #include "application.h"
 #include "assets/lang_config.h"
 #include "board.h"
-#include "settings.h"
 #include "display/oled/secondary_display.h"
 #include "display/tft/kynangso_robot_display.h"
 #include "features/storage/sd_storage.h"
+#include "settings.h"
 
 #include <esp_log.h>
 #include <esp_random.h>
 #include <cJSON.h>
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstring>
-#include <cctype>
 #include <iterator>
 #include <utility>
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
@@ -38,13 +38,13 @@ constexpr WakeWordProfile kWakeWordProfiles[] = {
 };
 
 std::string NormalizeWakeWordName(std::string value) {
-    value.erase(std::remove_if(value.begin(), value.end(), [](unsigned char ch) {
+    value.erase(std::remove_if(value.begin(), value.end(),
+                               [](unsigned char ch) {
                     return std::isspace(ch) || ch == ',' || ch == '-' || ch == '_';
                 }),
                 value.end());
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
-        return static_cast<char>(std::tolower(ch));
-    });
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
     return value;
 }
 
@@ -71,16 +71,18 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                                  std::function<void(int)> apply_tft_rotation, SdStorage& storage)
     : settings_(settings),
       drive_(drive),
+      distance_safety_(settings, drive),
       secondary_(secondary),
       display_(display),
       storage_(storage),
       apply_tft_rotation_(std::move(apply_tft_rotation)) {
+    if (!distance_safety_.Start())
+        ESP_LOGW(kTag, "VL53L0X monitoring task could not be started");
     auto& audio_service = Application::GetInstance().GetAudioService();
     audio_service.SetWakeWordAllowed(WakeWordEnabled());
     const auto selected_wake_word = WakeWordModel();
     if (!audio_service.SetPreferredWakeWordModel(selected_wake_word)) {
-        ESP_LOGW(kTag, "Wake word '%s' will be selected after reboot",
-                 selected_wake_word.c_str());
+        ESP_LOGW(kTag, "Wake word '%s' will be selected after reboot", selected_wake_word.c_str());
     }
     face_themes_ = std::make_unique<FaceThemeService>(
         settings_, storage_, [alive = face_theme_alive_, view = &display_](const FaceTheme& theme) {
@@ -418,7 +420,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     const auto config = settings_.LoadMotor();
     if (!drive_.SetCalibration(config.left_inverted, config.right_inverted, config.left_power,
                                config.right_power, config.swap_motor_channels)) {
-        drive_.SetCalibration(config.left_inverted, config.right_inverted, 100, 100, config.swap_motor_channels);
+        drive_.SetCalibration(config.left_inverted, config.right_inverted, 100, 100,
+                              config.swap_motor_channels);
     }
     drive_.SetSpeed(config.delay_ms);
     const auto face = settings_.LoadFace();
@@ -450,8 +453,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                 preset = 7;
             drive_.PlayEmotion(preset);
             if (preset != 0 || name == "happy" || name == "love") {
-                edison_.Play(preset == 4 || preset == 5 || preset == 6
-                                 ? RobotEdison::Effect::Cool
+                edison_.Play(preset == 4 || preset == 5 || preset == 6 ? RobotEdison::Effect::Cool
                                  : preset == 2 ? RobotEdison::Effect::Warm
                                                : RobotEdison::Effect::Celebrate);
             }
@@ -520,7 +522,8 @@ bool RobotController::ConfigureInfoShuttle(const InfoShuttleConfig& config) {
     std::lock_guard<std::mutex> lock(config_mutex_);
     if (settings_.SaveInfoShuttle(config) != ESP_OK)
         return false;
-    Application::GetInstance().Schedule([this, config]() { display_.ConfigureInfoShuttle(config); });
+    Application::GetInstance().Schedule(
+        [this, config]() { display_.ConfigureInfoShuttle(config); });
     return true;
 }
 
@@ -543,7 +546,8 @@ std::string RobotController::ArrivalPlan(const cJSON* command) {
     if (!cJSON_IsString(op) || std::strcmp(op->valuestring, "arrival_preview") != 0)
         return result;
 
-    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()), cJSON_Delete);
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()),
+                                                           cJSON_Delete);
     if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "ok")))
         return result;
     UpcomingScheduleList view;
@@ -560,7 +564,9 @@ std::string RobotController::ArrivalPlan(const cJSON* command) {
         if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(item, "past")))
             title += " · Đã qua";
         view.events.push_back({date.substr(8, 2) + "/" + date.substr(5, 2),
-                               std::string(local + 11, 5), std::move(title), {}});
+                               std::string(local + 11, 5),
+                               std::move(title),
+                               {}});
     }
     display_.StartDailyBriefing(std::move(view), true);
     return result;
@@ -570,17 +576,18 @@ std::string RobotController::FocusNote(const cJSON* command, bool show_on_tft) {
     auto result = time_service_->Command(command);
     if (!show_on_tft)
         return result;
-    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()), cJSON_Delete);
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> parsed(cJSON_Parse(result.c_str()),
+                                                           cJSON_Delete);
     if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "ok")))
         return result;
     UpcomingScheduleList view;
     view.clock_ready = true;
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "active"))) {
-        for (const auto& field : {std::pair{"next_step", "Bước tiếp theo"},
-                                  std::pair{"progress", "Đã làm đến đâu"},
+        for (const auto& field :
+             {std::pair{"next_step", "Bước tiếp theo"}, std::pair{"progress", "Đã làm đến đâu"},
                                   std::pair{"title", "Tên việc"}}) {
-            const char* value = cJSON_GetStringValue(
-                cJSON_GetObjectItemCaseSensitive(parsed.get(), field.first));
+            const char* value =
+                cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(parsed.get(), field.first));
             if (value && value[0])
                 view.events.push_back({{}, field.second, value, {}});
         }
@@ -669,9 +676,8 @@ void RobotController::ShowLunarCalendarResult(int solar_day, int solar_month, in
 
 bool RobotController::ShowNews(std::string headline, std::string source) {
     const auto has_control = [](const std::string& text) {
-        return std::any_of(text.begin(), text.end(), [](unsigned char value) {
-            return value < 0x20 || value == 0x7f;
-        });
+        return std::any_of(text.begin(), text.end(),
+                           [](unsigned char value) { return value < 0x20 || value == 0x7f; });
     };
     if (headline.empty() || headline.size() > 160 || source.empty() || source.size() > 48 ||
         has_control(headline) || has_control(source))
@@ -695,8 +701,7 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
         const auto& tile = bulletin.tiles[i];
         if ((tile.category != "agriculture" && tile.category != "gold_silver" &&
              tile.category != "fuel" && tile.category != "fx") ||
-            tile.updated_at.size() > 32 ||
-            tile.row_count > tile.rows.size())
+            tile.updated_at.size() > 32 || tile.row_count > tile.rows.size())
             return false;
         for (size_t previous = 0; previous < i; ++previous) {
             if (bulletin.tiles[previous].category == tile.category)
@@ -704,9 +709,8 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
         }
         const auto valid_text = [](const std::string& value, size_t max_bytes) {
             return value.size() <= max_bytes &&
-                   std::none_of(value.begin(), value.end(), [](unsigned char byte) {
-                       return byte < 0x20 || byte == 0x7f;
-                   });
+                   std::none_of(value.begin(), value.end(),
+                                [](unsigned char byte) { return byte < 0x20 || byte == 0x7f; });
         };
         if (!valid_text(tile.updated_at, 32))
             return false;
@@ -714,14 +718,12 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
             return false;
         for (size_t row = 0; row < tile.row_count; ++row) {
             if (tile.rows[row].label.empty() || tile.rows[row].value.empty() ||
-                !valid_text(tile.rows[row].label, 48) ||
-                !valid_text(tile.rows[row].value, 40))
+                !valid_text(tile.rows[row].label, 48) || !valid_text(tile.rows[row].value, 40))
                 return false;
         }
     }
 
-    Application::GetInstance().Schedule(
-        [this, bulletin = std::move(bulletin)]() mutable {
+    Application::GetInstance().Schedule([this, bulletin = std::move(bulletin)]() mutable {
             display_.ShowMarketBulletin(std::move(bulletin));
         });
     return true;
@@ -730,17 +732,14 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
 bool RobotController::ShowLotteryResult(std::string outcome, std::string title,
                                         std::string detail) {
     const auto has_control = [](const std::string& text) {
-        return std::any_of(text.begin(), text.end(), [](unsigned char value) {
-            return value < 0x20 || value == 0x7f;
-        });
+        return std::any_of(text.begin(), text.end(),
+                           [](unsigned char value) { return value < 0x20 || value == 0x7f; });
     };
-    if ((outcome != "win" && outcome != "no_win" && outcome != "results") ||
-        title.empty() || title.size() > 72 || detail.size() > 128 ||
-        has_control(title) || has_control(detail))
+    if ((outcome != "win" && outcome != "no_win" && outcome != "results") || title.empty() ||
+        title.size() > 72 || detail.size() > 128 || has_control(title) || has_control(detail))
         return false;
 
-    const char* emotion =
-        outcome == "win" ? "happy" : outcome == "no_win" ? "sad" : "neutral";
+    const char* emotion = outcome == "win" ? "happy" : outcome == "no_win" ? "sad" : "neutral";
     const std::string tft_message = title + "\n" + detail;
     const std::string oled_message = title + " · " + detail;
     Application::GetInstance().Schedule([this, emotion, tft_message, oled_message]() {
@@ -757,9 +756,8 @@ bool RobotController::ShowLotteryDraw(kynangso::LotteryDraw draw) {
         draw.status_text.size() > 48 || draw.number_count > draw.numbers.size())
         return false;
     const auto has_control = [](const std::string& text) {
-        return std::any_of(text.begin(), text.end(), [](unsigned char value) {
-            return value < 0x20 || value == 0x7f;
-        });
+        return std::any_of(text.begin(), text.end(),
+                           [](unsigned char value) { return value < 0x20 || value == 0x7f; });
     };
     if (has_control(draw.title) || has_control(draw.subtitle) || has_control(draw.status_text))
         return false;
@@ -827,9 +825,8 @@ bool RobotController::StartNameWheel(std::vector<std::string> names, std::string
         return false;
     for (const auto& name : names) {
         if (name.empty() || name.size() > 48 ||
-            std::any_of(name.begin(), name.end(), [](unsigned char value) {
-                return value < 0x20 || value == 0x7F;
-            }))
+            std::any_of(name.begin(), name.end(),
+                        [](unsigned char value) { return value < 0x20 || value == 0x7F; }))
             return false;
     }
     if (!display_.CanStartNameWheel())
@@ -861,6 +858,16 @@ bool RobotController::PreviewEmotion(int preset) {
 }
 
 MotorConfig RobotController::GetMotorConfig() const { return settings_.LoadMotor(); }
+
+DistanceSensorStatus RobotController::GetDistanceSensorStatus() const {
+    return distance_safety_.GetStatus();
+}
+
+bool RobotController::ConfigureDistanceSafety(const DistanceSafetyConfig& config) {
+    return distance_safety_.Configure(config);
+}
+
+bool RobotController::CalibrateDeskSurface() { return distance_safety_.CalibrateDeskSurface(); }
 
 bool RobotController::ConfigureMotor(const MotorConfig& config) {
     std::lock_guard<std::mutex> lock(config_mutex_);
@@ -914,9 +921,15 @@ bool RobotController::StartRoutine(RobotDrive::Routine routine) {
 }
 bool RobotController::StartExploration() {
     StopScript();
-    if (drive_.IsRoutineRunning() || !display_.StartExploration())
+    if (drive_.IsRoutineRunning() || !distance_safety_.CanExplore())
         return false;
     drive_.Stop();
+    if (!display_.StartExploration())
+        return false;
+    if (!drive_.StartRoutine(RobotDrive::Routine::Explore)) {
+        display_.StopExploration();
+        return false;
+    }
     edison_.SetTurnSignal(0, 0);
     return true;
 }
@@ -989,8 +1002,7 @@ bool RobotController::ShowOledText(std::string text, int duration_ms, int speed)
         text.find('\0') != std::string::npos || duration_ms < 1000 || duration_ms > 30000 ||
         !OledDisplayController::IsValidSpeed(speed) || !secondary_.IsAvailable())
         return false;
-    Application::GetInstance().Schedule(
-        [this, text = std::move(text), duration_ms, speed]() {
+    Application::GetInstance().Schedule([this, text = std::move(text), duration_ms, speed]() {
             secondary_.ShowText(text, duration_ms, speed);
         });
     return true;
@@ -1074,8 +1086,8 @@ std::string RobotController::WakeWordModel() const {
 #ifndef CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD
 #define CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD "wn9_hilili_tts"
 #endif
-    const auto configured = Settings("robot_voice").GetString(
-        "wake_model", CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
+    const auto configured =
+        Settings("robot_voice").GetString("wake_model", CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
     const auto* profile = FindWakeWordProfile(configured);
     return profile == nullptr ? "wn9_hilili_tts" : profile->model;
 }
@@ -1126,7 +1138,8 @@ std::expected<std::string, std::string> RobotController::ConsumeWebPrompt() {
     if (prompt)
         *prompt = (ConversationLanguage() == "en"
                        ? "Default to English unless the user requests another language.\n"
-                       : "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n") + *prompt;
+                       : "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n") +
+                  *prompt;
     return prompt;
 }
 

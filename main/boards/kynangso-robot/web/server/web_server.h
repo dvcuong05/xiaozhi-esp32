@@ -60,6 +60,7 @@ private:
     static esp_err_t ApiMotionStatusHandler(httpd_req_t* req);
     static esp_err_t ApiExtensionsHandler(httpd_req_t* req);
     static esp_err_t ApiConfigHandler(httpd_req_t* req);
+    static esp_err_t ApiDistanceHandler(httpd_req_t* req);
     static esp_err_t ApiOledConfigHandler(httpd_req_t* req);
     static esp_err_t ApiOledTestHandler(httpd_req_t* req);
     static esp_err_t ApiOledMessageHandler(httpd_req_t* req);

@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 05/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 06/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -147,17 +147,15 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 🛠️ Phần cứng và tích hợp tại nhà
 
-Các mục này chỉ chuyển sang implementation sau khi có đúng module, pin, driver,
-nguồn cấp và cách điều khiển để kiểm tra trên robot.
+Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc hoàn thiện ở giai
+đoạn sau; implementation đã có được ghi ở phần **Hoàn thành**.
 
-- [ ] **Tránh vật cản VL53L1X**: module hiện chưa lắp. Xác nhận giao tiếp, vị trí,
-  ngưỡng khoảng cách và phản ứng an toàn; lỗi hoặc dữ liệu cũ phải dừng chuyển
-  động thay vì tiếp tục routine.
-- [ ] **Tự khám phá có di chuyển**: đã có bản mô phỏng dò tìm bằng mắt và đèn,
-  bánh xe đứng yên. Sau khi lắp và nghiệm thu cảm biến vật cản và mép bàn,
-  thêm di chuyển chậm trong phạm vi có giám sát. Dừng khi mất dữ liệu cảm biến,
-  hết giới hạn thời gian hoặc người dùng bấm Dừng.
-- [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick và dừng. Kiểm tra trên robot thật, sau đó tích hợp tín hiệu vật cản và pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
+- [ ] **VL53L0X và điều hướng an toàn · nghiệm thu phần cứng**: firmware đã có
+  đo khoảng cách, interlock fail-closed, chọn hướng vật cản/mặt bàn và hiệu chuẩn.
+  Cần kiểm tra trên board thật sau build: I²C SDA42/SCL41, độ ổn định số đo,
+  dừng bánh khi có vật cản hoặc mất mẫu, rồi mới thử mép bàn với robot được giữ
+  an toàn. Một cảm biến chỉ giám sát được hướng nó đang chĩa tới.
+- [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick, dừng và nhịp tự khám phá (tiến/lùi/rẽ). Kiểm tra trên robot thật; có thể bổ sung cảnh báo pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
 - [ ] **Điều khiển hồng ngoại**: xác nhận module phát; nếu cần học remote thì
   chọn thêm module thu. Bắt đầu với tập lệnh và model TV/điều hòa cụ thể.
 - [ ] **Camera giao thông TP.HCM và camera IP gia đình**: hai use case riêng;
@@ -201,6 +199,15 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   registry nhiều thiết bị; cập nhật firmware có kiểm tra tương thích, SHA-256
   và rollback của bootloader. [Device Bridge](features/device-bridge/README.md) ·
   [OTA](features/firmware-ota/README.md)
+
+### 🤖 Chuyển động và cảm biến
+
+- **VL53L0X và Tự khám phá** — task cảm biến riêng, lọc số đo, cấu hình lưu NVS,
+  interlock dùng chung cho lái tay/joystick/routine và truy vấn qua
+  `self.robot.get_status`. `self.robot.be_lively(mode=explore)` chỉ chạy chậm
+  khi bảo vệ bật và số đo còn mới; chế độ nhìn xuống yêu cầu hiệu chuẩn. Chưa
+  xác minh vật lý trên robot sau thay đổi này.
+  [Cấu hình và giới hạn](features/distance-safety/README.md)
 
 ### 🎨 Màn hình và biểu cảm
 

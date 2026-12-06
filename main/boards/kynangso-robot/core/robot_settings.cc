@@ -85,9 +85,9 @@ esp_err_t RobotSettings::SaveExtensions(const ExtensionConfig& config) {
 
 bool RobotSettings::ValidateMotor(const MotorConfig& config) {
     return config.steps >= 1 && config.steps <= RobotDrive::kMaxSteps &&
-           config.delay_ms >= RobotDrive::kMinDelayMs && config.delay_ms <= RobotDrive::kMaxDelayMs &&
-           config.left_power >= 0 && config.left_power <= 100 &&
-           config.right_power >= 0 && config.right_power <= 100;
+           config.delay_ms >= RobotDrive::kMinDelayMs &&
+           config.delay_ms <= RobotDrive::kMaxDelayMs && config.left_power >= 0 &&
+           config.left_power <= 100 && config.right_power >= 0 && config.right_power <= 100;
 }
 
 MotorConfig RobotSettings::LoadMotor() const {
@@ -130,6 +130,49 @@ esp_err_t RobotSettings::SaveMotor(const MotorConfig& config) {
             error = nvs_set_i32(handle, "left_power", config.left_power);
         if (error == ESP_OK)
             error = nvs_set_i32(handle, "right_power", config.right_power);
+        return error;
+    });
+}
+
+bool RobotSettings::ValidateDistanceSafety(const DistanceSafetyConfig& config) {
+    return (config.mode == DistanceMountMode::Forward || config.mode == DistanceMountMode::Desk) &&
+           config.obstacle_threshold_mm >= 80 && config.obstacle_threshold_mm <= 1000 &&
+           config.edge_margin_mm >= 30 && config.edge_margin_mm <= 500 &&
+           config.desk_baseline_mm >= 0 && config.desk_baseline_mm <= 2000;
+}
+
+DistanceSafetyConfig RobotSettings::LoadDistanceSafety() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    DistanceSafetyConfig config;
+    NvsHandle handle("distance_safe", NVS_READONLY);
+    if (handle.error == ESP_OK) {
+        config.enabled = ReadBool(handle.value, "enabled", false);
+        uint8_t mode = static_cast<uint8_t>(config.mode);
+        if (nvs_get_u8(handle.value, "mode", &mode) == ESP_OK && mode <= 1)
+            config.mode = static_cast<DistanceMountMode>(mode);
+        nvs_get_i32(handle.value, "obstacle", &config.obstacle_threshold_mm);
+        nvs_get_i32(handle.value, "edge_gap", &config.edge_margin_mm);
+        nvs_get_i32(handle.value, "baseline", &config.desk_baseline_mm);
+    }
+    if (!ValidateDistanceSafety(config))
+        return DistanceSafetyConfig{};
+    return config;
+}
+
+esp_err_t RobotSettings::SaveDistanceSafety(const DistanceSafetyConfig& config) {
+    if (!ValidateDistanceSafety(config))
+        return ESP_ERR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return WriteNamespace("distance_safe", [&config](nvs_handle_t handle) {
+        esp_err_t error = nvs_set_u8(handle, "enabled", config.enabled);
+        if (error == ESP_OK)
+            error = nvs_set_u8(handle, "mode", static_cast<uint8_t>(config.mode));
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "obstacle", config.obstacle_threshold_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "edge_gap", config.edge_margin_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "baseline", config.desk_baseline_mm);
         return error;
     });
 }
@@ -208,8 +251,10 @@ OledConfig RobotSettings::LoadOled() const {
         config.font_size = 0;
     if (config.contrast < 0 || config.contrast > 255)
         config.contrast = 255;
-    if (config.sda < 0) config.sda = DefaultOled().sda;
-    if (config.scl < 0) config.scl = DefaultOled().scl;
+    if (config.sda < 0)
+        config.sda = DefaultOled().sda;
+    if (config.scl < 0)
+        config.scl = DefaultOled().scl;
     if (!ValidateOled(config)) {
         ESP_LOGW(kTag, "Invalid saved OLED configuration; using hardware defaults");
         return DefaultOled();

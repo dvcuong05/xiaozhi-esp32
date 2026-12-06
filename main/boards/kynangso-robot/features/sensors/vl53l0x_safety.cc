@@ -138,9 +138,8 @@ bool Vl53l0xSafety::ReadRange(int* range_mm, bool* communication_error) {
         if (communication_error != nullptr)
             *communication_error = error == VL53L0X_ERROR_CONTROL_INTERFACE;
         const int64_t now_us = esp_timer_get_time();
-        if (!ranging_error_active_ ||
-            now_us - last_ranging_error_log_us_ >=
-                static_cast<int64_t>(kRangingErrorLogIntervalMs) * 1000) {
+        if (!ranging_error_active_ || now_us - last_ranging_error_log_us_ >=
+                                          static_cast<int64_t>(kRangingErrorLogIntervalMs) * 1000) {
             char message[VL53L0X_MAX_STRING_LENGTH] = {};
             VL53L0X_GetPalErrorString(error, message);
             ESP_LOGW(kTag, "Single ranging measurement failed (%d): %s", error, message);
@@ -336,6 +335,12 @@ void Vl53l0xSafety::PublishDriveSafety() {
             config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
         safety.calibrating = calibration_running_;
         safety.range_mm = range_mm_;
+        safety.explore_speed_mm_s = config_.explore_speed_mm_s;
+        safety.edge_retreat_min_mm = config_.edge_retreat_min_mm;
+        safety.edge_retreat_max_mm = config_.edge_retreat_max_mm;
+        safety.edge_clearance_ms = config_.edge_clearance_ms;
+        safety.wheel_track_mm = config_.wheel_track_mm;
+        safety.edge_turn_angle_degrees = config_.edge_turn_angle_degrees;
     }
     drive_.SetDistanceSafety(safety);
 }

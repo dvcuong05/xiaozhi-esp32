@@ -65,13 +65,13 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   trước, routine vẫn chạy cung quét để tránh vật cản. Công suất hành trình của
   tự khám phá là 85% (xung khởi động tối đa 90%) để robot di chuyển nhanh hơn.
 - Khi một mẫu hợp lệ vượt baseline mặt bàn cộng biên mép, interlock chặn tiến
-  ngay. Routine lùi thẳng tối thiểu 950 ms, có thể kéo dài từng đoạn ngắn tối đa
-  1.600 ms nếu mẫu hợp lệ vẫn xác nhận mép. Sau đó robot cần thêm 850 ms lùi
-  liên tục với số đo nền an toàn rồi mới quay đầu và tiếp tục tự khám phá. Tổng
-  thời gian lùi có thể tới 2.450 ms nếu mép chỉ được xác nhận muộn.
-  Góc quay tăng dần 1.600/2.000/2.400/2.800 ms, đổi bên trái/phải theo mỗi lần gặp
-  mép; bộ đếm chỉ được xóa sau 2,5 giây chạy an toàn liên tục. Sau 8 lần gặp mép
-  mà chưa có quãng chạy an toàn, routine dừng để tránh quay vòng vô hạn.
+  ngay. Routine lùi theo quãng tối thiểu/tối đa được cấu hình; mặc định là
+  180/300 mm. Sau quãng tối thiểu, nó tiếp tục lùi cho đến khi có số đo mặt bàn
+  ổn định trong 700 ms, nhưng tổng quãng lùi không vượt giới hạn tối đa. Sau đó
+  robot xoay tại chỗ theo góc mục tiêu mặc định 240° rồi tiếp tục tự khám phá.
+  Nếu gặp mép lặp lại, góc tăng 20° mỗi lần, tối đa 300°; hướng xoay luân phiên.
+  Bộ đếm chỉ được xóa sau 2,5 giây chạy an toàn liên tục. Sau 8 lần gặp mép mà
+  chưa có quãng chạy an toàn, routine dừng để tránh quay vòng vô hạn.
   Nếu không xác nhận được nền ổn định trong giới hạn này, motor dừng và robot
   chờ người dùng đổi hướng. Cảm biến nhìn xuống không giám sát mép bên/hậu trong
   lúc quay, nên chỉ chạy có giám sát trên mặt bàn đủ rộng. Nếu số đo mất/hết hạn
@@ -94,6 +94,27 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   lùi thẳng được phép; nếu cảm biến mặt bàn không có số đo hợp lệ, mọi lệnh bánh
   đều bị chặn cho tới khi có số đo mới. Ở chế độ cảm biến trước, lùi vẫn được
   phép để thoát khỏi vùng vật cản.
+- Các thông số lùi/xoay có thể tinh chỉnh trong webserver, tại **Chuyển động →
+  Cảm biến khoảng cách & an toàn → Tinh chỉnh an toàn · Tự khám phá**. Có thể đặt
+  tốc độ thực đo ở mức PWM 85%, khoảng cách hai bánh, quãng lùi tối thiểu/tối đa,
+  thời gian xác nhận mặt bàn và góc xoay. Dashboard hiển thị thời gian ước tính:
+  `lùi_ms = quãng_lùi_mm / tốc_độ_mm_s × 1000`; với kiểu xoay tại chỗ,
+  `xoay_ms ≈ góc_rad × khoảng_cách_hai_bánh_mm / (2 × tốc_độ_mm_s) × 1000`.
+  Bán kính quỹ đạo mỗi bánh khi pivot xấp xỉ nửa khoảng cách hai bánh. Cấu hình
+  được lưu trong NVS và áp dụng cho lần chạy kế tiếp.
+
+| Tùy chọn | Mặc định | Phạm vi |
+| --- | ---: | ---: |
+| Tốc độ bánh thực đo ở 85% PWM | 80 mm/s | 60–200 mm/s |
+| Khoảng cách tâm hai bánh | 100 mm | 60–180 mm |
+| Quãng lùi tối thiểu sau khi thấy mép | 180 mm | 80–300 mm |
+| Giới hạn lùi tối đa | 300 mm | Từ mức tối thiểu đến 350 mm |
+| Mặt bàn phải ổn định trước khi xoay | 700 ms | 300–1.000 ms |
+| Góc xoay mục tiêu | 240° | 120–270°; tăng dần tối đa 300° khi gặp mép lặp lại |
+
+Khoảng lùi tối đa phải đủ phần quãng bổ sung để xác nhận mặt bàn:
+`tối_đa - tối_thiểu ≥ tốc_độ × thời_gian_xác_nhận / 1000`. Dashboard báo trước
+nếu cấu hình không thỏa điều kiện này và không cho lưu.
 - Routine cần bảo vệ bật, cảm biến sẵn sàng và (ở chế độ mặt bàn) đã hiệu chuẩn;
   khi bắt đầu, nó chờ mẫu mới tối đa 2,5 giây trong khi motor đứng yên. Cảm biến
   chĩa xuống chỉ đo mặt bàn/mép, nên robot không thể dùng số đo đó để biết vật
@@ -132,8 +153,8 @@ tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `acti
   vừa bật bảo vệ; trong lúc chờ motor đứng yên. Nếu số đo mất trong lúc chạy,
   routine dừng bánh, chờ cảm biến hồi phục tối đa 3 giây rồi mới tiếp tục; nếu
   không có mẫu hợp lệ, routine thoát. Ở chế độ mặt bàn, robot lùi thẳng sau khi
-  mẫu hợp lệ xác nhận mép, chờ thêm 850 ms có số đo nền an toàn liên tục sau nhịp
-  lùi tối thiểu, rồi quay đầu và tiếp tục. Nếu cảm biến vẫn báo mép hoặc không
+  mẫu hợp lệ xác nhận mép, chờ đủ thời gian xác nhận mặt bàn an toàn trong giới
+  hạn quãng lùi đã cấu hình, rồi quay và tiếp tục. Nếu cảm biến vẫn báo mép hoặc không
   xác nhận được nền ổn định trong giới hạn lùi, robot dừng chờ người dùng đổi
   hướng, điều khiển tay hoặc kết thúc hành vi.
 - Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
@@ -168,7 +189,9 @@ chỉ bắt đầu khi cảm biến sẵn sàng và chế độ đang chọn là
 
 - `GET /api/distance`: trả cấu hình và trạng thái cảm biến.
 - `POST /api/distance`: lưu `enabled`, `mode` (`forward` hoặc `desk`),
-  `obstacle_threshold_mm`, `edge_margin_mm`.
+  `obstacle_threshold_mm`, `edge_margin_mm`, `explore_speed_mm_s`,
+  `edge_retreat_min_mm`, `edge_retreat_max_mm`, `edge_clearance_ms`,
+  `wheel_track_mm`, `edge_turn_angle_degrees`.
 - `POST /api/distance` với `{"action":"calibrate"}`: bắt đầu hiệu chuẩn mặt bàn.
 
 ## Giới hạn và bước thử an toàn
@@ -184,6 +207,11 @@ Trước khi chạy motor, kiểm tra dashboard báo cảm biến sẵn sàng v�
 khỏi mặt đất. Với chế độ mép bàn, hiệu chuẩn trên vùng phẳng, thử gần mép khi
 robot được giữ chắc và có người sẵn sàng dừng. Không để **Tự khám phá** chạy
 không giám sát.
+
+Robot không có encoder ở bánh xe nên tốc độ, quãng lùi và góc xoay là ước tính
+theo thời gian. Đo tốc độ thực tế trên mặt phẳng rộng với cùng cấu hình motor/
+trim đang dùng, nhập vào dashboard rồi tinh chỉnh dần. Kiểu thoát mép luôn pivot
+tại chỗ; không dùng cung lái tiến vì cảm biến không quan sát được mép hai bên.
 
 Firmware đã có cấu hình, cảnh báo OLED/đèn và đường xử lý. Việc xác nhận I²C,
 ngưỡng, dừng motor, nội dung cảnh báo và phục hồi hiển thị/đèn vẫn cần thử

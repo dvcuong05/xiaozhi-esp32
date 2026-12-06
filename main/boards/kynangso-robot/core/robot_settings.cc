@@ -138,7 +138,16 @@ bool RobotSettings::ValidateDistanceSafety(const DistanceSafetyConfig& config) {
     return (config.mode == DistanceMountMode::Forward || config.mode == DistanceMountMode::Desk) &&
            config.obstacle_threshold_mm >= 80 && config.obstacle_threshold_mm <= 1000 &&
            config.edge_margin_mm >= 30 && config.edge_margin_mm <= 500 &&
-           config.desk_baseline_mm >= 0 && config.desk_baseline_mm <= 2000;
+           config.desk_baseline_mm >= 0 && config.desk_baseline_mm <= 2000 &&
+           config.explore_speed_mm_s >= 60 && config.explore_speed_mm_s <= 200 &&
+           config.edge_retreat_min_mm >= 80 && config.edge_retreat_min_mm <= 300 &&
+           config.edge_retreat_max_mm >= config.edge_retreat_min_mm &&
+           config.edge_retreat_max_mm <= 350 &&
+           (config.edge_retreat_max_mm - config.edge_retreat_min_mm) * 1000 >=
+               config.explore_speed_mm_s * config.edge_clearance_ms &&
+           config.edge_clearance_ms >= 300 && config.edge_clearance_ms <= 1000 &&
+           config.wheel_track_mm >= 60 && config.wheel_track_mm <= 180 &&
+           config.edge_turn_angle_degrees >= 120 && config.edge_turn_angle_degrees <= 270;
 }
 
 DistanceSafetyConfig RobotSettings::LoadDistanceSafety() const {
@@ -153,6 +162,12 @@ DistanceSafetyConfig RobotSettings::LoadDistanceSafety() const {
         nvs_get_i32(handle.value, "obstacle", &config.obstacle_threshold_mm);
         nvs_get_i32(handle.value, "edge_gap", &config.edge_margin_mm);
         nvs_get_i32(handle.value, "baseline", &config.desk_baseline_mm);
+        nvs_get_i32(handle.value, "exp_speed", &config.explore_speed_mm_s);
+        nvs_get_i32(handle.value, "edge_min_mm", &config.edge_retreat_min_mm);
+        nvs_get_i32(handle.value, "edge_max_mm", &config.edge_retreat_max_mm);
+        nvs_get_i32(handle.value, "edge_clear_ms", &config.edge_clearance_ms);
+        nvs_get_i32(handle.value, "wheel_track", &config.wheel_track_mm);
+        nvs_get_i32(handle.value, "edge_angle", &config.edge_turn_angle_degrees);
     }
     if (!ValidateDistanceSafety(config))
         return DistanceSafetyConfig{};
@@ -173,6 +188,18 @@ esp_err_t RobotSettings::SaveDistanceSafety(const DistanceSafetyConfig& config) 
             error = nvs_set_i32(handle, "edge_gap", config.edge_margin_mm);
         if (error == ESP_OK)
             error = nvs_set_i32(handle, "baseline", config.desk_baseline_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "exp_speed", config.explore_speed_mm_s);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "edge_min_mm", config.edge_retreat_min_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "edge_max_mm", config.edge_retreat_max_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "edge_clear_ms", config.edge_clearance_ms);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "wheel_track", config.wheel_track_mm);
+        if (error == ESP_OK)
+            error = nvs_set_i32(handle, "edge_angle", config.edge_turn_angle_degrees);
         return error;
     });
 }

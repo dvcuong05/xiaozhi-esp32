@@ -1646,6 +1646,16 @@ esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
                                     status.config.obstacle_threshold_mm);
             cJSON_AddNumberToObject(response, "edge_margin_mm", status.config.edge_margin_mm);
             cJSON_AddNumberToObject(response, "desk_baseline_mm", status.config.desk_baseline_mm);
+            cJSON_AddNumberToObject(response, "explore_speed_mm_s",
+                                    status.config.explore_speed_mm_s);
+            cJSON_AddNumberToObject(response, "edge_retreat_min_mm",
+                                    status.config.edge_retreat_min_mm);
+            cJSON_AddNumberToObject(response, "edge_retreat_max_mm",
+                                    status.config.edge_retreat_max_mm);
+            cJSON_AddNumberToObject(response, "edge_clearance_ms", status.config.edge_clearance_ms);
+            cJSON_AddNumberToObject(response, "wheel_track_mm", status.config.wheel_track_mm);
+            cJSON_AddNumberToObject(response, "edge_turn_angle_degrees",
+                                    status.config.edge_turn_angle_degrees);
             cJSON_AddBoolToObject(response, "sensor_ready", status.sensor_ready);
             cJSON_AddBoolToObject(response, "reading_valid", status.reading_valid);
             cJSON_AddBoolToObject(response, "obstacle", status.obstacle);
@@ -1726,6 +1736,54 @@ esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
     }
     if (cJSON_GetObjectItemCaseSensitive(root, "edge_margin_mm"))
         config.edge_margin_mm = value;
+    value = config.explore_speed_mm_s;
+    if (!GetInteger(root, "explore_speed_mm_s", 60, 200, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid exploration speed");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "explore_speed_mm_s"))
+        config.explore_speed_mm_s = value;
+    value = config.edge_retreat_min_mm;
+    if (!GetInteger(root, "edge_retreat_min_mm", 80, 300, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid minimum retreat distance");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "edge_retreat_min_mm"))
+        config.edge_retreat_min_mm = value;
+    value = config.edge_retreat_max_mm;
+    if (!GetInteger(root, "edge_retreat_max_mm", 80, 350, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid maximum retreat distance");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "edge_retreat_max_mm"))
+        config.edge_retreat_max_mm = value;
+    value = config.edge_clearance_ms;
+    if (!GetInteger(root, "edge_clearance_ms", 300, 1000, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid safe-floor confirmation time");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "edge_clearance_ms"))
+        config.edge_clearance_ms = value;
+    value = config.wheel_track_mm;
+    if (!GetInteger(root, "wheel_track_mm", 60, 180, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid wheel track");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "wheel_track_mm"))
+        config.wheel_track_mm = value;
+    value = config.edge_turn_angle_degrees;
+    if (!GetInteger(root, "edge_turn_angle_degrees", 120, 270, &value, false)) {
+        cJSON_Delete(root);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid edge turn angle");
+        return ESP_FAIL;
+    }
+    if (cJSON_GetObjectItemCaseSensitive(root, "edge_turn_angle_degrees"))
+        config.edge_turn_angle_degrees = value;
     cJSON_Delete(root);
 
     if (!kynangso::RobotSettings::ValidateDistanceSafety(config)) {

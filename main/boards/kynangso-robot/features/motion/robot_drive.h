@@ -33,6 +33,12 @@ public:
         bool calibrated = false;
         bool calibrating = false;
         int range_mm = 0;
+        int explore_speed_mm_s = 80;
+        int edge_retreat_min_mm = 180;
+        int edge_retreat_max_mm = 300;
+        int edge_clearance_ms = 700;
+        int wheel_track_mm = 100;
+        int edge_turn_angle_degrees = 240;
     };
     static constexpr int kMaxSteps = 30000;
     static constexpr int kMinDelayMs = 1;
@@ -85,6 +91,12 @@ private:
     std::atomic<bool> safety_calibrated_{false};
     std::atomic<bool> safety_calibrating_{false};
     std::atomic<int> safety_range_mm_{0};
+    std::atomic<int> safety_explore_speed_mm_s_{80};
+    std::atomic<int> safety_edge_retreat_min_mm_{180};
+    std::atomic<int> safety_edge_retreat_max_mm_{300};
+    std::atomic<int> safety_edge_clearance_ms_{700};
+    std::atomic<int> safety_wheel_track_mm_{100};
+    std::atomic<int> safety_edge_turn_angle_degrees_{240};
     gpio_num_t left_a_;
     gpio_num_t left_b_;
     gpio_num_t right_a_;

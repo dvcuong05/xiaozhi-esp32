@@ -45,6 +45,12 @@ struct DistanceSafetyConfig {
     int32_t obstacle_threshold_mm = 180;
     int32_t edge_margin_mm = 100;
     int32_t desk_baseline_mm = 0;
+    int32_t explore_speed_mm_s = 80;
+    int32_t edge_retreat_min_mm = 180;
+    int32_t edge_retreat_max_mm = 300;
+    int32_t edge_clearance_ms = 700;
+    int32_t wheel_track_mm = 100;
+    int32_t edge_turn_angle_degrees = 240;
 };
 
 struct FaceConfig {

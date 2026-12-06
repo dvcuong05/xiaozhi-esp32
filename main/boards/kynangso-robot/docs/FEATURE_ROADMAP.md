@@ -209,12 +209,12 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   `self.robot.get_status`. Cùng MCP hiện có, `self.robot.be_lively` hỗ trợ
   `mode=distance_safety` với action bật/tắt, chọn hướng trước/mép bàn và hiệu
   chuẩn; `mode=explore` chỉ chạy khi bảo vệ bật, số đo mới và (ở chế độ mép bàn)
-  đã hiệu chuẩn. Tự khám phá dùng công suất hành trình 85%; khi cảm biến nhìn
-  xuống xác nhận mép, robot lùi thẳng tối thiểu 950 ms và cần 850 ms số đo nền
-  an toàn liên tục rồi mới quay đầu; nhịp lùi có thể tăng tới 1.600 ms nếu mép
-  vẫn được xác nhận. Góc quay tăng dần 1.600/2.000/2.400/2.800 ms nếu gặp mép
-  lặp lại trước khi có quãng chạy an toàn; timeout cảm biến được thử lại chậm và
-  log có giới hạn tần suất. Double-tap khi routine/kịch bản/cảnh báo an toàn còn
+  đã hiệu chuẩn. Tự khám phá dùng PWM 85%; người dùng có thể tinh chỉnh trên
+  webserver quãng lùi (mặc định 180–300 mm), thời gian xác nhận mặt bàn, góc
+  xoay (mặc định 240°), tốc độ bánh đã đo và khoảng cách tâm bánh để ước tính
+  thời lượng chuyển động. Xoay tại chỗ, tăng góc 20° mỗi lần gặp mép lặp lại
+  đến tối đa 300°; timeout cảm biến được thử lại chậm và log có giới hạn tần suất.
+  Double-tap khi routine/kịch bản/cảnh báo an toàn còn
   hoạt động sẽ dừng chuyển động, khôi phục OLED, rồi mở listening theo luồng chat
   sẵn có; double-tap lặp trong lúc dừng được bỏ qua. Interlock vẫn bật.
   Biểu cảm mắt tò mò phản ứng theo số đo vật cản/mép; cần xác nhận chuyển động

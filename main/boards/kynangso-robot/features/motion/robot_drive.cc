@@ -1,6 +1,7 @@
 #include "features/motion/robot_drive.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iterator>
 #include <utility>
@@ -24,24 +25,30 @@ constexpr int kExploreControlIntervalMs = 100;
 constexpr int kExploreCruiseMs = 1000;
 constexpr int kExploreSweepMs = 500;
 constexpr int kExploreObstacleReverseMs = 360;
-constexpr int kExploreEdgeBackoffMs = 950;
-constexpr int kExploreMaxEdgeBackoffMs = 1600;
-constexpr int kExploreEdgeClearanceMs = 850;
-constexpr int kExploreMaxEdgeRetreatMs = kExploreMaxEdgeBackoffMs + kExploreEdgeClearanceMs;
 constexpr int kExploreMaxObstacleBackoffMs = 850;
 constexpr int kExploreBackoffExtensionMs = 150;
 constexpr int kExploreTurnMs = 700;
 constexpr int kExploreTurnPowerPercent = 85;
 constexpr int kExploreMaxEdgeRecoveries = 8;
-constexpr int kExploreEdgeTurnBaseMs = 1600;
-constexpr int kExploreEdgeTurnStepMs = 400;
-constexpr int kExploreEdgeTurnMaxMs = 2800;
+constexpr int kExploreEdgeTurnEscalationDegrees = 20;
+constexpr int kExploreEdgeTurnMaxDegrees = 300;
 constexpr int kExploreEdgeProgressResetMs = 2500;
 constexpr int kExploreMaxObstacleRecoveries = 10;
 constexpr int kExploreSensorStartupWaitMs = 2500;
 constexpr int kExploreSensorPollMs = 50;
 constexpr int kExploreSensorRecoveryWaitMs = 3000;
 constexpr int kExploreSensorRecoveryIntervalMs = 120;
+
+int DurationForDistanceMm(int distance_mm, int speed_mm_s) {
+    return (distance_mm * 1000 + speed_mm_s - 1) / speed_mm_s;
+}
+
+int DurationForPivotDegrees(int angle_degrees, int wheel_track_mm, int speed_mm_s) {
+    constexpr double kPi = 3.14159265358979323846;
+    const double duration_ms =
+        static_cast<double>(angle_degrees) * kPi * wheel_track_mm * 1000.0 / (360.0 * speed_mm_s);
+    return static_cast<int>(std::ceil(duration_ms));
+}
 
 void MapJoystickAxesToWheels(int x, int y, int& left, int& right, int& turn) {
     turn = 0;
@@ -531,6 +538,8 @@ void RobotDrive::RunExploration() {
     int reverse_elapsed_ms = 0;
     int edge_clearance_elapsed_ms = 0;
     int reverse_max_ms = 0;
+    int edge_retreat_min_duration_ms = 0;
+    int edge_clearance_required_ms = 0;
     int safe_cruise_elapsed_ms = 0;
     int active_turn_duration_ms = kExploreTurnMs;
     bool active_turn_left = true;
@@ -646,9 +655,11 @@ void RobotDrive::RunExploration() {
                 }
                 repeated_obstacles = 0;
                 const int escalation = std::min(edge_recovery_streak - 1, 3);
-                active_turn_duration_ms =
-                    std::min(kExploreEdgeTurnBaseMs + escalation * kExploreEdgeTurnStepMs,
-                             kExploreEdgeTurnMaxMs);
+                const int turn_angle = std::min(
+                    safety.edge_turn_angle_degrees + escalation * kExploreEdgeTurnEscalationDegrees,
+                    kExploreEdgeTurnMaxDegrees);
+                active_turn_duration_ms = DurationForPivotDegrees(turn_angle, safety.wheel_track_mm,
+                                                                  safety.explore_speed_mm_s);
                 publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
             } else {
                 if (++repeated_obstacles > kExploreMaxObstacleRecoveries) {
@@ -659,18 +670,24 @@ void RobotDrive::RunExploration() {
                     break;
                 }
                 edge_recovery_streak = 0;
-                active_turn_duration_ms =
-                    kExploreTurnMs + std::min(repeated_obstacles - 1, 3) * 70;
+                active_turn_duration_ms = kExploreTurnMs + std::min(repeated_obstacles - 1, 3) * 70;
                 publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
             }
             phase = Phase::Reverse;
             backing_away_from_edge = safety.table_edge;
             reverse_elapsed_ms = 0;
             edge_clearance_elapsed_ms = 0;
-            phase_remaining_ms =
-                backing_away_from_edge ? kExploreEdgeBackoffMs : kExploreObstacleReverseMs;
-            reverse_max_ms =
-                backing_away_from_edge ? kExploreMaxEdgeBackoffMs : kExploreMaxObstacleBackoffMs;
+            if (backing_away_from_edge) {
+                edge_retreat_min_duration_ms =
+                    DurationForDistanceMm(safety.edge_retreat_min_mm, safety.explore_speed_mm_s);
+                reverse_max_ms =
+                    DurationForDistanceMm(safety.edge_retreat_max_mm, safety.explore_speed_mm_s);
+                edge_clearance_required_ms = safety.edge_clearance_ms;
+                phase_remaining_ms = edge_retreat_min_duration_ms;
+            } else {
+                phase_remaining_ms = kExploreObstacleReverseMs;
+                reverse_max_ms = kExploreMaxObstacleBackoffMs;
+            }
             active_turn_left = turn_direction == 0;
             turn_direction ^= 1;
         } else if (phase == Phase::Reverse && phase_remaining_ms <= 0) {
@@ -687,8 +704,9 @@ void RobotDrive::RunExploration() {
                 phase_remaining_ms =
                     std::min(kExploreBackoffExtensionMs, reverse_max_ms - reverse_elapsed_ms);
             } else {
-                if (backing_away_from_edge && edge_clearance_elapsed_ms < kExploreEdgeClearanceMs) {
-                    if (reverse_elapsed_ms >= kExploreMaxEdgeRetreatMs) {
+                if (backing_away_from_edge &&
+                    edge_clearance_elapsed_ms < edge_clearance_required_ms) {
+                    if (reverse_elapsed_ms >= reverse_max_ms) {
                         ESP_LOGW(kTag,
                                  "Exploration could not confirm a stable tabletop after retreat; "
                                  "pausing for manual reorientation");
@@ -697,8 +715,8 @@ void RobotDrive::RunExploration() {
                     }
                     phase_remaining_ms =
                         std::min(kExploreBackoffExtensionMs,
-                                 std::min(kExploreEdgeClearanceMs - edge_clearance_elapsed_ms,
-                                          kExploreMaxEdgeRetreatMs - reverse_elapsed_ms));
+                                 std::min(edge_clearance_required_ms - edge_clearance_elapsed_ms,
+                                          reverse_max_ms - reverse_elapsed_ms));
                 } else {
                     if (backing_away_from_edge) {
                         ESP_LOGI(kTag,
@@ -807,10 +825,10 @@ void RobotDrive::RunExploration() {
             if (backing_away_from_edge) {
                 if (hazard) {
                     edge_clearance_elapsed_ms = 0;
-                } else if (reverse_elapsed_ms > kExploreEdgeBackoffMs) {
+                } else if (reverse_elapsed_ms > edge_retreat_min_duration_ms) {
                     const int clearance_tick_ms =
                         reverse_elapsed_ms -
-                        std::max(previous_reverse_elapsed_ms, kExploreEdgeBackoffMs);
+                        std::max(previous_reverse_elapsed_ms, edge_retreat_min_duration_ms);
                     edge_clearance_elapsed_ms += clearance_tick_ms;
                 }
             }
@@ -1002,6 +1020,12 @@ void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
     safety_calibrated_.store(status.calibrated);
     safety_calibrating_.store(status.calibrating);
     safety_range_mm_.store(status.range_mm);
+    safety_explore_speed_mm_s_.store(status.explore_speed_mm_s);
+    safety_edge_retreat_min_mm_.store(status.edge_retreat_min_mm);
+    safety_edge_retreat_max_mm_.store(status.edge_retreat_max_mm);
+    safety_edge_clearance_ms_.store(status.edge_clearance_ms);
+    safety_wheel_track_mm_.store(status.wheel_track_mm);
+    safety_edge_turn_angle_degrees_.store(status.edge_turn_angle_degrees);
 
     bool stopped_by_safety = false;
     if (mutex_ != nullptr) {
@@ -1049,6 +1073,12 @@ RobotDrive::SafetySnapshot RobotDrive::GetDistanceSafety() const {
     status.calibrated = safety_calibrated_.load();
     status.calibrating = safety_calibrating_.load();
     status.range_mm = safety_range_mm_.load();
+    status.explore_speed_mm_s = safety_explore_speed_mm_s_.load();
+    status.edge_retreat_min_mm = safety_edge_retreat_min_mm_.load();
+    status.edge_retreat_max_mm = safety_edge_retreat_max_mm_.load();
+    status.edge_clearance_ms = safety_edge_clearance_ms_.load();
+    status.wheel_track_mm = safety_wheel_track_mm_.load();
+    status.edge_turn_angle_degrees = safety_edge_turn_angle_degrees_.load();
     return status;
 }
 

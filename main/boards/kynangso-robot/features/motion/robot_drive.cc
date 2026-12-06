@@ -7,8 +7,6 @@
 
 #include <driver/ledc.h>
 #include <esp_log.h>
-#include <esp_rom_gpio.h>
-#include <soc/gpio_sig_map.h>
 
 namespace {
 constexpr char kTag[] = "RobotDrive";
@@ -17,9 +15,10 @@ constexpr ledc_mode_t kMotorMode = LEDC_LOW_SPEED_MODE;
 constexpr ledc_timer_t kMotorTimer = LEDC_TIMER_2;
 constexpr ledc_channel_t kMotorChannels[] = {LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6,
                                              LEDC_CHANNEL_7};
-constexpr int kExploreMotorPowerPercent = 45;
-constexpr int kExploreKickPowerPercent = 65;
-constexpr int kExploreKickDurationMs = 70;
+constexpr uint32_t kMotorMaxDuty = (1U << 8) - 1;
+constexpr int kExploreMotorPowerPercent = 75;
+constexpr int kExploreKickPowerPercent = 90;
+constexpr int kExploreKickDurationMs = 100;
 constexpr int kExploreForwardMs = 280;
 constexpr int kExploreReverseMs = 280;
 constexpr int kExploreTurnMs = 260;
@@ -101,6 +100,26 @@ bool RobotDrive::InitPwmLocked() {
     if (ledc_timer_config(&timer) != ESP_OK)
         return false;
     const gpio_num_t pins[] = {left_a_, left_b_, right_a_, right_b_};
+    uint64_t pin_mask = 0;
+    for (const auto pin : pins)
+        pin_mask |= 1ULL << pin;
+    const auto restore_gpio_outputs = [&]() {
+        gpio_config_t outputs{};
+        outputs.pin_bit_mask = pin_mask;
+        outputs.mode = GPIO_MODE_OUTPUT;
+        if (gpio_config(&outputs) != ESP_OK)
+            ESP_LOGE(kTag, "Cannot restore motor GPIO outputs after PWM setup failure");
+        for (const auto pin : pins)
+            gpio_set_level(pin, 0);
+    };
+    // These pins were initialized as GPIO outputs for the non-PWM drive path.
+    // Release that reservation before LEDC claims the same GPIO matrix outputs.
+    for (const auto pin : pins) {
+        if (gpio_reset_pin(pin) != ESP_OK) {
+            restore_gpio_outputs();
+            return false;
+        }
+    }
     for (size_t i = 0; i < std::size(pins); ++i) {
         ledc_channel_config_t output{};
         output.gpio_num = pins[i];
@@ -109,10 +128,13 @@ bool RobotDrive::InitPwmLocked() {
         output.timer_sel = kMotorTimer;
         if (ledc_channel_config(&output) != ESP_OK) {
             for (size_t j = 0; j <= i; ++j) {
-                ledc_stop(kMotorMode, kMotorChannels[j], 0);
-                gpio_set_level(pins[j], 0);
-                esp_rom_gpio_connect_out_signal(pins[j], SIG_GPIO_OUT_IDX, false, false);
+                ledc_channel_config_t cleanup{};
+                cleanup.speed_mode = kMotorMode;
+                cleanup.channel = kMotorChannels[j];
+                cleanup.deconfigure = true;
+                ledc_channel_config(&cleanup);
             }
+            restore_gpio_outputs();
             return false;
         }
     }
@@ -138,8 +160,9 @@ void RobotDrive::SetOutputsLocked(int left, int right, int power_override) {
         const uint32_t right_power = power_override >= 0
                                          ? power_override * configured_right_power / 100
                                          : configured_right_power;
-        const uint32_t left_duty = left_power * 256 / 100;
-        const uint32_t right_duty = right_power * 256 / 100;
+        // ESP32-S3 cannot safely use the 2^resolution duty value at 100%.
+        const uint32_t left_duty = left_power * kMotorMaxDuty / 100;
+        const uint32_t right_duty = right_power * kMotorMaxDuty / 100;
         const uint32_t duty[] = {left > 0 ? left_duty : 0, left < 0 ? left_duty : 0,
                                  right > 0 ? right_duty : 0, right < 0 ? right_duty : 0};
         // The drive mutex serializes these channels. Clearing inactive outputs
@@ -517,7 +540,8 @@ void RobotDrive::RunExploration() {
             turn_after_hazard = true;
         } else if (safety.obstacle) {
             if (++repeated_obstacles > 8) {
-                ESP_LOGW(kTag, "Exploration stopped because the path remains blocked");
+                ESP_LOGW(kTag, "Exploration stopped because the path remains blocked at %d mm",
+                         safety.range_mm);
                 break;
             }
             publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);

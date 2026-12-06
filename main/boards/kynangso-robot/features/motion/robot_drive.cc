@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
+#include <utility>
 
 #include <driver/ledc.h>
 #include <esp_log.h>
@@ -16,6 +17,13 @@ constexpr ledc_mode_t kMotorMode = LEDC_LOW_SPEED_MODE;
 constexpr ledc_timer_t kMotorTimer = LEDC_TIMER_2;
 constexpr ledc_channel_t kMotorChannels[] = {LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6,
                                              LEDC_CHANNEL_7};
+constexpr int kExploreMotorPowerPercent = 45;
+constexpr int kExploreKickPowerPercent = 65;
+constexpr int kExploreKickDurationMs = 70;
+constexpr int kExploreForwardMs = 280;
+constexpr int kExploreReverseMs = 280;
+constexpr int kExploreTurnMs = 260;
+constexpr int kExploreClearPauseMs = 260;
 
 }  // namespace
 
@@ -388,6 +396,35 @@ void RobotDrive::RunExploration() {
     int repeated_obstacles = 0;
     int invalid_edge_waits = 0;
     bool turn_after_hazard = false;
+    kynangso::ExplorationCue last_cue = kynangso::ExplorationCue::Stopped;
+    int last_published_range_mm = -1;
+    auto publish_cue = [this, &last_cue, &last_published_range_mm](kynangso::ExplorationCue cue,
+                                                                   int range_mm) {
+        if (cue != last_cue ||
+            (cue == kynangso::ExplorationCue::Curious &&
+             (last_published_range_mm < 0 || std::abs(range_mm - last_published_range_mm) >= 75))) {
+            last_cue = cue;
+            last_published_range_mm = range_mm;
+            PublishExplorationCue(cue, range_mm);
+        }
+    };
+    auto start_exploration_pulse = [this](int left, int right, int duration_ms) {
+        const int kick_ms = std::min(kExploreKickDurationMs, duration_ms / 3);
+        if (!MoveWheels(left, right, kick_ms, 1, kExploreKickPowerPercent))
+            return -1;
+        for (int elapsed = 0; elapsed < kick_ms && !routine_cancel_.load(); elapsed += 10)
+            vTaskDelay(pdMS_TO_TICKS(std::min(10, kick_ms - elapsed)));
+        if (routine_cancel_.load()) {
+            StopMotion();
+            return -1;
+        }
+        const int cruise_ms = duration_ms - kick_ms;
+        return cruise_ms > 0 && MoveWheels(left, right, cruise_ms, 1, kExploreMotorPowerPercent)
+                   ? cruise_ms
+                   : -1;
+    };
+    publish_cue(kynangso::ExplorationCue::Scanning, safety_range_mm_.load());
+
     while (!routine_cancel_.load()) {
         const SafetySnapshot safety = GetDistanceSafety();
         const bool backing_from_edge = safety.desk_mode && safety.calibrated && safety.table_edge;
@@ -400,6 +437,7 @@ void RobotDrive::RunExploration() {
             break;
         }
         if (awaiting_edge_confirmation) {
+            publish_cue(kynangso::ExplorationCue::Scanning, safety.range_mm);
             // Give the sensor one more sample to confirm a possible desk edge.
             if (++invalid_edge_waits > 3) {
                 ESP_LOGW(kTag, "Exploration stopped because the desk sensor stopped reporting");
@@ -410,16 +448,46 @@ void RobotDrive::RunExploration() {
         }
         invalid_edge_waits = 0;
 
+        // A forward interlock may remain latched for a few sensor samples after
+        // backing up. Always perform the reverse-only arc before asking it to
+        // allow forward motion; a pivot with a forward wheel would be rejected.
+        if (turn_after_hazard) {
+            const bool turn_left = turn_direction == 0;
+            turn_direction ^= 1;
+            const auto cue = turn_left ? kynangso::ExplorationCue::TurningLeft
+                                       : kynangso::ExplorationCue::TurningRight;
+            publish_cue(cue, safety.range_mm);
+            routine_light_.store(turn_left ? LightCue::Left : LightCue::Right);
+            const int turn_wait_ms =
+                start_exploration_pulse(turn_left ? -1 : 0, turn_left ? 0 : -1, kExploreTurnMs);
+            if (turn_wait_ms < 0) {
+                if (!routine_cancel_.load())
+                    ESP_LOGE(kTag, "Exploration reverse arc was rejected; stopping routine");
+                break;
+            }
+            for (int elapsed = 0; elapsed < turn_wait_ms && !routine_cancel_.load(); elapsed += 20)
+                vTaskDelay(pdMS_TO_TICKS(std::min(20, turn_wait_ms - elapsed)));
+            StopMotion();
+            routine_light_.store(LightCue::Pause);
+            publish_cue(kynangso::ExplorationCue::Reversing, safety.range_mm);
+            for (int elapsed = 0; elapsed < kExploreClearPauseMs && !routine_cancel_.load();
+                 elapsed += 20)
+                vTaskDelay(pdMS_TO_TICKS(std::min(20, kExploreClearPauseMs - elapsed)));
+            turn_after_hazard = false;
+            continue;
+        }
+
         Direction direction = Direction::Forward;
-        int duration_ms = 160;
+        int duration_ms = kExploreForwardMs;
         LightCue cue = LightCue::Forward;
         if (safety.table_edge) {
             if (++repeated_edges > 5) {
                 ESP_LOGW(kTag, "Exploration stopped after repeated table-edge readings");
                 break;
             }
+            publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
             direction = Direction::Backward;
-            duration_ms = 220;
+            duration_ms = kExploreReverseMs;
             cue = LightCue::Backward;
             turn_after_hazard = true;
         } else if (safety.obstacle) {
@@ -427,40 +495,73 @@ void RobotDrive::RunExploration() {
                 ESP_LOGW(kTag, "Exploration stopped because the path remains blocked");
                 break;
             }
+            publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
             direction = Direction::Backward;
-            duration_ms = 180;
+            duration_ms = kExploreReverseMs;
             cue = LightCue::Backward;
             turn_after_hazard = true;
-        } else if (turn_after_hazard) {
-            direction = turn_direction == 0 ? Direction::Left : Direction::Right;
-            turn_direction ^= 1;
-            duration_ms = 240;
-            cue = direction == Direction::Left ? LightCue::Left : LightCue::Right;
-            turn_after_hazard = false;
         } else {
             repeated_edges = 0;
             repeated_obstacles = 0;
+            publish_cue(safety.range_mm <= 500 ? kynangso::ExplorationCue::Curious
+                                               : kynangso::ExplorationCue::Scanning,
+                        safety.range_mm);
         }
 
-        if (!MoveSlow(direction, duration_ms, 25)) {
+        const int movement_wait_ms =
+            start_exploration_pulse(direction == Direction::Forward ? 1 : -1,
+                                    direction == Direction::Forward ? 1 : -1, duration_ms);
+        if (movement_wait_ms < 0) {
             if (routine_cancel_.load())
                 break;
-            vTaskDelay(pdMS_TO_TICKS(100));
-            continue;
+            const SafetySnapshot latest = GetDistanceSafety();
+            const bool safety_blocked =
+                direction == Direction::Forward && latest.enabled &&
+                (!latest.sensor_ready || !latest.reading_valid || latest.calibrating ||
+                 latest.obstacle || (latest.desk_mode && latest.table_edge));
+            if (safety_blocked) {
+                publish_cue(latest.table_edge ? kynangso::ExplorationCue::Edge
+                                              : kynangso::ExplorationCue::Obstacle,
+                            latest.range_mm);
+                vTaskDelay(pdMS_TO_TICKS(120));
+                continue;
+            }
+            ESP_LOGE(kTag, "Exploration motor pulse was rejected; stopping routine");
+            break;
         }
         routine_light_.store(cue);
         int elapsed_ms = 0;
-        while (elapsed_ms < duration_ms && !routine_cancel_.load()) {
-            const int wait_ms = std::min(20, duration_ms - elapsed_ms);
+        while (elapsed_ms < movement_wait_ms && !routine_cancel_.load()) {
+            const int wait_ms = std::min(20, movement_wait_ms - elapsed_ms);
             vTaskDelay(pdMS_TO_TICKS(wait_ms));
             elapsed_ms += wait_ms;
         }
         StopMotion();
         routine_light_.store(LightCue::Pause);
-        const int pause_ms = safety.table_edge ? 260 : (safety.obstacle ? 320 : 180);
+        publish_cue(direction == Direction::Backward ? kynangso::ExplorationCue::Reversing
+                    : safety.range_mm <= 500         ? kynangso::ExplorationCue::Curious
+                                                     : kynangso::ExplorationCue::Scanning,
+                    safety.range_mm);
+        const int pause_ms = safety.table_edge || safety.obstacle ? 320 : kExploreClearPauseMs;
         for (int elapsed = 0; elapsed < pause_ms && !routine_cancel_.load(); elapsed += 20)
             vTaskDelay(pdMS_TO_TICKS(20));
     }
+    PublishExplorationCue(kynangso::ExplorationCue::Stopped, safety_range_mm_.load());
+}
+
+void RobotDrive::SetExplorationObserver(ExplorationObserver observer) {
+    std::lock_guard<std::mutex> lock(exploration_observer_mutex_);
+    exploration_observer_ = std::move(observer);
+}
+
+void RobotDrive::PublishExplorationCue(kynangso::ExplorationCue cue, int range_mm) {
+    ExplorationObserver observer;
+    {
+        std::lock_guard<std::mutex> lock(exploration_observer_mutex_);
+        observer = exploration_observer_;
+    }
+    if (observer)
+        observer(cue, range_mm);
 }
 
 void RobotDrive::Stop() {

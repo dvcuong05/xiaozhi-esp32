@@ -879,8 +879,9 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     mcp.AddTool(
         "self.robot.be_lively",
         "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
-        "mode=explore khi người dùng nói tự khám phá hoặc tò mò: dò tìm bằng mắt, đèn "
-        "và di chuyển chậm có bảo vệ VL53L0X. Chỉ chạy khi bảo vệ khoảng cách đã bật, "
+        "mode=explore khi người dùng nói tự khám phá hoặc tò mò: dùng gương mặt tò mò "
+        "riêng, mắt quét và đổi hướng theo khoảng cách, vật cản, mép bàn; robot tiến ngắn, "
+        "lùi và quay cung an toàn nhờ VL53L0X. Chỉ chạy khi bảo vệ khoảng cách đã bật, "
         "cảm biến có số đo mới; chế độ mặt bàn phải hiệu chuẩn trước. Cảm biến đơn hướng "
         "chỉ bảo vệ vùng đo trước cảm biến. Dùng self.robot.get_status để xem distance_sensor "
         "và self.robot.stop để dừng. mode=distance_safety dùng action=enable để bật interlock, "

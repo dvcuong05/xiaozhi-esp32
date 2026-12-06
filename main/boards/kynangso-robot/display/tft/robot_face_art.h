@@ -1,6 +1,8 @@
 #ifndef KYNANGSO_ROBOT_FACE_ART_H_
 #define KYNANGSO_ROBOT_FACE_ART_H_
 
+#include "features/motion/exploration_cue.h"
+
 #include <cmath>
 
 enum class RobotEyesMode : unsigned char {
@@ -26,6 +28,7 @@ enum class RobotEyesMode : unsigned char {
     Crying,
     Embarrassed,
     Cool,
+    Exploring,
 };
 
 namespace kynangso::face_art {
@@ -76,7 +79,9 @@ void Spiral(Canvas& c, float x, float y, float phase) {
 }
 
 template <typename Canvas>
-void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking) {
+void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking,
+          kynangso::ExplorationCue exploration_cue = kynangso::ExplorationCue::Scanning,
+          int range_mm = 0) {
     const float t = frame * 0.04f;
     const float wave = std::sin(t * 3);
     float left_y = 48, right_y = 48, eye_h = 48, eye_w = 58;
@@ -305,6 +310,74 @@ void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking) {
             c.Line(152, 53, 190, 65, 7, kCyan);
             c.Line(190, 65, 152, 77, 7, kCyan);
             break;
+        case RobotEyesMode::Exploring: {
+            panels = false;
+            float vertical_gaze = std::sin(t * 0.85f) * 2.5f;
+            gaze = std::sin(t * 1.3f) * 16;
+            float eye_y = 39;
+            float eye_height = 54;
+            switch (exploration_cue) {
+                case kynangso::ExplorationCue::Curious:
+                    gaze = std::sin(t * 0.9f) * 8;
+                    eye_y = 35 + std::sin(t * 1.2f) * 2;
+                    eye_height = 58;
+                    break;
+                case kynangso::ExplorationCue::Obstacle:
+                    gaze = std::sin(t * 2.1f) * 13;
+                    eye_y = 34;
+                    eye_height = 60;
+                    vertical_gaze = -2;
+                    break;
+                case kynangso::ExplorationCue::Edge:
+                    gaze = std::sin(t * 1.7f) * 5;
+                    vertical_gaze = 12;
+                    eye_y = 37;
+                    eye_height = 55;
+                    break;
+                case kynangso::ExplorationCue::Reversing:
+                    gaze = std::sin(t * 0.7f) * 4;
+                    vertical_gaze = 8;
+                    eye_y = 42;
+                    eye_height = 48;
+                    break;
+                case kynangso::ExplorationCue::TurningLeft:
+                    gaze = -17;
+                    eye_y = 38;
+                    break;
+                case kynangso::ExplorationCue::TurningRight:
+                    gaze = 17;
+                    eye_y = 38;
+                    break;
+                case kynangso::ExplorationCue::Scanning:
+                case kynangso::ExplorationCue::Stopped:
+                    break;
+            }
+
+            const float proximity =
+                range_mm >= 20 && range_mm <= 500 ? (500 - range_mm) / 500.0f : 0.0f;
+            const float pupil_width = 19 + proximity * 8;
+            const float pupil_height = 24 + proximity * 7;
+            const bool blink_now = can_blink && blink < 5;
+            for (int side = 0; side < 2; ++side) {
+                const float center_x = side == 0 ? 69.0f : 171.0f;
+                const float bob = std::sin(t * 1.4f + side * 0.5f) * 1.5f;
+                const float drawn_eye_height = blink_now ? 7.0f : eye_height;
+                c.Box(center_x - 31, eye_y + bob, 62, drawn_eye_height, 4, kCyan);
+                if (blink_now)
+                    continue;
+                const float pupil_x = center_x - pupil_width / 2 + gaze * 0.8f;
+                const float pupil_y = eye_y + 12 + vertical_gaze + bob;
+                c.Box(pupil_x, pupil_y, pupil_width, pupil_height, pupil_width / 2, kBlack);
+                c.Box(pupil_x + 4, pupil_y + 4, 6, 6, 3, 0xFFFFFF);
+                c.Box(pupil_x + pupil_width - 8, pupil_y + pupil_height - 9, 3, 3, 1, kCyan);
+            }
+            if (exploration_cue == kynangso::ExplorationCue::Obstacle ||
+                exploration_cue == kynangso::ExplorationCue::Edge) {
+                c.Line(40, 27, 87, 22, 4, kCyan);
+                c.Line(153, 22, 200, 27, 4, kCyan);
+            }
+            break;
+        }
     }
     if (panels) {
         if (can_blink && blink < 5) {
@@ -365,6 +438,18 @@ void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking) {
             c.Line(104, 115, 114, 111, 3, kCyan);
             c.Line(114, 111, 124, 117, 3, kCyan);
             c.Line(124, 117, 136, 112, 3, kCyan);
+            break;
+        case RobotEyesMode::Exploring:
+            if (exploration_cue == kynangso::ExplorationCue::Obstacle ||
+                exploration_cue == kynangso::ExplorationCue::Edge) {
+                c.Box(108, 105, 24, 20, 12, kCyan);
+                c.Box(113, 108, 14, 13, 7, kBlack);
+            } else if (exploration_cue == kynangso::ExplorationCue::Curious) {
+                c.Box(108, 109, 24, 12, 6, kCyan);
+                c.Box(113, 111, 14, 6, 3, kBlack);
+            } else {
+                Curve(c, 102, 111, 36, 5, kCyan, 4);
+            }
             break;
         case RobotEyesMode::Sleepy:
             c.Box(112, 112, 16, 5, 2, kCyan);

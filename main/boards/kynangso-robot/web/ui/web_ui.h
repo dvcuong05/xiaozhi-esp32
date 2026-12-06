@@ -115,7 +115,7 @@ static constexpr char kIndexHtml[] =
 <button type="button" class="primary routine-action" onclick="runRoutine('dance')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Dancing</button>
 <button type="button" class="secondary routine-action routine-action--explore" onclick="runRoutine('explore')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/></svg></span>Tự khám phá</button>
 <button type="button" class="danger routine-action routine-action--stop" onclick="stopRobot()"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>Dừng hành vi</button>
-</div><div id="routineStatus" class="statusline">Tự khám phá cần bật bảo vệ VL53L0X, có số đo mới và hiệu chuẩn nếu dùng chế độ mặt bàn.</div></div>
+</div><div id="routineStatus" class="statusline">Mắt tò mò sẽ phản ứng với khoảng cách, vật cản và mép; motor đi theo các nhịp ngắn an toàn. Cần bật bảo vệ VL53L0X và hiệu chuẩn nếu dùng chế độ mặt bàn.</div></div>
 <details id="scriptStudio"><summary>🎬 Xưởng kịch bản</summary>
 <style>
 #scriptStudio{margin-top:18px;padding:14px;border:1px solid #364866;border-radius:16px;background:linear-gradient(140deg,#202543,#111e30)}

@@ -92,6 +92,16 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             });
         });
     face_themes_->Start();
+    drive_.SetExplorationObserver(
+        [alive = exploration_ui_alive_, generation = exploration_ui_generation_,
+         view = &display_](ExplorationCue cue, int range_mm) {
+            const uint32_t request_generation = generation->load();
+            Application::GetInstance().Schedule(
+                [alive, generation, view, request_generation, cue, range_mm]() {
+                    if (alive->load() && generation->load() == request_generation)
+                        view->SetExplorationCue(cue, range_mm);
+                });
+        });
     time_service_ = std::make_shared<RobotTimeService>(
         [this](const TimeView& view, TimeRingtone ringtone) {
             using FocusPhase = RobotEdison::FocusPhase;
@@ -468,6 +478,11 @@ RobotController::~RobotController() {
     StopScript();
     if (script_worker_.joinable())
         script_worker_.join();
+    exploration_ui_alive_->store(false);
+    exploration_ui_generation_->fetch_add(1);
+    drive_.SetExplorationObserver({});
+    drive_.Stop();
+    display_.StopExploration();
     face_theme_alive_->store(false);
     display_.SetFaceGifRequestCallback({});
     face_themes_.reset();
@@ -958,6 +973,7 @@ bool RobotController::DriveJoystick(int x, int y) {
 }
 
 void RobotController::Stop() {
+    exploration_ui_generation_->fetch_add(1);
     StopScript();
     drive_.Stop();
     display_.StopExploration();
@@ -965,6 +981,7 @@ void RobotController::Stop() {
     edison_.Play(RobotEdison::Effect::Stop);
 }
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {
+    exploration_ui_generation_->fetch_add(1);
     StopScript();
     display_.StopExploration();
     return drive_.StartRoutine(routine);
@@ -994,7 +1011,7 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
             *unavailable_reason = "Đang hiệu chuẩn mặt bàn; đợi hiệu chuẩn hoàn tất rồi thử lại.";
         return false;
     }
-    if (!sensor.calibrated) {
+    if (sensor.config.mode == DistanceMountMode::Desk && !sensor.calibrated) {
         if (unavailable_reason != nullptr)
             *unavailable_reason = "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.";
         return false;
@@ -1004,6 +1021,7 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
             *unavailable_reason = "Chưa có số đo VL53L0X mới. Kiểm tra cảm biến và thử lại.";
         return false;
     }
+    exploration_ui_generation_->fetch_add(1);
     drive_.Stop();
     if (!display_.StartExploration(unavailable_reason))
         return false;

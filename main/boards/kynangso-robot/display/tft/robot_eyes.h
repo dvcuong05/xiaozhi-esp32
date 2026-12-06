@@ -4,6 +4,7 @@
 #include <lvgl.h>
 #include "display/tft/robot_face_art.h"
 #include "features/face/face_theme.h"
+#include "features/motion/exploration_cue.h"
 
 #include <cstdint>
 
@@ -22,6 +23,8 @@ public:
     void SetAnimation(bool enabled);
     void SetSpeechLevel(uint8_t level);
     void SetLookOffset(int direction);
+    void SetExplorationMode(bool enabled);
+    void SetExplorationCue(kynangso::ExplorationCue cue, int range_mm);
     void SetSize(lv_coord_t width, lv_coord_t height);
     void SetTheme(const kynangso::FaceTheme& theme);
 
@@ -47,10 +50,13 @@ private:
     RobotEyesMode status_mode_ = RobotEyesMode::Neutral;
     uint32_t frame_ = 0;
     int look_direction_ = 0;
+    kynangso::ExplorationCue exploration_cue_ = kynangso::ExplorationCue::Scanning;
+    int exploration_range_mm_ = 0;
     uint8_t speech_target_ = 0;
     uint8_t speech_level_ = 0;
     uint32_t speech_updated_ms_ = 0;
     bool animation_enabled_ = true;
+    bool exploration_active_ = false;
     bool visible_ = true;
 
     static void OnTimer(lv_timer_t* timer);

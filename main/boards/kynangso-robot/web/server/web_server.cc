@@ -1477,7 +1477,8 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
     if (response != nullptr) {
         cJSON_AddStringToObject(
             response, "result",
-            explore ? "Đang tự khám phá chậm: mắt dò tìm và bánh xe di chuyển an toàn."
+            explore ? "Đang tự khám phá: mắt tò mò phản ứng theo khoảng cách, vật cản và mép. "
+                      "Robot tiến từng nhịp ngắn, lùi rồi đổi hướng an toàn trước khi thử lại."
                     : "Routine started");
     }
     return SendJson(req, response);

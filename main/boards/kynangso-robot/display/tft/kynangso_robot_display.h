@@ -6,6 +6,7 @@
 #include "core/robot_settings.h"
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
+#include "features/motion/exploration_cue.h"
 #include "features/time/robot_time_service.h"
 #include "display/lcd_display.h"
 #include "display/tft/robot_eyes.h"
@@ -59,6 +60,7 @@ public:
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     bool StartExploration(std::string* unavailable_reason = nullptr);
+    void SetExplorationCue(kynangso::ExplorationCue cue, int range_mm);
     void StopExploration();
     bool IsExploring() const { return exploring_.load(); }
     void SetBehaviorCallbacks(std::function<void(bool)> speaking,
@@ -191,11 +193,7 @@ private:
     bool payment_qr_active_ = false;
     kynangso::FaceConfig face_config_;
     lv_timer_t* face_preview_timer_ = nullptr;
-    lv_timer_t* explore_timer_ = nullptr;
     std::atomic<bool> exploring_{false};
-    size_t explore_step_ = 0;
-    uint32_t explore_requested_at_ = 0;
-    void AdvanceExploration();
     void FinishExplorationLocked();
     kynangso::InfoShuttleConfig info_shuttle_config_;
     lv_timer_t* info_shuttle_timer_ = nullptr;

@@ -207,7 +207,9 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   `self.robot.get_status`. Cùng MCP hiện có, `self.robot.be_lively` hỗ trợ
   `mode=distance_safety` với action bật/tắt, chọn hướng trước/mép bàn và hiệu
   chuẩn; `mode=explore` chỉ chạy khi bảo vệ bật, số đo mới và (ở chế độ mép bàn)
-  đã hiệu chuẩn. Chưa xác minh vật lý trên robot sau thay đổi này.
+  đã hiệu chuẩn. Tự khám phá dùng xung PWM ngắn, lùi cung khi cần đổi hướng và
+  biểu cảm mắt tò mò riêng phản ứng theo số đo vật cản/mép; build đã kiểm tra,
+  cần xác nhận chuyển động thực tế trên robot.
   [Cấu hình và giới hạn](features/distance-safety/README.md)
 
 ### 🎨 Màn hình và biểu cảm

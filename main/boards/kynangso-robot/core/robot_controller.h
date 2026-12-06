@@ -156,6 +156,10 @@ private:
     std::shared_ptr<RobotTimeService> time_service_;
     std::shared_ptr<std::atomic<bool>> face_theme_alive_ =
         std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<bool>> exploration_ui_alive_ =
+        std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<uint32_t>> exploration_ui_generation_ =
+        std::make_shared<std::atomic<uint32_t>>(0);
     std::unique_ptr<FaceThemeService> face_themes_;
     BluetoothService bluetooth_;
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT

@@ -70,8 +70,6 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     info_shuttle_view_.reset();
     if (face_preview_timer_ != nullptr)
         lv_timer_delete(face_preview_timer_);
-    if (explore_timer_)
-        lv_timer_delete(explore_timer_);
     if (daily_briefing_timer_ != nullptr)
         lv_timer_delete(daily_briefing_timer_);
     if (info_shuttle_timer_ != nullptr) {
@@ -753,7 +751,7 @@ void KyNangSoRobotDisplay::SetFaceGifRequestCallback(std::function<void(const ch
     if (!lock)
         return;
     face_gif_request_callback_ = std::move(callback);
-    if (face_gif_request_callback_)
+    if (face_gif_request_callback_ && !exploring_.load())
         face_gif_request_callback_(current_face_expression_.c_str());
 }
 
@@ -783,7 +781,7 @@ void KyNangSoRobotDisplay::ConfigureFace(const kynangso::FaceConfig& config) {
         robot_eyes_->SetEmotion(kynangso::kFaceEmotions[config.idle_emotion]);
         robot_eyes_->SetVisible(config.eyes);
     }
-    if (face_gif_request_callback_)
+    if (face_gif_request_callback_ && !exploring_.load())
         face_gif_request_callback_(current_face_expression_.c_str());
     ApplyUiMode();
 }
@@ -1039,7 +1037,7 @@ bool KyNangSoRobotDisplay::StartExploration(std::string* unavailable_reason) {
         return reject("TFT đang bận; hãy thử lại sau một chút.");
     if (!robot_eyes_ || !face_config_.eyes)
         return reject("Hãy bật hiển thị khuôn mặt robot trong mục Biểu cảm.");
-    if (explore_timer_)
+    if (exploring_.load())
         return reject("Robot đang tự khám phá rồi.");
     if (face_preview_timer_)
         return reject("TFT đang xem thử biểu cảm; đợi preview kết thúc rồi thử lại.");
@@ -1054,52 +1052,32 @@ bool KyNangSoRobotDisplay::StartExploration(std::string* unavailable_reason) {
     if (unavailable_reason != nullptr)
         unavailable_reason->clear();
 
-    explore_timer_ = lv_timer_create([](lv_timer_t* timer) {
-        auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
-        display->AdvanceExploration();
-    }, 900, this);
-    if (!explore_timer_)
-        return reject("Không tạo được hoạt ảnh trên TFT; hãy thử lại.");
-    explore_step_ = 0;
-    explore_requested_at_ = lv_tick_get();
     exploring_.store(true);
-    AdvanceExploration();
+    robot_eyes_->SetExplorationMode(true);
+    current_face_expression_ = "exploring";
+    ApplyUiMode();
     return true;
 }
 
-void KyNangSoRobotDisplay::AdvanceExploration() {
-    struct Scene { const char* emotion; int look; };
-    static constexpr Scene kScenes[] = {
-        {"listening", -1}, {"listening", 1}, {"confused", 1}, {"confused", -1},
-        {"surprised", 0}, {"listening", 0}, {"playful", -1}, {"happy", 0},
-    };
-    const auto state = Application::GetInstance().GetDeviceState();
-    if (explore_step_ == 0 && (state == kDeviceStateSpeaking || state == kDeviceStateListening) &&
-        lv_tick_elaps(explore_requested_at_) < 15000)
-        return;
-    if (explore_step_ >= std::size(kScenes) || GetBaseUiMode() != UiMode::NormalFace ||
-        market_bulletin_active_ || lunar_calendar_active_ || state != kDeviceStateIdle) {
-        FinishExplorationLocked();
-        ApplyUiMode();
+void KyNangSoRobotDisplay::SetExplorationCue(kynangso::ExplorationCue cue, int range_mm) {
+    if (cue == kynangso::ExplorationCue::Stopped) {
+        StopExploration();
         return;
     }
-    const auto& scene = kScenes[explore_step_++];
-    robot_eyes_->SetLookOffset(scene.look);
-    robot_eyes_->SetEmotion(scene.emotion);
-    current_face_expression_ = scene.emotion;
-    if (face_gif_request_callback_)
-        face_gif_request_callback_(current_face_expression_.c_str());
-    ApplyUiMode();
+    if (!exploring_.load())
+        return;
+    DisplayLockGuard lock(this);
+    if (lock && exploring_.load() && robot_eyes_ != nullptr)
+        robot_eyes_->SetExplorationCue(cue, range_mm);
 }
 
 void KyNangSoRobotDisplay::FinishExplorationLocked() {
-    if (!explore_timer_)
+    if (!exploring_.load())
         return;
-    lv_timer_delete(explore_timer_);
-    explore_timer_ = nullptr;
     exploring_.store(false);
     robot_eyes_->SetLookOffset(0);
-    if (explore_step_ != 0 && Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
+    robot_eyes_->SetExplorationMode(false);
+    if (Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
         current_face_expression_ = kynangso::kFaceEmotions[face_config_.idle_emotion];
         robot_eyes_->SetEmotion(current_face_expression_.c_str());
         if (face_gif_request_callback_)
@@ -1198,7 +1176,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                                  : mode == RobotEyesMode::Listening ? "listening"
                                  : mode == RobotEyesMode::Sad ? "sad"
                                                               : current_face_expression_.c_str();
-        if (face_gif_request_callback_)
+        if (face_gif_request_callback_ && !exploring_.load())
             face_gif_request_callback_(expression);
         ApplyUiMode();
     }
@@ -1368,6 +1346,11 @@ bool KyNangSoRobotDisplay::SetEmotion(const char* emotion) {
 
     if (emotion_callback_ && emotion != nullptr)
         emotion_callback_(emotion);
+
+    if (exploring_.load()) {
+        ApplyUiMode();
+        return true;
+    }
 
     bool emotion_set = false;
     if (face_preview_timer_ == nullptr && face_config_.follow_emotion) {

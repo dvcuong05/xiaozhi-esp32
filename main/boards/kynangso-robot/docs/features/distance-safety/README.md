@@ -52,11 +52,21 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 - Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
   đi qua interlock động cơ. Số đo lỗi, mất hoặc quá cũ sẽ chặn hướng tiến khi
   bảo vệ đang bật. Lệnh dừng và đi lùi vẫn có thể dùng để thoát khỏi vùng nguy hiểm.
-- Routine **Tự khám phá** dùng các xung PWM ngắn ở công suất thấp, đổi hướng khi
-  gặp vật cản và thử lùi khi phát hiện mép. Khi dữ liệu cảm biến không thể xác nhận
-  an toàn, routine dừng. Bấm **Dừng hành vi**, joystick hoặc nói
+- Routine **Tự khám phá** chạy nhịp motor 260–280 ms: khởi động bằng xung 65% mức
+  công suất đã hiệu chỉnh trong 70 ms rồi duy trì 45% để bánh thắng ma sát tĩnh
+  nhưng vẫn bò chậm; sau mỗi nhịp robot dừng ngắn cho cảm biến đo lại. Khi gặp vật
+  cản hoặc mép, robot lùi rồi dùng cung lùi để đổi hướng, kể cả khi interlock còn
+  chặn bánh tiến. Lệnh motor bị từ chối ngoài tình huống cảm biến đổi trạng thái
+  sẽ dừng routine thay vì lặp
+  vô hạn. Bấm **Dừng hành vi**, joystick hoặc nói
   **“Dừng robot”** để dừng. Routine chỉ được khởi chạy khi bảo vệ bật, cảm biến
   sẵn sàng, số đo còn mới và (ở chế độ mặt bàn) đã hiệu chuẩn.
+- TFT chuyển sang biểu cảm tò mò riêng: mắt lia tìm đường, nhìn gần khi vật ở
+  trong khoảng 500 mm, mở lớn khi gặp vật cản/mép, nhìn xuống khi lùi và nhìn
+  theo hướng cung lùi. Mỗi trạng thái lấy từ VL53L0X và hướng motor hiện tại;
+  biểu cảm không còn chạy danh sách cảm xúc ngẫu nhiên. Một cảm biến chỉ đo
+  khoảng cách trên trục đang chĩa tới, không nhận dạng danh tính vật thể hay
+  biết vật nằm lệch trái/phải.
 - Nếu lệnh khởi chạy bị từ chối, webserver và MCP trả lý do cụ thể như bảo vệ
   đang tắt, cảm biến chưa sẵn sàng, thiếu số đo mới, đang hiệu chuẩn, robot bận,
   hoặc TFT đang hiển thị nội dung khác.

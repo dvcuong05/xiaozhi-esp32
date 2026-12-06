@@ -31,12 +31,14 @@ hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng m
 | Dừng qua lệnh Stop hoặc giữ cảm biến chạm | Hai đèn nháy cùng lúc |
 | Hiếu động | Đèn đổi theo nhịp tiến, lùi và báo bên rẽ |
 | Dancing | Hai màu thay phiên theo từng bước nhảy, nghỉ giữa các nhịp |
-| Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ trong lúc mắt dò tìm |
+| Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ; mắt tò mò phản ứng với đường thoáng, vật gần, vật cản và mép |
 
 ## Hành vi nhanh
 
 Trong **Dashboard → Chuyển động → Hành vi nhanh**, chọn **Tự khám phá** để
-robot dò tìm bằng mắt, đèn và di chuyển chậm. Hành vi yêu cầu VL53L0X sẵn sàng
+robot dò tìm bằng mắt tò mò riêng, đèn và các nhịp motor ngắn. Mắt phản ứng theo
+số đo khoảng cách và trạng thái tránh vật cản/mép, không chỉ đổi ngẫu nhiên giữa
+các emoji. Hành vi yêu cầu VL53L0X sẵn sàng
 và interlock khoảng cách đã bật; nếu cảm biến chĩa xuống mặt bàn thì phải hiệu
 chuẩn trước. Một cảm biến chỉ giám sát được hướng đang chĩa tới. Chọn **Dừng
 hành vi**, lái joystick hoặc nói **“Dừng robot”** để kết thúc sớm. Chi tiết cấu
@@ -44,8 +46,10 @@ hình và giới hạn xem [tài liệu VL53L0X](../distance-safety/README.md).
 
 Khẩu lệnh “Robot tự khám phá đi” dùng `self.robot.be_lively` với
 `mode=explore`. Lệnh chỉ bắt đầu khi bảo vệ bật, có số đo mới và điều kiện
-hiệu chuẩn phù hợp; nếu thiếu robot trả lý do qua MCP. Robot có thể đợi lượt
-hội thoại kết thúc trước khi bắt đầu.
+hiệu chuẩn phù hợp; nếu thiếu robot trả lý do qua MCP. Một VL53L0X không nhận
+diện loại vật thể hay hướng trái/phải; robot chỉ suy luận theo khoảng cách trên
+trục cảm biến. Nếu cảm biến liên tục chặn lệnh tiến hoặc motor từ chối lệnh,
+routine dừng thay vì quay vòng không phản hồi.
 “Hiếu động” vẫn dùng `mode=lively`. Các đèn chỉ tham gia khi công tắc tổng và
 màu tương ứng đang bật. Hết hành vi, đèn quay về chế độ đã chọn.
 

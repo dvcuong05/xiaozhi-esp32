@@ -1,6 +1,8 @@
 #ifndef KYNANGSO_ROBOT_DRIVE_H_
 #define KYNANGSO_ROBOT_DRIVE_H_
 
+#include "features/motion/exploration_cue.h"
+
 #include <driver/gpio.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -8,10 +10,14 @@
 #include <freertos/task.h>
 
 #include <atomic>
+#include <functional>
+#include <mutex>
 
 // Two DC motors on the two H-bridges of an L298N, not a four-coil stepper.
 class RobotDrive {
 public:
+    using ExplorationObserver = std::function<void(kynangso::ExplorationCue, int)>;
+
     enum class Direction { Forward, Backward, Left, Right };
     enum class Routine { Lively, Dance, Explore };
     enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
@@ -55,6 +61,7 @@ public:
     bool SetCalibration(bool left_inverted, bool right_inverted, int left_power, int right_power,
                         bool swap_channels);
     void SetDistanceSafety(const SafetySnapshot& status);
+    void SetExplorationObserver(ExplorationObserver observer);
     SafetySnapshot GetDistanceSafety() const;
     bool CanExplore() const;
     void ConfigureEmotionMotion(bool enabled, int intensity);
@@ -107,6 +114,8 @@ private:
     std::atomic<bool> routine_cancel_{false};
     std::atomic<bool> routine_running_{false};
     std::atomic<LightCue> routine_light_{LightCue::Off};
+    std::mutex exploration_observer_mutex_;
+    ExplorationObserver exploration_observer_;
 
     static void StopTimer(void* context);
     static void RoutineTask(void* context);
@@ -115,6 +124,7 @@ private:
     void StopMotion();
     void SetOutputsLocked(int left, int right, int power_override = -1);
     bool MotionAllowed(int left, int right) const;
+    void PublishExplorationCue(kynangso::ExplorationCue cue, int range_mm);
     void RunExploration();
 };
 

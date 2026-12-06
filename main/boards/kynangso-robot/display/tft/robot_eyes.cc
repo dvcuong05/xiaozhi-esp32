@@ -375,7 +375,7 @@ void RobotEyesView::SetLookOffset(int direction) {
 void RobotEyesView::DrawFace(lv_event_t* event) {
     auto* view = static_cast<RobotEyesView*>(lv_event_get_user_data(event));
 #if CONFIG_LV_USE_GIF
-    if (view->gif_loaded_)
+    if (view->gif_loaded_ && !view->exploration_active_)
         return;
 #endif
     lv_area_t bounds;
@@ -396,7 +396,8 @@ void RobotEyesView::DrawFace(lv_event_t* event) {
     FaceCanvas eyes(lv_event_get_layer(event), bounds, view->theme_, frame);
     eyes.SetGeometryEnabled(true);
     kynangso::face_art::Draw(eyes, view->mode_, frame,
-                             view->status_mode_ == RobotEyesMode::Speaking);
+                             view->status_mode_ == RobotEyesMode::Speaking, view->exploration_cue_,
+                             view->exploration_range_mm_);
     DrawThemeForegroundEffects(canvas, view->theme_, frame);
 }
 
@@ -497,9 +498,9 @@ void RobotEyesView::SetVisible(bool visible) {
 void RobotEyesView::SetAnimation(bool enabled) {
     animation_enabled_ = enabled;
     if (timer_ != nullptr) {
-        if (enabled && visible_
+        if ((enabled || exploration_active_) && visible_
 #if CONFIG_LV_USE_GIF
-            && !gif_loaded_
+            && (!gif_loaded_ || exploration_active_)
 #endif
         )
             lv_timer_resume(timer_);
@@ -508,7 +509,7 @@ void RobotEyesView::SetAnimation(bool enabled) {
     }
 #if CONFIG_LV_USE_GIF
     if (gif_loaded_) {
-        if (enabled && visible_)
+        if (!exploration_active_ && enabled && visible_)
             lv_gif_resume(gif_);
         else
             lv_gif_pause(gif_);
@@ -527,6 +528,40 @@ void RobotEyesView::SetMode(RobotEyesMode mode) {
     if (gif_ != nullptr && !gif_single_active_)
         UpdateGif();
 #endif
+    Render();
+}
+
+void RobotEyesView::SetExplorationMode(bool enabled) {
+    exploration_active_ = enabled;
+    exploration_cue_ = kynangso::ExplorationCue::Scanning;
+    exploration_range_mm_ = 0;
+    SetMode(enabled ? RobotEyesMode::Exploring : status_mode_);
+    if (timer_ != nullptr) {
+        if (enabled && visible_)
+            lv_timer_resume(timer_);
+        else if (!animation_enabled_ || !visible_)
+            lv_timer_pause(timer_);
+    }
+#if CONFIG_LV_USE_GIF
+    if (gif_ != nullptr) {
+        if (enabled) {
+            lv_obj_add_flag(gif_, LV_OBJ_FLAG_HIDDEN);
+            lv_gif_pause(gif_);
+        } else if (gif_loaded_) {
+            lv_obj_clear_flag(gif_, LV_OBJ_FLAG_HIDDEN);
+            UpdateGif();
+        }
+    }
+#endif
+    SetAnimation(animation_enabled_);
+    Render();
+}
+
+void RobotEyesView::SetExplorationCue(kynangso::ExplorationCue cue, int range_mm) {
+    if (!exploration_active_)
+        return;
+    exploration_cue_ = cue;
+    exploration_range_mm_ = range_mm;
     Render();
 }
 
@@ -550,7 +585,7 @@ void RobotEyesView::SetStatus(RobotEyesMode mode) {
     if (gif_loaded_)
         UpdateGif();
 #endif
-    SetMode(mode);
+    SetMode(exploration_active_ ? RobotEyesMode::Exploring : mode);
 }
 
 void RobotEyesView::SetSpeechLevel(uint8_t level) {
@@ -564,6 +599,12 @@ void RobotEyesView::SetSpeechLevel(uint8_t level) {
 void RobotEyesView::UpdateGif() {
     if (gif_ == nullptr)
         return;
+    if (exploration_active_) {
+        lv_obj_add_flag(gif_, LV_OBJ_FLAG_HIDDEN);
+        if (timer_ != nullptr && visible_)
+            lv_timer_resume(timer_);
+        return;
+    }
     if (gif_single_active_) {
         if (!gif_loaded_)
             return;
@@ -621,7 +662,7 @@ void RobotEyesView::UpdateGif() {
 
 void RobotEyesView::RenderMouth() {
 #if CONFIG_LV_USE_GIF
-    if (gif_loaded_) {
+    if (gif_loaded_ && !exploration_active_) {
         lv_obj_add_flag(mouth_, LV_OBJ_FLAG_HIDDEN);
         return;
     }
@@ -721,6 +762,8 @@ bool RobotEyesView::MapEmotion(const char* emotion, RobotEyesMode& mode) {
 }
 
 bool RobotEyesView::SetEmotion(const char* emotion) {
+    if (exploration_active_)
+        return true;
     RobotEyesMode mode;
     if (!MapEmotion(emotion, mode))
         return false;

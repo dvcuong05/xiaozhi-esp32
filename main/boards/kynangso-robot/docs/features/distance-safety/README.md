@@ -53,10 +53,18 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 
 ### Truy vấn và điều khiển qua MCP
 
-Không thêm MCP tool mới để tránh tăng số lượng công cụ trên robot:
+Điều khiển cảm biến dùng `self.robot.be_lively` đã có, không đăng ký thêm MCP
+tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `action` sau:
 
-- Hỏi **“Cảm biến khoảng cách đang đọc gì?”**, **“Có vật cản phía trước không?”**
-  hoặc **“Robot có bật bảo vệ mép bàn không?”**. Trợ lý gọi
+- Nói **“Bật bảo vệ cảm biến khoảng cách”** để bật interlock (`action=enable`),
+  hoặc **“Tắt bảo vệ cảm biến khoảng cách”** (`action=disable`).
+- Nói **“Bật tránh vật cản phía trước”** (`action=forward`) để chọn hướng trước
+  và bật bảo vệ. Sau đó hướng module về phía trước robot.
+- Nói **“Bật bảo vệ mép bàn”** (`action=desk`) để chọn hướng nhìn xuống và bật
+  bảo vệ. Nếu chưa hiệu chuẩn, yêu cầu **“Hiệu chuẩn mặt bàn”** (`action=calibrate`)
+  khi robot đứng yên trên vùng phẳng.
+- Nếu hỏi **“Cảm biến khoảng cách đang đọc gì?”**, **“Có vật cản phía trước không?”**
+  hoặc **“Robot có bật bảo vệ mép bàn không?”**, trợ lý gọi
   `self.robot.get_status` và đọc object `distance_sensor`:
   `safety_enabled`, `sensor_ready`, `reading_valid`, `mode`, `obstacle`,
   `table_edge`, `calibrated`, `calibration_state`, `range_mm`, `age_ms`, `state`,
@@ -67,9 +75,9 @@ Không thêm MCP tool mới để tránh tăng số lượng công cụ trên ro
 - Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
   `self.robot.stop` dừng ngay routine và chuyển động hiện tại.
 
-Cấu hình và hiệu chuẩn được thực hiện trong webserver; MCP chỉ truy vấn và ra
-lệnh di chuyển/tự khám phá. Như vậy robot không cần MCP tool riêng để bật một
-cấu hình an toàn chưa được xác nhận tại chỗ.
+Khi bật interlock mà cảm biến chưa có số đo mới, lệnh tiến tiếp tục bị chặn.
+Chuyển sang chế độ mép bàn sẽ yêu cầu hiệu chuẩn nếu baseline chưa có; hiệu chuẩn
+chỉ bắt đầu khi cảm biến sẵn sàng và chế độ đang chọn là mép bàn.
 
 ## API webserver
 

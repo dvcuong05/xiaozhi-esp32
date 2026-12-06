@@ -256,6 +256,54 @@ static ToolResult StopRobot(kynangso::RobotController& controller, const Propert
     return "Robot stopped";
 }
 
+static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
+                                          const std::string& action) {
+    const auto current = controller.GetDistanceSensorStatus();
+    auto config = current.config;
+
+    if (action == "calibrate") {
+        if (config.mode != kynangso::DistanceMountMode::Desk)
+            return std::unexpected(
+                "Cảm biến chưa ở chế độ mép bàn. Hãy yêu cầu chuyển sang bảo vệ mép bàn trước.");
+        if (!current.sensor_ready)
+            return std::unexpected("VL53L0X chưa sẵn sàng: " + current.message);
+        if (!controller.CalibrateDeskSurface())
+            return std::unexpected("Không bắt đầu được hiệu chuẩn. Kiểm tra cảm biến và thử lại.");
+        return "Đang hiệu chuẩn mặt bàn. Giữ robot yên trên mặt phẳng đến khi hoàn tất.";
+    }
+
+    if (action == "enable") {
+        config.enabled = true;
+    } else if (action == "disable") {
+        config.enabled = false;
+    } else if (action == "forward") {
+        config.mode = kynangso::DistanceMountMode::Forward;
+        config.enabled = true;
+    } else if (action == "desk") {
+        config.mode = kynangso::DistanceMountMode::Desk;
+        config.enabled = true;
+    } else {
+        return std::unexpected(
+            "action nhận enable, disable, forward, desk hoặc calibrate.");
+    }
+
+    if (!controller.ConfigureDistanceSafety(config))
+        return std::unexpected("Không lưu được cấu hình bảo vệ VL53L0X vào bộ nhớ robot.");
+
+    const auto updated = controller.GetDistanceSensorStatus();
+    if (action == "disable")
+        return "Đã tắt interlock VL53L0X. Cảm biến vẫn đo để có thể truy vấn trạng thái.";
+    if (updated.config.mode == kynangso::DistanceMountMode::Desk && !updated.calibrated)
+        return "Đã bật bảo vệ mép bàn. Đặt robot yên trên mặt phẳng rồi yêu cầu hiệu chuẩn mặt bàn.";
+    if (!updated.sensor_ready || !updated.reading_valid)
+        return "Đã lưu cấu hình bảo vệ. Chưa có số đo cảm biến mới nên lệnh tiến đang bị chặn.";
+    if (action == "forward")
+        return "Đã bật bảo vệ vật cản phía trước. Hãy hướng cảm biến về phía trước robot.";
+    if (action == "desk")
+        return "Đã bật bảo vệ mép bàn; cấu hình hiệu chuẩn hiện tại vẫn còn hiệu lực.";
+    return "Đã bật interlock VL53L0X.";
+}
+
 static ToolResult SetRobotEmotion(kynangso::RobotController& controller,
                                   const PropertyList& properties) {
     const std::string emotion = properties["emotion"].value<std::string>();
@@ -817,28 +865,39 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                 PropertyList(), [&controller](const PropertyList& properties) {
                     return StopRobot(controller, properties);
                 });
+
+    Property routine_mode("mode", kPropertyTypeString, std::string("lively"));
+    routine_mode.SetMaxLength(24);
+    Property routine_name("name", kPropertyTypeString, std::string{});
+    routine_name.SetMaxLength(48);
+    Property sensor_action("action", kPropertyTypeString, std::string{});
+    sensor_action.SetMaxLength(16);
     mcp.AddTool(
         "self.robot.be_lively",
-                "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
+        "mode=lively cho Hiếu động: tiến, lùi và xoay cho đến khi yêu cầu dừng. "
         "mode=explore khi người dùng nói tự khám phá hoặc tò mò: dò tìm bằng mắt, đèn "
         "và di chuyển chậm có bảo vệ VL53L0X. Chỉ chạy khi bảo vệ khoảng cách đã bật, "
         "cảm biến có số đo mới; chế độ mặt bàn phải hiệu chuẩn trước. Cảm biến đơn hướng "
         "chỉ bảo vệ vùng đo trước cảm biến. Dùng self.robot.get_status để xem distance_sensor "
-        "và self.robot.stop để dừng. Khi được yêu cầu phát kịch bản đã lưu, "
-                "dùng mode=script và name là mã kịch bản trên thẻ nhớ. Chỉ phát khi người dùng yêu cầu.",
-                PropertyList({Property("mode", kPropertyTypeString, std::string("lively")),
-                              Property("name", kPropertyTypeString, std::string{})}),
-                [&controller](const PropertyList& properties) -> ToolResult {
-                    const auto mode = properties["mode"].value<std::string>();
-                    if (mode == "script")
-                        return controller.PlayScript(properties["name"].value<std::string>());
-                    if (mode == "explore") {
-                        if (controller.StartExploration())
+        "và self.robot.stop để dừng. mode=distance_safety dùng action=enable để bật interlock, "
+        "disable để tắt, forward để bật tránh vật cản phía trước, desk để bật bảo vệ mép bàn, "
+        "calibrate để hiệu chuẩn mặt bàn khi robot đứng yên trên vùng phẳng. Sau khi đổi cấu hình, "
+        "dùng self.robot.get_status để kiểm tra trạng thái. mode=script dùng name là mã kịch bản "
+        "trên thẻ nhớ; chỉ phát khi người dùng yêu cầu.",
+        PropertyList({routine_mode, routine_name, sensor_action}),
+        [&controller](const PropertyList& properties) -> ToolResult {
+            const auto mode = properties["mode"].value<std::string>();
+            if (mode == "script")
+                return controller.PlayScript(properties["name"].value<std::string>());
+            if (mode == "distance_safety")
+                return ConfigureDistanceSafety(controller,
+                                               properties["action"].value<std::string>());
+            if (mode == "explore") {
+                if (controller.StartExploration())
                     return "Robot bắt đầu tự khám phá chậm. Nói dừng để kết thúc.";
                 const auto distance = controller.GetDistanceSensorStatus();
                 if (!distance.config.enabled)
-                    return std::unexpected(
-                        "Chưa bật bảo vệ VL53L0X trong Dashboard → Chuyển động.");
+                    return std::unexpected("Chưa bật bảo vệ VL53L0X. Hãy bật bảo vệ trước.");
                 if (!distance.sensor_ready)
                     return std::unexpected("VL53L0X chưa sẵn sàng: " + distance.message);
                 if (!distance.reading_valid)
@@ -846,13 +905,13 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                         "Chưa có số đo VL53L0X mới. Kiểm tra dây SDA42/SCL41 và nguồn 3,3 V.");
                 if (!distance.calibrated)
                     return std::unexpected(
-                        "Hiệu chuẩn mặt bàn trong Dashboard trước khi tự khám phá.");
+                        "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.");
                 return std::unexpected("Robot đang bận hoặc màn hình TFT chưa sẵn sàng.");
-                    }
-                    if (mode != "lively")
-                        return std::unexpected("Hành vi không hợp lệ.");
-                    return StartLivelyRoutine(controller, properties);
-                });
+            }
+            if (mode != "lively")
+                return std::unexpected("Hành vi không hợp lệ.");
+            return StartLivelyRoutine(controller, properties);
+        });
     mcp.AddTool("self.robot.dance",
                 "Cho robot thực hiện chuỗi chuyển động nhảy nhanh, vui nhộn khi người dùng yêu cầu "
                 "nhảy/múa.",

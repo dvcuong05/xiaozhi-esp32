@@ -204,9 +204,10 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
 
 - **VL53L0X và Tự khám phá** — task cảm biến riêng, lọc số đo, cấu hình lưu NVS,
   interlock dùng chung cho lái tay/joystick/routine và truy vấn qua
-  `self.robot.get_status`. `self.robot.be_lively(mode=explore)` chỉ chạy chậm
-  khi bảo vệ bật và số đo còn mới; chế độ nhìn xuống yêu cầu hiệu chuẩn. Chưa
-  xác minh vật lý trên robot sau thay đổi này.
+  `self.robot.get_status`. Cùng MCP hiện có, `self.robot.be_lively` hỗ trợ
+  `mode=distance_safety` với action bật/tắt, chọn hướng trước/mép bàn và hiệu
+  chuẩn; `mode=explore` chỉ chạy khi bảo vệ bật, số đo mới và (ở chế độ mép bàn)
+  đã hiệu chuẩn. Chưa xác minh vật lý trên robot sau thay đổi này.
   [Cấu hình và giới hạn](features/distance-safety/README.md)
 
 ### 🎨 Màn hình và biểu cảm

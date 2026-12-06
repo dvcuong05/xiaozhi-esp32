@@ -22,6 +22,7 @@ public:
     enum class Routine { Lively, Dance, Explore };
     enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
     enum class SafetyBlockReason { None, SensorUnavailable, Hazard };
+    using SafetyObserver = std::function<void(bool, SafetyBlockReason, int, bool)>;
     struct SafetySnapshot {
         bool enabled = false;
         bool sensor_ready = false;
@@ -65,6 +66,7 @@ public:
                         bool swap_channels);
     void SetDistanceSafety(const SafetySnapshot& status);
     void SetExplorationObserver(ExplorationObserver observer);
+    void SetSafetyObserver(SafetyObserver observer);
     SafetySnapshot GetDistanceSafety() const;
     bool CanStartExploration() const;
     void ConfigureEmotionMotion(bool enabled, int intensity);
@@ -121,6 +123,10 @@ private:
     std::atomic<LightCue> routine_light_{LightCue::Off};
     std::mutex exploration_observer_mutex_;
     ExplorationObserver exploration_observer_;
+    SafetyObserver safety_observer_;
+    std::atomic<bool> safety_alert_active_{false};
+    std::atomic<SafetyBlockReason> safety_alert_reason_{SafetyBlockReason::None};
+    std::atomic<bool> safety_alert_table_edge_{false};
 
     static void StopTimer(void* context);
     static void RoutineTask(void* context);
@@ -132,6 +138,9 @@ private:
                           int right_power_override = -1);
     bool MotionAllowed(int left, int right) const;
     void PublishExplorationCue(kynangso::ExplorationCue cue, int range_mm);
+    void ReportSafetyBlock(SafetyBlockReason reason, int range_mm, bool table_edge);
+    void ClearSafetyBlock();
+    SafetyBlockReason GetMotionSafetyBlockReason(int left, int right) const;
     void RunExploration();
 };
 

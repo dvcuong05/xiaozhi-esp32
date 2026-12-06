@@ -212,6 +212,11 @@ bool SecondaryDisplay::RenderSecondOledLocked() {
         if (!oled_display_controller_.RenderBoot("KyNangSo Robot", network_line)) {
             return false;
         }
+    } else if (oled_safety_alert_active_) {
+        const bool warning_visible = (esp_timer_get_time() / 350000) % 2 == 0;
+        if (!oled_display_controller_.RenderSafetyAlert(oled_safety_reason_, oled_safety_detail_,
+                                                        warning_visible))
+            return false;
     } else if (info_display_active) {
         if (!oled_display_controller_.RenderInfo(oled_info_title_, oled_info_value_,
                                                 oled_info_status_, oled_info_detail_))
@@ -442,7 +447,9 @@ void SecondaryDisplay::TimeDisplayTask(void* pvParameters) {
             const bool temporary_info_active =
                 robot->oled_info_display_active_ &&
                 esp_timer_get_time() < robot->oled_info_display_until_us_;
-            if (temporary_info_active) {
+            if (robot->oled_safety_alert_active_) {
+                delay_ms = 250;
+            } else if (temporary_info_active) {
                 delay_ms = 1000;
             } else if (!robot->bluetooth_text_.empty()) {
                 delay_ms = 100;
@@ -520,6 +527,34 @@ void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char
     if (time_display_task_handle_ != nullptr) {
         xTaskNotifyGive(time_display_task_handle_);
     }
+}
+
+void SecondaryDisplay::ShowSafetyAlert(const char* reason, const char* detail) {
+    if (!enabled_ || second_display_mutex_ == nullptr)
+        return;
+    xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
+    OledDisplayController::NormalizeText(reason, oled_safety_reason_, sizeof(oled_safety_reason_));
+    OledDisplayController::NormalizeText(detail, oled_safety_detail_, sizeof(oled_safety_detail_));
+    oled_safety_alert_active_ = true;
+    RenderSecondOledLocked();
+    xSemaphoreGive(second_display_mutex_);
+    if (time_display_task_handle_ != nullptr)
+        xTaskNotifyGive(time_display_task_handle_);
+}
+
+void SecondaryDisplay::ClearSafetyAlert() {
+    if (second_display_mutex_ == nullptr)
+        return;
+    xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
+    const bool was_active = oled_safety_alert_active_;
+    oled_safety_alert_active_ = false;
+    oled_safety_reason_[0] = '\0';
+    oled_safety_detail_[0] = '\0';
+    if (was_active && enabled_ && available_)
+        RenderSecondOledLocked();
+    xSemaphoreGive(second_display_mutex_);
+    if (was_active && time_display_task_handle_ != nullptr)
+        xTaskNotifyGive(time_display_task_handle_);
 }
 
 void SecondaryDisplay::ApplySettings() {

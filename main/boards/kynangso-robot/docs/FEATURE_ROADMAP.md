@@ -154,7 +154,9 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
   đo khoảng cách, interlock fail-closed, chọn hướng vật cản/mặt bàn và hiệu chuẩn.
   Cần kiểm tra trên board thật sau build: I²C SDA42/SCL41, độ ổn định số đo,
   dừng bánh khi có vật cản hoặc mất mẫu, rồi mới thử mép bàn với robot được giữ
-  an toàn. Một cảm biến chỉ giám sát được hướng nó đang chĩa tới.
+  an toàn. Cảnh báo dừng đã phủ lý do lên OLED (icon nhấp nháy, tự phục hồi nền)
+  và nháy Edison 3 giây nếu đèn đã bật; xác nhận phần cứng còn chờ board. Một
+  cảm biến chỉ giám sát được hướng nó đang chĩa tới.
 - [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick, dừng và nhịp tự khám phá (tiến/lùi/rẽ). Kiểm tra trên robot thật; có thể bổ sung cảnh báo pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
 - [ ] **Điều khiển hồng ngoại**: xác nhận module phát; nếu cần học remote thì
   chọn thêm module thu. Bắt đầu với tập lệnh và model TV/điều hòa cụ thể.

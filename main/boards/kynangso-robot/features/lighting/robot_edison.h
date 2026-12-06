@@ -20,6 +20,7 @@ public:
     void Init(const RobotDrive& drive, std::function<bool()> exploring);
     bool Enable(bool enabled);
     bool Play(Effect effect);
+    bool PlaySafetyWarning();
     struct Config {
         bool enabled = false;
         bool warm_enabled = true;
@@ -62,6 +63,8 @@ private:
     Effect effect_ = Effect::Warm;
     int64_t effect_start_ = 0;
     int64_t effect_end_ = 0;
+    int64_t safety_warning_until_ = 0;
+    int64_t safety_warning_start_ = 0;
     int warm_ = -1;
     int cool_ = -1;
 };

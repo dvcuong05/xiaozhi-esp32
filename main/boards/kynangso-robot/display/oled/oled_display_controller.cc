@@ -634,6 +634,54 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     return true;
 }
 
+bool OledDisplayController::RenderSafetyAlert(const char* reason, const char* detail,
+                                              bool warning_visible) {
+    if (framebuffer_ == nullptr || framebuffer_size_ == 0 || width_ <= 0 || height_ <= 0)
+        return false;
+
+    char normalized_reason[48] = {};
+    char normalized_detail[48] = {};
+    NormalizeText(reason, normalized_reason, sizeof(normalized_reason));
+    NormalizeText(detail, normalized_detail, sizeof(normalized_detail));
+    Clear();
+
+    const auto line = [this](int x0, int y0, int x1, int y1) {
+        const int dx = std::abs(x1 - x0);
+        const int dy = std::abs(y1 - y0);
+        const int steps = std::max(dx, dy);
+        for (int i = 0; i <= steps; ++i) {
+            SetPixel(x0 + (x1 - x0) * i / std::max(steps, 1),
+                     y0 + (y1 - y0) * i / std::max(steps, 1));
+        }
+    };
+
+    // Outline a compact warning triangle. Blink only its exclamation mark so
+    // the reason remains readable while the alert is active.
+    constexpr int icon_x = 4;
+    constexpr int icon_y = 2;
+    line(icon_x + 8, icon_y, icon_x, icon_y + 15);
+    line(icon_x, icon_y + 15, icon_x + 16, icon_y + 15);
+    line(icon_x + 16, icon_y + 15, icon_x + 8, icon_y);
+    if (warning_visible) {
+        line(icon_x + 8, icon_y + 4, icon_x + 8, icon_y + 10);
+        SetPixel(icon_x + 8, icon_y + 13);
+    }
+
+    const int text_x = icon_x + 21;
+    DrawFontText("CẢNH BÁO AN TOÀN", text_x, 2, &robot_oled_font_10);
+    for (int x = 2; x < width_ - 2; x += 2)
+        SetPixel(x, 18);
+
+    if (height_ < 45) {
+        DrawCenteredFontText(normalized_reason, 18, &robot_oled_font_10);
+    } else {
+        DrawCenteredFontText(normalized_reason, 22, &robot_oled_font_10);
+        if (normalized_detail[0] != '\0')
+            DrawCenteredFontText(normalized_detail, height_ - 15, &robot_oled_font_10);
+    }
+    return true;
+}
+
 bool OledDisplayController::RenderBluetooth(const char* text, int phase) {
     if (!framebuffer_ || width_ <= 0 || height_ <= 0)
         return false;

@@ -102,6 +102,38 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                         view->SetExplorationCue(cue, range_mm);
                 });
         });
+    drive_.SetSafetyObserver(
+        [alive = safety_ui_alive_, oled = &secondary_, lights = &edison_](
+            bool active, RobotDrive::SafetyBlockReason reason, int range_mm, bool table_edge) {
+            Application::GetInstance().Schedule(
+                [alive, oled, lights, active, reason, range_mm, table_edge]() {
+                    if (!alive->load())
+                        return;
+                    if (!active) {
+                        oled->ClearSafetyAlert();
+                        return;
+                    }
+
+                    const char* message = "CÓ VẬT CẢN PHÍA TRƯỚC";
+                    const char* detail_prefix = "Đã chặn di chuyển";
+                    if (reason == RobotDrive::SafetyBlockReason::SensorUnavailable) {
+                        message = "LỖI CẢM BIẾN";
+                        detail_prefix = "Kiểm tra VL53L0X";
+                    } else if (table_edge) {
+                        message = "MÉP BÀN PHÍA TRƯỚC";
+                        detail_prefix = "Lùi thẳng để an toàn";
+                    }
+                    char detail[48] = {};
+                    if (reason == RobotDrive::SafetyBlockReason::Hazard && range_mm > 0) {
+                        std::snprintf(detail, sizeof(detail), "%s · %d mm", detail_prefix,
+                                      range_mm);
+                    } else {
+                        std::snprintf(detail, sizeof(detail), "%s", detail_prefix);
+                    }
+                    oled->ShowSafetyAlert(message, detail);
+                    lights->PlaySafetyWarning();
+                });
+        });
     time_service_ = std::make_shared<RobotTimeService>(
         [this](const TimeView& view, TimeRingtone ringtone) {
             using FocusPhase = RobotEdison::FocusPhase;
@@ -479,8 +511,11 @@ RobotController::~RobotController() {
     if (script_worker_.joinable())
         script_worker_.join();
     exploration_ui_alive_->store(false);
+    safety_ui_alive_->store(false);
     exploration_ui_generation_->fetch_add(1);
     drive_.SetExplorationObserver({});
+    drive_.SetSafetyObserver({});
+    secondary_.ClearSafetyAlert();
     drive_.Stop();
     display_.StopExploration();
     face_theme_alive_->store(false);

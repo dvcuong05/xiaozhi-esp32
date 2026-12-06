@@ -38,6 +38,8 @@ public:
     void ShowText(const std::string& text, int duration_ms, int speed);
     void ShowInfo(const char* title, const char* value, const char* status, const char* detail,
                   int duration_ms);
+    void ShowSafetyAlert(const char* reason, const char* detail);
+    void ClearSafetyAlert();
     void SetBluetoothStatus(const std::string& text, int phase);
     void OnBootEvent(const BootEvent& event);
 
@@ -76,6 +78,9 @@ private:
     char oled_info_value_[32] = {};
     char oled_info_status_[48] = {};
     char oled_info_detail_[48] = {};
+    bool oled_safety_alert_active_ = false;
+    char oled_safety_reason_[48] = {};
+    char oled_safety_detail_[48] = {};
     BootStage boot_stage_ = BootStage::SystemInitializing;
     char boot_stage_detail_[kBootEventDetailSize] = {};
 

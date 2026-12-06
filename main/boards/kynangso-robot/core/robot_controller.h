@@ -159,6 +159,7 @@ private:
         std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> exploration_ui_alive_ =
         std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<bool>> safety_ui_alive_ = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<uint32_t>> exploration_ui_generation_ =
         std::make_shared<std::atomic<uint32_t>>(0);
     std::unique_ptr<FaceThemeService> face_themes_;

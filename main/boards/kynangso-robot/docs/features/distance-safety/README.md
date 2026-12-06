@@ -134,6 +134,14 @@ OLED chưa bật hoặc chưa kết nối, luồng MCP vẫn trả trạng thái
 Thông tin cảm biến và thông báo Bluetooth trên OLED dùng chung Noto Sans 10 px
 với chữ chạy để giữ dấu tiếng Việt đúng vị trí; đồng hồ vẫn dùng bitmap 5×7.
 
+Khi interlock từ chối lệnh joystick/routine hoặc cảm biến buộc motor đang chạy
+dừng, OLED phụ phủ cảnh báo có biểu tượng tam giác nhấp nháy, nguyên nhân (lỗi
+cảm biến, mép bàn hoặc vật cản) và khoảng cách nếu có. Cấu hình cùng nội dung
+OLED nền được giữ nguyên; khi trạng thái nguy hiểm được gỡ, nền tự hiển thị lại.
+Nếu công tắc tổng Edison và ít nhất một kênh màu đang bật, đèn vàng cam chạy
+mode cảnh báo nguy hiểm trong 3 giây rồi trở lại mode/hiệu ứng đã chọn. Nếu
+chỉ đèn xanh dương đang bật thì cảnh báo dùng đèn đó. Đèn không tự bật để báo+lỗi khi công tắc tổng hoặc cả hai kênh đang tắt.
+
 Trên webserver, mục **Hướng dẫn cảm biến & khẩu lệnh MCP** nằm trong phần thu
 gọn và mặc định đóng. Mục này tóm tắt hai hướng lắp, nhịp đo/standby và các
 khẩu lệnh chính để người dùng tra nhanh mà không chiếm diện tích dashboard.
@@ -163,5 +171,6 @@ khỏi mặt đất. Với chế độ mép bàn, hiệu chuẩn trên vùng ph�
 robot được giữ chắc và có người sẵn sàng dừng. Không để **Tự khám phá** chạy
 không giám sát.
 
-Firmware đã có cấu hình và đường xử lý. Việc xác nhận I²C, ngưỡng, dừng motor
-và phản ứng thực tế vẫn cần thử trên board có đúng module và cách lắp này.
+Firmware đã có cấu hình, cảnh báo OLED/đèn và đường xử lý. Việc xác nhận I²C,
+ngưỡng, dừng motor, nội dung cảnh báo và phục hồi hiển thị/đèn vẫn cần thử
+trên board có đúng module và cách lắp này.

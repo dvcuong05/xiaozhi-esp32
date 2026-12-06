@@ -89,6 +89,7 @@ bool RobotEdison::Enable(bool enabled) {
             return false;
     } else {
         esp_timer_stop(timer_);
+        safety_warning_until_ = 0;
         Output(0, 0);
     }
     effect_end_ = 0;
@@ -211,6 +212,15 @@ bool RobotEdison::Play(Effect effect) {
     return true;
 }
 
+bool RobotEdison::PlaySafetyWarning() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!config_.enabled || (!config_.warm_enabled && !config_.cool_enabled))
+        return false;
+    safety_warning_start_ = esp_timer_get_time();
+    safety_warning_until_ = safety_warning_start_ + 3000000;
+    return true;
+}
+
 void RobotEdison::Tick(void* context) {
     auto* led = static_cast<RobotEdison*>(context);
     if (led->mutex_.try_lock()) {
@@ -222,6 +232,11 @@ void RobotEdison::Tick(void* context) {
 
 void RobotEdison::Render() {
     const int64_t now = esp_timer_get_time();
+    if (now < safety_warning_until_) {
+        const int64_t elapsed_ms = (now - safety_warning_start_) / 1000;
+        const int duty = elapsed_ms % 700 < 250 ? 125 : 0;
+        return config_.warm_enabled ? Output(duty, 0) : Output(0, duty);
+    }
     if (now < turn_deadline_ && !(now < effect_end_ && effect_ == Effect::Stop)) {
         const int duty = ((now - turn_started_at_) / 250000) % 2 == 0 ? 110 : 0;
         // Pins are named by where the lamps sit when viewed from the front.

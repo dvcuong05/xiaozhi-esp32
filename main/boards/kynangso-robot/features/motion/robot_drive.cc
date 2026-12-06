@@ -290,6 +290,10 @@ RobotDrive::SafetyBlockReason RobotDrive::GetJoystickSafetyBlockReason(int x, in
     int right = 0;
     int turn = 0;
     MapJoystickAxesToWheels(x, y, left, right, turn);
+    return GetMotionSafetyBlockReason(left, right);
+}
+
+RobotDrive::SafetyBlockReason RobotDrive::GetMotionSafetyBlockReason(int left, int right) const {
     if (MotionAllowed(left, right))
         return SafetyBlockReason::None;
     if (safety_calibrating_.load() || !safety_sensor_ready_.load() ||
@@ -300,15 +304,25 @@ RobotDrive::SafetyBlockReason RobotDrive::GetJoystickSafetyBlockReason(int x, in
 
 bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int power_override,
                             int right_power_override) {
-    if (inhibited_.load() || !MotionAllowed(left, right))
+    if (inhibited_.load())
         return false;
+    auto block_reason = GetMotionSafetyBlockReason(left, right);
+    if (block_reason != SafetyBlockReason::None) {
+        ReportSafetyBlock(block_reason, safety_range_mm_.load(), safety_table_edge_.load());
+        return false;
+    }
     if (steps <= 0 || steps > kMaxSteps || delay_ms < 0 || delay_ms > kMaxDelayMs ||
         mutex_ == nullptr || stop_timer_ == nullptr) {
         return false;
     }
     xSemaphoreTake(mutex_, portMAX_DELAY);
-    if (inhibited_.load() || !MotionAllowed(left, right)) {
+    const bool blocked_by_safety = !inhibited_.load() && !MotionAllowed(left, right);
+    if (inhibited_.load() || blocked_by_safety) {
         xSemaphoreGive(mutex_);
+        if (blocked_by_safety) {
+            block_reason = GetMotionSafetyBlockReason(left, right);
+            ReportSafetyBlock(block_reason, safety_range_mm_.load(), safety_table_edge_.load());
+        }
         return false;
     }
     if ((power_override >= 0 && (power_override < 15 || power_override > 100)) ||
@@ -765,6 +779,62 @@ void RobotDrive::SetExplorationObserver(ExplorationObserver observer) {
     exploration_observer_ = std::move(observer);
 }
 
+void RobotDrive::SetSafetyObserver(SafetyObserver observer) {
+    SafetyObserver callback;
+    bool alert_active = false;
+    SafetyBlockReason reason = SafetyBlockReason::None;
+    bool table_edge = false;
+    {
+        std::lock_guard<std::mutex> lock(exploration_observer_mutex_);
+        safety_observer_ = std::move(observer);
+        callback = safety_observer_;
+        alert_active = safety_alert_active_.load();
+        reason = safety_alert_reason_.load();
+        table_edge = safety_alert_table_edge_.load();
+    }
+    if (callback && alert_active)
+        callback(true, reason, safety_range_mm_.load(), table_edge);
+}
+
+void RobotDrive::ReportSafetyBlock(SafetyBlockReason reason, int range_mm, bool table_edge) {
+    if (reason == SafetyBlockReason::None)
+        return;
+    SafetyObserver observer;
+    {
+        std::lock_guard<std::mutex> lock(exploration_observer_mutex_);
+        const bool was_active = safety_alert_active_.load();
+        const SafetyBlockReason previous_reason = safety_alert_reason_.load();
+        const bool previous_edge = safety_alert_table_edge_.load();
+        if (was_active && previous_reason == reason && previous_edge == table_edge)
+            return;
+        safety_alert_reason_.store(reason);
+        safety_alert_table_edge_.store(table_edge);
+        safety_alert_active_.store(true);
+        observer = safety_observer_;
+    }
+    if (observer)
+        observer(true, reason, range_mm, table_edge);
+}
+
+void RobotDrive::ClearSafetyBlock() {
+    SafetyObserver observer;
+    SafetyBlockReason reason = SafetyBlockReason::None;
+    bool table_edge = false;
+    {
+        std::lock_guard<std::mutex> lock(exploration_observer_mutex_);
+        if (!safety_alert_active_.load())
+            return;
+        reason = safety_alert_reason_.load();
+        table_edge = safety_alert_table_edge_.load();
+        safety_alert_active_.store(false);
+        safety_alert_reason_.store(SafetyBlockReason::None);
+        safety_alert_table_edge_.store(false);
+        observer = safety_observer_;
+    }
+    if (observer)
+        observer(false, reason, safety_range_mm_.load(), table_edge);
+}
+
 void RobotDrive::PublishExplorationCue(kynangso::ExplorationCue cue, int range_mm) {
     ExplorationObserver observer;
     {
@@ -877,22 +947,39 @@ void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
     safety_calibrating_.store(status.calibrating);
     safety_range_mm_.store(status.range_mm);
 
-    if (mutex_ == nullptr)
-        return;
-    xSemaphoreTake(mutex_, portMAX_DELAY);
-    if ((running_ || emotion_active_) && !MotionAllowed(active_left_, active_right_)) {
-        if (stop_timer_ != nullptr)
-            esp_timer_stop(stop_timer_);
-        if (emotion_active_)
-            CancelEmotionLocked();
-        else {
-            SetOutputsLocked(0, 0);
-            active_left_ = active_right_ = 0;
-            running_ = false;
-            deadline_us_ = 0;
+    bool stopped_by_safety = false;
+    if (mutex_ != nullptr) {
+        xSemaphoreTake(mutex_, portMAX_DELAY);
+        if ((running_ || emotion_active_) && !MotionAllowed(active_left_, active_right_)) {
+            stopped_by_safety = true;
+            if (stop_timer_ != nullptr)
+                esp_timer_stop(stop_timer_);
+            if (emotion_active_)
+                CancelEmotionLocked();
+            else {
+                SetOutputsLocked(0, 0);
+                active_left_ = active_right_ = 0;
+                running_ = false;
+                deadline_us_ = 0;
+            }
         }
+        xSemaphoreGive(mutex_);
     }
-    xSemaphoreGive(mutex_);
+
+    if (stopped_by_safety) {
+        const auto reason = status.calibrating || !status.sensor_ready || !status.reading_valid ||
+                                    (status.desk_mode && !status.calibrated)
+                                ? SafetyBlockReason::SensorUnavailable
+                                : SafetyBlockReason::Hazard;
+        ReportSafetyBlock(reason, status.range_mm, status.table_edge);
+    }
+
+    const bool safe =
+        !status.enabled || (status.sensor_ready && status.reading_valid && !status.calibrating &&
+                            (!status.desk_mode || (status.calibrated && !status.table_edge)) &&
+                            (status.desk_mode || !status.obstacle));
+    if (safe)
+        ClearSafetyBlock();
 }
 
 RobotDrive::SafetySnapshot RobotDrive::GetDistanceSafety() const {
@@ -1015,6 +1102,7 @@ void RobotDrive::EmotionTimer(void* context) {
     auto* drive = static_cast<RobotDrive*>(context);
     if (xSemaphoreTake(drive->mutex_, 0) != pdTRUE)
         return;
+    bool blocked_by_safety = false;
     // Four bounded pulses, each followed by a stopped interval. This board has
     // digital H-bridge outputs: intensity changes pulse duration, not PWM speed.
     static constexpr int8_t patterns[8][4][2] = {
@@ -1039,6 +1127,7 @@ void RobotDrive::EmotionTimer(void* context) {
             const int right = moving ? pulse[1] : 0;
             if (moving && !drive->MotionAllowed(left, right)) {
                 drive->CancelEmotionLocked();
+                blocked_by_safety = true;
             } else {
                 drive->SetOutputsLocked(left, right);
                 drive->active_left_ = left;
@@ -1049,4 +1138,8 @@ void RobotDrive::EmotionTimer(void* context) {
         }
     }
     xSemaphoreGive(drive->mutex_);
+    if (blocked_by_safety) {
+        drive->ReportSafetyBlock(drive->GetMotionSafetyBlockReason(1, 1),
+                                 drive->safety_range_mm_.load(), drive->safety_table_edge_.load());
+    }
 }

@@ -35,6 +35,7 @@ public:
     bool RenderBluetooth(const char* text, int phase);
     bool RenderBoot(const char* title, const char* network_line);
     bool RenderInfo(const char* title, const char* value, const char* status, const char* detail);
+    bool RenderSafetyAlert(const char* reason, const char* detail, bool warning_visible);
     bool Render(const OledDisplaySettings& settings, const char* status_line_1,
                 const char* status_line_2, time_t now, int wifi_rssi = 0);
 

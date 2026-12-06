@@ -29,6 +29,7 @@ hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng m
 | Giận hoặc lỗi nghiêm trọng | Vàng cam nháy |
 | Rẽ khi dùng joystick | Rẽ trái theo hướng robot: xanh dương. Rẽ phải: vàng cam. Xi nhan ưu tiên trong lúc rẽ rồi trả về chế độ đang chạy. |
 | Dừng qua lệnh Stop hoặc giữ cảm biến chạm | Hai đèn nháy cùng lúc |
+| Interlock chặn hướng lái hoặc cảm biến buộc motor dừng | Chạy mode cảnh báo nguy hiểm 3 giây rồi trở lại mode đã chọn; dùng xanh dương nếu vàng cam đang tắt |
 | Hiếu động | Đèn đổi theo nhịp tiến, lùi và báo bên rẽ |
 | Dancing | Hai màu thay phiên theo từng bước nhảy, nghỉ giữa các nhịp |
 | Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ; mắt tò mò phản ứng với đường thoáng, vật gần, vật cản và mép |

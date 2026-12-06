@@ -59,9 +59,9 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 - Routine **Tự khám phá** giữ bánh chạy liên tục bằng lệnh gia hạn mỗi 100 ms;
   watchdog motor dừng bánh nếu task không gia hạn trong 260 ms. Ở hướng cảm biến
   trước, routine vẫn chạy cung quét để tránh vật cản. Ở chế độ mặt bàn, robot
-  chỉ chạy thẳng ở mức 55%, không phát xung khởi động mạnh và không tự quét,
-  pivot hay đánh lái: một cảm biến nhìn xuống không thể giám sát mép bên/hậu khi
-  thân xe xoay.
+  chỉ chạy thẳng ở công suất hành trình 75%, dùng xung khởi động 90% trong nhịp
+  đầu để thắng lực cản của bánh, và không tự quét, pivot hay đánh lái: một cảm
+  biến nhìn xuống không thể giám sát mép bên/hậu khi thân xe xoay.
 - Khi một mẫu hợp lệ vượt baseline mặt bàn cộng biên mép, interlock chặn tiến
   ngay. Routine lùi thẳng tối thiểu 700 ms, có thể kéo dài từng đoạn ngắn tối đa
   1300 ms nếu mẫu hợp lệ vẫn xác nhận mép. Khi cảm biến xác nhận lại mặt bàn,

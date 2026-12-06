@@ -36,7 +36,6 @@ constexpr int kExploreSensorStartupWaitMs = 2500;
 constexpr int kExploreSensorPollMs = 50;
 constexpr int kExploreSensorRecoveryWaitMs = 3000;
 constexpr int kExploreSensorRecoveryIntervalMs = 120;
-constexpr int kExploreDeskMotorPowerPercent = 55;
 
 void MapJoystickAxesToWheels(int x, int y, int& left, int& right, int& turn) {
     turn = 0;
@@ -446,7 +445,7 @@ void RobotDrive::RunRoutine(Routine routine) {
                 routine_cancel_.store(true);
                 break;
             }
-            const auto cue = segment.direction == Direction::Left ? LightCue::Left
+            const auto cue = segment.direction == Direction::Left    ? LightCue::Left
                              : segment.direction == Direction::Right ? LightCue::Right
                              : routine == Routine::Dance
                                  ? (index % 2 == 0 ? LightCue::DanceWarm : LightCue::DanceCool)
@@ -518,8 +517,7 @@ void RobotDrive::RunExploration() {
 
     while (!routine_cancel_.load()) {
         const SafetySnapshot safety = GetDistanceSafety();
-        if (!safety.enabled || safety.calibrating ||
-            (safety.desk_mode && !safety.calibrated)) {
+        if (!safety.enabled || safety.calibrating || (safety.desk_mode && !safety.calibrated)) {
             ESP_LOGW(kTag, "Exploration stopped because distance safety is not configured");
             break;
         }
@@ -623,8 +621,7 @@ void RobotDrive::RunExploration() {
 
         int left = 1;
         int right = 1;
-        int left_power = safety.desk_mode ? kExploreDeskMotorPowerPercent
-                                          : kExploreMotorPowerPercent;
+        int left_power = kExploreMotorPowerPercent;
         int right_power = left_power;
         kynangso::ExplorationCue cue = kynangso::ExplorationCue::Scanning;
         LightCue light = LightCue::Forward;
@@ -656,8 +653,7 @@ void RobotDrive::RunExploration() {
 
         routine_light_.store(light);
         publish_cue(cue, safety.range_mm);
-        const int start_power =
-            safety.desk_mode ? kExploreDeskMotorPowerPercent : kExploreKickPowerPercent;
+        const int start_power = kExploreKickPowerPercent;
         const int command_left_power = motor_started ? left_power : start_power;
         const int command_right_power = motor_started ? right_power : start_power;
         if (!MoveWheels(left, right, kExploreMotorLeaseMs, 1, command_left_power,
@@ -782,8 +778,7 @@ bool RobotDrive::MotionAllowed(int left, int right) const {
     if (safety_calibrating_.load())
         return false;
     const bool desk_mode = safety_desk_mode_.load();
-    const bool sensor_unavailable =
-        !safety_sensor_ready_.load() || !safety_reading_valid_.load();
+    const bool sensor_unavailable = !safety_sensor_ready_.load() || !safety_reading_valid_.load();
     // A downward sensor cannot certify a reverse or turning path while its
     // measurement is missing. In desk mode, fail closed for every direction.
     if (desk_mode && (sensor_unavailable || !safety_calibrated_.load()))

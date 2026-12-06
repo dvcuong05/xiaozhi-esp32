@@ -50,6 +50,7 @@ private:
     void RunSensorTask();
     bool InitializeSensor();
     bool ReadRange(int* range_mm);
+    void EnterStandby();
     bool Calibrate();
     void PublishDriveSafety();
     void UpdateReading(bool valid, int range_mm);
@@ -81,6 +82,7 @@ private:
     size_t history_index_ = 0;
     VL53L0X_Dev_t sensor_{};
     bool sensor_initialized_ = false;
+    bool sensor_standby_ = false;
 };
 
 }  // namespace kynangso

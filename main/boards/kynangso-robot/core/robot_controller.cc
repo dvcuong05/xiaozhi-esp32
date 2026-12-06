@@ -879,7 +879,7 @@ void RobotController::ShowDistanceSensorStatusOnOled() {
         std::snprintf(value, sizeof(value), "-- mm");
     }
 
-    const char* state_text = "ĐANG ĐO";
+    const char* state_text = status.config.enabled ? "ĐANG ĐO" : "TIẾT KIỆM";
     if (!status.sensor_ready) {
         state_text = "LỖI CẢM BIẾN";
     } else if (status.state == "calibrating") {

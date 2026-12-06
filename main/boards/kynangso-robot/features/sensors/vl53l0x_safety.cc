@@ -14,7 +14,9 @@ namespace kynangso {
 namespace {
 constexpr char kTag[] = "VL53L0XSafety";
 constexpr int kSensorPeriodEnabledMs = 120;
-constexpr int kSensorPeriodIdleMs = 500;
+constexpr int kSensorPeriodIdleMs = 3000;
+constexpr int kSensorFreshnessEnabledMs = 700;
+constexpr int kSensorFreshnessIdleMs = 4500;
 constexpr int kMaxRangeMm = 2000;
 
 bool CheckPal(VL53L0X_Error error, const char* operation) {
@@ -89,6 +91,7 @@ bool Vl53l0xSafety::InitializeSensor() {
         return false;
     }
     sensor_initialized_ = true;
+    sensor_standby_ = false;
 
     uint32_t ref_spad_count = 0;
     uint8_t is_aperture_spads = 0;
@@ -114,6 +117,12 @@ bool Vl53l0xSafety::InitializeSensor() {
 }
 
 bool Vl53l0xSafety::ReadRange(int* range_mm) {
+    if (sensor_standby_) {
+        if (!CheckPal(VL53L0X_SetPowerMode(&sensor_, VL53L0X_POWERMODE_IDLE_LEVEL1),
+                      "Wake from standby"))
+            return false;
+        sensor_standby_ = false;
+    }
     VL53L0X_RangingMeasurementData_t measurement{};
     const auto error = VL53L0X_PerformSingleRangingMeasurement(&sensor_, &measurement);
     if (error != VL53L0X_ERROR_NONE || measurement.RangeStatus != 0 ||
@@ -121,6 +130,15 @@ bool Vl53l0xSafety::ReadRange(int* range_mm) {
         return false;
     *range_mm = measurement.RangeMilliMeter;
     return true;
+}
+
+void Vl53l0xSafety::EnterStandby() {
+    if (!sensor_initialized_ || sensor_standby_)
+        return;
+    if (CheckPal(VL53L0X_SetPowerMode(&sensor_, VL53L0X_POWERMODE_STANDBY_LEVEL1),
+                 "Enter standby")) {
+        sensor_standby_ = true;
+    }
 }
 
 void Vl53l0xSafety::RunSensorTask() {
@@ -134,7 +152,7 @@ void Vl53l0xSafety::RunSensorTask() {
                     "Không đọc được VL53L0X. Kiểm tra nguồn 3,3 V, GND, SDA42 và SCL41.";
             }
             PublishDriveSafety();
-            vTaskDelay(pdMS_TO_TICKS(3000));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
             continue;
         }
         {
@@ -158,13 +176,16 @@ void Vl53l0xSafety::RunSensorTask() {
             std::lock_guard<std::mutex> lock(mutex_);
             protection_enabled = config_.enabled;
         }
-        vTaskDelay(
-            pdMS_TO_TICKS(protection_enabled ? kSensorPeriodEnabledMs : kSensorPeriodIdleMs));
+        if (!protection_enabled)
+            EnterStandby();
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(protection_enabled ? kSensorPeriodEnabledMs
+                                                                  : kSensorPeriodIdleMs));
     }
 
     if (sensor_initialized_) {
         vl53l0x_idf_deinit(&sensor_);
         sensor_initialized_ = false;
+        sensor_standby_ = false;
     }
     task_ = nullptr;
     vTaskDelete(nullptr);
@@ -240,7 +261,8 @@ void Vl53l0xSafety::PublishDriveSafety() {
         safety.reading_valid = reading_valid_;
         const int64_t age_us = last_read_us_ == 0 ? std::numeric_limits<int64_t>::max()
                                                   : esp_timer_get_time() - last_read_us_;
-        const int freshness_limit_ms = config_.enabled ? 700 : 1500;
+        const int freshness_limit_ms =
+            config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs;
         if (age_us > static_cast<int64_t>(freshness_limit_ms) * 1000)
             safety.reading_valid = false;
         safety.obstacle = obstacle_;
@@ -267,7 +289,9 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     status.age_ms =
         last_read_us_ == 0 ? -1 : static_cast<int>((esp_timer_get_time() - last_read_us_) / 1000);
     status.calibration_state = calibration_state_;
-    const bool stale = status.age_ms < 0 || status.age_ms > (config_.enabled ? 700 : 1500);
+    const bool stale =
+        status.age_ms < 0 ||
+        status.age_ms > (config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs);
     status.reading_valid = status.reading_valid && !stale;
 
     if (!status.sensor_ready) {
@@ -293,7 +317,7 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
         status.message = "Đường đo đang thông thoáng.";
     } else {
         status.state = "monitoring";
-        status.message = "Đang đo khoảng cách; bảo vệ chuyển động đang tắt.";
+        status.message = "Theo dõi tiết kiệm; bảo vệ chuyển động đang tắt.";
     }
     return status;
 }
@@ -324,6 +348,8 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
                                                                                      : "idle";
     }
     PublishDriveSafety();
+    if (task_ != nullptr && updated.enabled)
+        xTaskNotifyGive(task_);
     return true;
 }
 
@@ -340,6 +366,8 @@ bool Vl53l0xSafety::CalibrateDeskSurface() {
     PublishDriveSafety();
     drive_.Stop();
     calibration_requested_.store(true);
+    if (task_ != nullptr)
+        xTaskNotifyGive(task_);
     return true;
 }
 

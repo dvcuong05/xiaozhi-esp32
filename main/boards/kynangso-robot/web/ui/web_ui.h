@@ -169,6 +169,19 @@ static constexpr char kIndexHtml[] =
                     <div class="row"><div class="field"><label for="distanceObstacle">Ngưỡng vật cản phía trước · mm</label><input id="distanceObstacle" type="number" min="80" max="1000" value="180"></div><div class="field"><label for="distanceEdgeMargin">Biên độ nhận diện mép bàn · mm</label><input id="distanceEdgeMargin" type="number" min="30" max="500" value="100"></div></div>
                     <p class="mini-note">Chỉ chọn một hướng mỗi lần: một cảm biến không thể đồng thời nhìn trước và nhìn xuống. Chế độ mặt bàn cần đặt robot trên mặt phẳng ổn định rồi hiệu chuẩn; thử lần đầu khi bánh được kê khỏi mép.</p>
                     <div class="row"><button class="primary" onclick="saveDistanceSafety()">Lưu cấu hình</button><button class="secondary" id="calibrateDeskButton" onclick="calibrateDesk()" disabled>Hiệu chuẩn mặt bàn</button></div><div id="distanceConfigStatus" class="statusline"></div>
+                    <details class="advanced"><summary>Hướng dẫn cảm biến & khẩu lệnh MCP</summary><div class="advanced-body">
+                        <p>VL53L0X đo từng lần riêng lẻ, không chạy chế độ đo liên tục. Khi bảo vệ tắt, cảm biến lấy một mẫu khoảng mỗi 3 giây rồi vào standby giữa các lần đo; khi bật bảo vệ, nhịp đo tăng lên khoảng 120 ms. Bật bảo vệ hoặc bắt đầu hiệu chuẩn sẽ đánh thức cảm biến ngay. Tắt bảo vệ không ngắt nguồn vật lý; muốn cắt nguồn hoàn toàn cần nối chân XSHUT hoặc mạch công tắc nguồn.</p>
+                        <p><b>Chọn một hướng lắp:</b> “Chĩa về trước” để chặn lệnh tiến khi có vật cản hoặc số đo cũ; “Chĩa xuống mặt bàn” để nhận biết mép sau khi hiệu chuẩn. Một cảm biến không thể quan sát đồng thời cả hai vùng.</p>
+                        <p><b>Cách MCP điều khiển:</b> truy vấn dùng <code>self.robot.get_status</code> và đọc <code>distance_sensor</code>; điều khiển dùng <code>self.robot.be_lively</code> với <code>mode=distance_safety</code> và các action <code>enable</code>, <code>disable</code>, <code>forward</code>, <code>desk</code> hoặc <code>calibrate</code>. Tự khám phá dùng <code>mode=explore</code>.</p>
+                        <p><b>Khẩu lệnh MCP:</b></p><ul>
+                            <li>“Cảm biến khoảng cách đang đọc gì?” hoặc “Có vật cản phía trước không?” — robot trả số đo, tuổi mẫu và trạng thái trên OLED.</li>
+                            <li>“Bật tránh vật cản phía trước” — chọn hướng trước và bật bảo vệ.</li>
+                            <li>“Bật bảo vệ mép bàn”, sau đó “Hiệu chuẩn mặt bàn” khi robot đứng yên trên mặt phẳng.</li>
+                            <li>“Tắt bảo vệ cảm biến khoảng cách” — tắt interlock và chuyển về lấy mẫu tiết kiệm năng lượng.</li>
+                            <li>“Robot tự khám phá đi” — chỉ chạy khi bảo vệ bật, cảm biến có mẫu mới và mặt bàn đã hiệu chuẩn nếu đang dùng chế độ mép.</li>
+                        </ul>
+                        <p class="mini-note">VL53L0X chỉ nhìn theo hướng lắp và không thay thế giám sát trực tiếp hay nút dừng vật lý. Khi bật bảo vệ, nếu cảm biến mất hoặc dữ liệu quá cũ, lệnh tiến sẽ bị chặn.</p>
+                    </div></details>
                 </article>
 
             </div>

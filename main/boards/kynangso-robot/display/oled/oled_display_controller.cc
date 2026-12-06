@@ -86,8 +86,10 @@ void OledDisplayController::Configure(uint8_t* framebuffer, size_t framebuffer_s
     height_ = height;
     rotation_ = rotation == 180 ? 180 : 0;
     marquee_offset_ = 0;
+    info_scroll_offset_ = 0;
     last_mode_ = OledDisplayMode::Clock;
     last_text_[0] = '\0';
+    last_info_scroll_text_[0] = '\0';
 }
 
 void OledDisplayController::Disable() {
@@ -96,7 +98,9 @@ void OledDisplayController::Disable() {
     width_ = 0;
     height_ = 0;
     marquee_offset_ = 0;
+    info_scroll_offset_ = 0;
     last_text_[0] = '\0';
+    last_info_scroll_text_[0] = '\0';
 }
 
 bool OledDisplayController::IsValidMode(int32_t mode) {
@@ -361,6 +365,69 @@ void OledDisplayController::DrawCenteredText(const char* text, int y, int scale)
     DrawText(text, (width_ - TextWidth(text, scale)) / 2, y, scale);
 }
 
+int OledDisplayController::FontTextWidth(const char* text, const lv_font_t* font) const {
+    return MarqueeTextWidth(text, font);
+}
+
+void OledDisplayController::DrawFontText(const char* text, int x, int y, const lv_font_t* font) {
+    if (text == nullptr || font == nullptr)
+        return;
+
+    const int font_line_height = static_cast<int>(font->line_height);
+    const int font_base_line = static_cast<int>(font->base_line);
+    int cursor_x = x;
+    const char* cursor = text;
+    while (*cursor != '\0') {
+        const size_t remaining = std::strlen(cursor);
+        size_t consumed = 1;
+        const uint32_t codepoint = DecodeUtf8(cursor, remaining, &consumed);
+        lv_font_glyph_dsc_t glyph = {};
+        if (lv_font_get_glyph_dsc(font, &glyph, codepoint, 0)) {
+            if (glyph.box_w > 0 && glyph.box_h > 0 && glyph.format == LV_FONT_GLYPH_FORMAT_A1) {
+                glyph.req_raw_bitmap = 1;
+                const auto* bitmap = static_cast<const uint8_t*>(
+                    glyph.resolved_font->get_glyph_bitmap(&glyph, nullptr));
+                if (bitmap != nullptr) {
+                    const int glyph_x = cursor_x + glyph.ofs_x;
+                    const int glyph_y =
+                        y + font_line_height - font_base_line - glyph.box_h - glyph.ofs_y;
+                    for (int row = 0; row < glyph.box_h; ++row) {
+                        for (int column = 0; column < glyph.box_w; ++column) {
+                            const size_t pixel_index =
+                                static_cast<size_t>(row) * glyph.box_w + column;
+                            const size_t byte_offset =
+                                glyph.stride > 0 ? static_cast<size_t>(row) * glyph.stride +
+                                                       static_cast<size_t>(column / 8)
+                                                 : pixel_index / 8;
+                            const int bit_offset =
+                                glyph.stride > 0 ? column % 8 : static_cast<int>(pixel_index % 8);
+                            if ((bitmap[byte_offset] & (0x80U >> bit_offset)) != 0)
+                                SetPixel(glyph_x + column, glyph_y + row);
+                        }
+                    }
+                }
+            }
+            cursor_x += glyph.adv_w;
+            lv_font_glyph_release_draw_data(&glyph);
+        } else {
+            const oled_clock_font::Glyph fallback = oled_clock_font::GetGlyph(codepoint);
+            const int fallback_scale = font_line_height > 16 ? 2 : 1;
+            const int glyph_height = fallback.width > oled_clock_font::kGlyphWidth
+                                         ? fallback.height
+                                         : oled_clock_font::kGlyphHeight;
+            const int fallback_y =
+                y + std::max(0, (font_line_height - glyph_height * fallback_scale) / 2);
+            DrawGlyph(fallback, cursor_x, fallback_y, fallback_scale);
+            cursor_x += (fallback.width + kGlyphSpacing) * fallback_scale;
+        }
+        cursor += consumed;
+    }
+}
+
+void OledDisplayController::DrawCenteredFontText(const char* text, int y, const lv_font_t* font) {
+    DrawFontText(text, (width_ - FontTextWidth(text, font)) / 2, y, font);
+}
+
 void OledDisplayController::DrawClock(time_t now) {
     char clock_text[] = "--:--:--";
     tm local_time = {};
@@ -460,72 +527,17 @@ void OledDisplayController::DrawMarquee(const OledDisplaySettings& settings) {
     }
 
     const int line_height = static_cast<int>(font->line_height);
-    const int base_line = static_cast<int>(font->base_line);
-    const int text_width = MarqueeTextWidth(normalized, font);
+    const int text_width = FontTextWidth(normalized, font);
     const int text_y = std::max(0, (height_ - line_height) / 2);
-    const int fallback_scale = line_height > 16 ? 2 : 1;
-    const auto draw_text = [this, font, fallback_scale, line_height, base_line, text_y](
-                               const char* text, int x) {
-        int cursor_x = x;
-        const char* cursor = text;
-        while (*cursor != '\0') {
-            const size_t remaining = std::strlen(cursor);
-            size_t consumed = 1;
-            const uint32_t codepoint = DecodeUtf8(cursor, remaining, &consumed);
-            lv_font_glyph_dsc_t glyph = {};
-            if (lv_font_get_glyph_dsc(font, &glyph, codepoint, 0)) {
-                if (glyph.box_w > 0 && glyph.box_h > 0 && glyph.format == LV_FONT_GLYPH_FORMAT_A1) {
-                    glyph.req_raw_bitmap = 1;
-                    const auto* bitmap = static_cast<const uint8_t*>(
-                        glyph.resolved_font->get_glyph_bitmap(&glyph, nullptr));
-                    if (bitmap != nullptr) {
-                        const int glyph_width = glyph.box_w;
-                        const int glyph_height = glyph.box_h;
-                        const int glyph_x = cursor_x + glyph.ofs_x;
-                        const int glyph_y =
-                            text_y + line_height - base_line - glyph_height - glyph.ofs_y;
-                        for (int row = 0; row < glyph_height; ++row) {
-                            for (int column = 0; column < glyph_width; ++column) {
-                                const size_t pixel_index =
-                                    static_cast<size_t>(row) * glyph_width + column;
-                                const size_t byte_offset =
-                                    glyph.stride > 0 ? static_cast<size_t>(row) * glyph.stride +
-                                                           static_cast<size_t>(column / 8)
-                                                     : pixel_index / 8;
-                                const int bit_offset = glyph.stride > 0
-                                                           ? column % 8
-                                                           : static_cast<int>(pixel_index % 8);
-                                if ((bitmap[byte_offset] & (0x80U >> bit_offset)) != 0) {
-                                    SetPixel(glyph_x + column, glyph_y + row);
-                                }
-                            }
-                        }
-                    }
-                }
-                cursor_x += glyph.adv_w;
-                lv_font_glyph_release_draw_data(&glyph);
-            } else {
-                const oled_clock_font::Glyph fallback = oled_clock_font::GetGlyph(codepoint);
-                const int glyph_height = fallback.width > oled_clock_font::kGlyphWidth
-                                             ? fallback.height
-                                             : oled_clock_font::kGlyphHeight;
-                const int fallback_y =
-                    text_y + std::max(0, (line_height - glyph_height * fallback_scale) / 2);
-                DrawGlyph(fallback, cursor_x, fallback_y, fallback_scale);
-                cursor_x += (fallback.width + kGlyphSpacing) * fallback_scale;
-            }
-            cursor += consumed;
-        }
-    };
 
     if (text_width <= width_) {
-        draw_text(normalized, (width_ - text_width) / 2);
+        DrawFontText(normalized, (width_ - text_width) / 2, text_y, font);
         return;
     }
 
     const int gap = width_ / 3;
     const int x = width_ - marquee_offset_;
-    draw_text(normalized, x);
+    DrawFontText(normalized, x, text_y, font);
     marquee_offset_ += std::clamp<int>(settings.speed, 1, 5);
     if (marquee_offset_ > width_ + text_width + gap) {
         marquee_offset_ = 0;
@@ -589,31 +601,35 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     NormalizeText(detail, normalized_detail, sizeof(normalized_detail));
 
     Clear();
-    const bool tall_display = height_ >= 48;
-    const int title_y = tall_display ? 4 : 0;
-    const int divider_y = title_y + oled_clock_font::kGlyphHeight + 1;
-    const int value_y = divider_y + 2;
-    const int status_y = tall_display ? height_ - 20 : height_ - oled_clock_font::kGlyphHeight;
-    const int detail_y = height_ - oled_clock_font::kGlyphHeight - 1;
+    const lv_font_t* font = &robot_oled_font_10;
+    constexpr int kFontLineHeight = 15;
+    DrawCenteredFontText(normalized_title, 0, font);
 
-    DrawCenteredText(normalized_title, title_y, ChooseScale(normalized_title, 1));
-    for (int x = 2; x < width_ - 2; x += 2) {
-        SetPixel(x, divider_y);
-    }
-
-    int value_scale = tall_display ? 3 : 2;
-    const int value_height = std::max(1, status_y - value_y - 1);
-    while (value_scale > 1 &&
-           (TextWidth(normalized_value, value_scale) > width_ - 8 ||
-            TextHeight(normalized_value, value_scale) > value_height)) {
-        --value_scale;
-    }
-    const int value_text_height = TextHeight(normalized_value, value_scale);
-    const int centered_value_y = value_y + std::max(0, (value_height - value_text_height) / 2);
-    DrawCenteredText(normalized_value, centered_value_y, value_scale);
-    DrawCenteredText(normalized_status, status_y, ChooseScale(normalized_status, 1));
-    if (tall_display && normalized_detail[0] != '\0') {
-        DrawCenteredText(normalized_detail, detail_y, ChooseScale(normalized_detail, 1));
+    if (height_ < 45) {
+        char summary[96] = {};
+        std::snprintf(summary, sizeof(summary), "%s | %s", normalized_value, normalized_status);
+        if (std::strcmp(last_info_scroll_text_, summary) != 0) {
+            std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s", summary);
+            info_scroll_offset_ = 0;
+        }
+        const int summary_width = FontTextWidth(summary, font);
+        const int cycle = summary_width + width_;
+        const int x = summary_width <= width_ ? (width_ - summary_width) / 2
+                                              : width_ - info_scroll_offset_ % std::max(cycle, 1);
+        DrawFontText(summary, x, height_ - kFontLineHeight, font);
+        info_scroll_offset_ += 2;
+    } else if (height_ < 60) {
+        for (int x = 2; x < width_ - 2; x += 2)
+            SetPixel(x, kFontLineHeight);
+        DrawCenteredFontText(normalized_value, 16, font);
+        DrawCenteredFontText(normalized_status, 32, font);
+    } else {
+        for (int x = 2; x < width_ - 2; x += 2)
+            SetPixel(x, kFontLineHeight);
+        DrawCenteredFontText(normalized_value, 16, font);
+        DrawCenteredFontText(normalized_status, 32, font);
+        if (normalized_detail[0] != '\0')
+            DrawCenteredFontText(normalized_detail, 48, font);
     }
     return true;
 }
@@ -635,7 +651,7 @@ bool OledDisplayController::RenderBluetooth(const char* text, int phase) {
     line(7, 16, 7, 0);
     line(7, 0, 12, 4);
     line(12, 4, 2, 14);
-    DrawText("Bluetooth", 19, 2, 1);
+    DrawFontText("Bluetooth", 19, 1, &robot_oled_font_10);
     if (phase == 2) {
         line(width_ - 13, 7, width_ - 9, 11);
         line(width_ - 9, 11, width_ - 2, 3);
@@ -661,11 +677,12 @@ bool OledDisplayController::RenderBluetooth(const char* text, int phase) {
         std::snprintf(last_text_, sizeof(last_text_), "%s", text);
         marquee_offset_ = 0;
     }
-    const int text_width = TextWidth(text, 1);
+    const int text_width = FontTextWidth(text, &robot_oled_font_10);
     const int cycle = text_width + width_;
     const int x = text_width <= width_ ? (width_ - text_width) / 2
                                        : width_ - marquee_offset_ % std::max(cycle, 1);
-    DrawText(text, x, height_ - TextHeight(text, 1), 1);
+    const int text_line_height = static_cast<int>(robot_oled_font_10.line_height);
+    DrawFontText(text, x, std::max(0, height_ - text_line_height), &robot_oled_font_10);
     marquee_offset_ += 2;
     return true;
 }

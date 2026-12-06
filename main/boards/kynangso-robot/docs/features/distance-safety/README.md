@@ -36,8 +36,12 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 
 ## Cách bảo vệ hoạt động
 
-- Cấu hình được lưu trong NVS (`distance_safe`). Bảo vệ mặc định tắt; cảm biến
-  vẫn được thăm dò ở tần suất thấp để dashboard/MCP có thể báo trạng thái.
+- Cấu hình được lưu trong NVS (`distance_safe`). Bảo vệ mặc định tắt. Mỗi lần
+  đọc là một phép đo đơn lẻ, không phải chế độ đo liên tục: khi bảo vệ tắt,
+  robot lấy mẫu khoảng mỗi 3 giây và đưa VL53L0X vào standby giữa các mẫu; khi
+  bảo vệ bật, chu kỳ đo là khoảng 120 ms. Bật bảo vệ hoặc hiệu chuẩn đánh thức
+  tác vụ đo ngay. Standby là chế độ tiết kiệm qua phần mềm, không cắt nguồn vật
+  lý; muốn tắt nguồn hoàn toàn cần nối chân XSHUT hoặc thêm mạch công tắc nguồn.
 - Trong lúc hiệu chuẩn, mọi lệnh chạy bánh xe bị khóa; sau khi hiệu chuẩn cần
   chờ số đo mới trước khi dùng bảo vệ hoặc bắt đầu tự khám phá.
 - Task đọc/hiệu chuẩn VL53L0X dùng stack trong SRAM nội bộ. Hiệu chuẩn ghi
@@ -87,6 +91,12 @@ hoặc trạng thái lỗi/hiệu chuẩn). Bật bảo vệ hoặc bắt đầu
 thông tin lên OLED trong 15 giây, sau đó màn hình trở về trạng thái hiển thị
 trước đó. Chế độ và nội dung OLED đã lưu không bị thay đổi. Nếu
 OLED chưa bật hoặc chưa kết nối, luồng MCP vẫn trả trạng thái bình thường.
+Thông tin cảm biến và thông báo Bluetooth trên OLED dùng chung Noto Sans 10 px
+với chữ chạy để giữ dấu tiếng Việt đúng vị trí; đồng hồ vẫn dùng bitmap 5×7.
+
+Trên webserver, mục **Hướng dẫn cảm biến & khẩu lệnh MCP** nằm trong phần thu
+gọn và mặc định đóng. Mục này tóm tắt hai hướng lắp, nhịp đo/standby và các
+khẩu lệnh chính để người dùng tra nhanh mà không chiếm diện tích dashboard.
 
 Khi bật interlock mà cảm biến chưa có số đo mới, lệnh tiến tiếp tục bị chặn.
 Chuyển sang chế độ mép bàn sẽ yêu cầu hiệu chuẩn nếu baseline chưa có; hiệu chuẩn

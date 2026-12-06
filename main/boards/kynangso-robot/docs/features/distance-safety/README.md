@@ -57,12 +57,17 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   bánh được điều chỉnh riêng để robot chạy thẳng rồi quét cung trái/phải rộng,
   thay vì dừng lâu sau từng nhịp. Xung khởi động 90% chỉ dùng khi bắt đầu chạy
   hoặc bắt đầu lượt thoát hiểm; tốc độ hành trình mặc định là 75%.
-- Khi cảm biến xác nhận mép bàn hoặc vật cản, routine lùi 360 ms rồi quét cung
-  lùi trong 420–630 ms; hướng quét luân phiên. Bảo vệ vẫn chặn bánh tiến trong
-  lúc thoát hiểm. Routine tự dừng sau tối đa 8 lượt thoát mép hoặc 10 lượt thoát
-  vật cản không thành công, hoặc khi cảm biến mất trạng thái an toàn. Đây là
-  chốt an toàn, không phải giới hạn thời gian chạy thông thường. Bấm **Dừng
-  hành vi**, điều khiển joystick hoặc nói **“Dừng robot”** để dừng.
+- Khi cảm biến xác nhận mép bàn, routine lùi thẳng tối thiểu 700 ms và chỉ xoay
+  sau khi có số đo mới xác nhận cảm biến đã trở lại trên mặt bàn. Nếu vẫn thấy
+  mép, robot tiếp tục lùi từng đoạn ngắn, tối đa 1300 ms; nếu mép chưa hết thì
+  routine dừng an toàn thay vì xoay tại mép. Sau khi vùng đo thông thoáng, robot
+  pivot tại chỗ khoảng 700 ms ở công suất 85%, luân phiên trái/phải. Khi gặp vật
+  cản phía trước, robot lùi tối thiểu 360 ms rồi chờ đường thông thoáng trước khi
+  pivot (tối đa 850 ms lùi). Interlock ngắt cú xoay nếu cảm biến báo nguy hiểm
+  trở lại. Routine tự dừng sau tối đa 8 lượt thoát mép hoặc 10 lượt thoát vật
+  cản không thành công, hoặc khi cảm biến mất trạng thái an toàn. Đây là chốt an
+  toàn, không phải giới hạn thời gian chạy thông thường. Bấm **Dừng hành vi**,
+  điều khiển joystick hoặc nói **“Dừng robot”** để dừng.
 - Khi có lệnh lái tay, routine khám phá được hủy trước cả khi thử áp dụng hướng
   lái. Vì vậy nếu interlock chặn hướng tiến/xoay, routine vẫn kết thúc và người
   dùng có thể kéo joystick lùi để thoát. Joystick báo riêng trường hợp bị
@@ -77,7 +82,7 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   cảm biến chĩa trước.
 - TFT chuyển sang biểu cảm tò mò riêng: mắt lia tìm đường, nhìn gần khi vật ở
   trong khoảng 500 mm, mở lớn khi gặp vật cản/mép, nhìn xuống khi lùi và nhìn
-  theo hướng cung lùi. Mỗi trạng thái lấy từ VL53L0X và hướng motor hiện tại;
+  theo hướng pivot. Mỗi trạng thái lấy từ VL53L0X và hướng motor hiện tại;
   biểu cảm không còn chạy danh sách cảm xúc ngẫu nhiên. Một cảm biến chỉ đo
   khoảng cách trên trục đang chĩa tới, không nhận dạng danh tính vật thể hay
   biết vật nằm lệch trái/phải.

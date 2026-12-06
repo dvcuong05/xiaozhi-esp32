@@ -1016,11 +1016,6 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
             *unavailable_reason = "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.";
         return false;
     }
-    if (!sensor.reading_valid) {
-        if (unavailable_reason != nullptr)
-            *unavailable_reason = "Chưa có số đo VL53L0X mới. Kiểm tra cảm biến và thử lại.";
-        return false;
-    }
     exploration_ui_generation_->fetch_add(1);
     drive_.Stop();
     if (!display_.StartExploration(unavailable_reason))

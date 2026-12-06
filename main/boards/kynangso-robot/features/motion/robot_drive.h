@@ -63,7 +63,7 @@ public:
     void SetDistanceSafety(const SafetySnapshot& status);
     void SetExplorationObserver(ExplorationObserver observer);
     SafetySnapshot GetDistanceSafety() const;
-    bool CanExplore() const;
+    bool CanStartExploration() const;
     void ConfigureEmotionMotion(bool enabled, int intensity);
     void SetSpeaking(bool speaking);
     bool PlayEmotion(int preset, bool preview = false);

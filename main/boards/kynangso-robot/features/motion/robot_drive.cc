@@ -24,6 +24,8 @@ constexpr int kExploreForwardMs = 280;
 constexpr int kExploreReverseMs = 280;
 constexpr int kExploreTurnMs = 260;
 constexpr int kExploreClearPauseMs = 260;
+constexpr int kExploreSensorStartupWaitMs = 2500;
+constexpr int kExploreSensorPollMs = 50;
 
 }  // namespace
 
@@ -297,7 +299,7 @@ bool RobotDrive::Step(int steps, int delay_ms) {
 bool RobotDrive::StartRoutine(Routine routine) {
     if (inhibited_.load())
         return false;
-    if (routine == Routine::Explore && !CanExplore())
+    if (routine == Routine::Explore && !CanStartExploration())
         return false;
     if (mutex_ == nullptr || stop_timer_ == nullptr) {
         return false;
@@ -424,6 +426,29 @@ void RobotDrive::RunExploration() {
                    : -1;
     };
     publish_cue(kynangso::ExplorationCue::Scanning, safety_range_mm_.load());
+
+    // Enabling protection clears the previous sample and wakes the sensor task.
+    // Wait asynchronously here so the request handler stays responsive and no
+    // motor can move until a fresh safe sample (or a confirmed desk edge) exists.
+    bool initial_reading_ready = false;
+    for (int elapsed_ms = 0;
+         elapsed_ms < kExploreSensorStartupWaitMs && !routine_cancel_.load();
+         elapsed_ms += kExploreSensorPollMs) {
+        const SafetySnapshot safety = GetDistanceSafety();
+        if (!safety.enabled || safety.calibrating || !safety.sensor_ready ||
+            (safety.desk_mode && !safety.calibrated))
+            break;
+        if (safety.reading_valid || (safety.desk_mode && safety.table_edge)) {
+            initial_reading_ready = true;
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(kExploreSensorPollMs));
+    }
+    if (!initial_reading_ready && !routine_cancel_.load()) {
+        ESP_LOGW(kTag, "Exploration stopped while waiting for a fresh VL53L0X sample");
+        PublishExplorationCue(kynangso::ExplorationCue::Stopped, safety_range_mm_.load());
+        return;
+    }
 
     while (!routine_cancel_.load()) {
         const SafetySnapshot safety = GetDistanceSafety();
@@ -667,10 +692,10 @@ RobotDrive::SafetySnapshot RobotDrive::GetDistanceSafety() const {
     return status;
 }
 
-bool RobotDrive::CanExplore() const {
+bool RobotDrive::CanStartExploration() const {
     const auto status = GetDistanceSafety();
-    return status.enabled && status.sensor_ready && status.reading_valid &&
-           (!status.desk_mode || status.calibrated) && !status.calibrating;
+    return status.enabled && status.sensor_ready && (!status.desk_mode || status.calibrated) &&
+           !status.calibrating;
 }
 
 void RobotDrive::SetSpeed(int delay_ms) {

@@ -90,8 +90,10 @@ tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `acti
   `table_edge`, `calibrated`, `calibration_state`, `range_mm`, `age_ms`, `state`,
   `message`, `obstacle_threshold_mm`, `edge_margin_mm`.
 - Nói **“Robot tự khám phá đi”** để gọi `self.robot.be_lively` với
-  `mode=explore`. Nếu điều kiện chưa đủ, MCP trả lý do và yêu cầu cấu hình/
-  hiệu chuẩn trên dashboard.
+  `mode=explore`. Cảm biến có thể cần tối đa 2,5 giây để lấy mẫu mới sau khi
+  vừa bật bảo vệ; trong lúc chờ motor đứng yên. Nếu không có mẫu hợp lệ,
+  routine tự dừng. Ở chế độ mép bàn, cảm biến cũng có thể bắt đầu lùi khi đã
+  xác nhận mép bàn.
 - Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
   `self.robot.stop` dừng ngay routine và chuyển động hiện tại.
 

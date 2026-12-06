@@ -1487,11 +1487,10 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
 
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
-        cJSON_AddStringToObject(
-            response, "result",
-            explore ? "Đang tự khám phá: mắt tò mò phản ứng theo khoảng cách, vật cản và mép. "
-                      "Robot tiến từng nhịp ngắn, lùi rồi đổi hướng an toàn trước khi thử lại."
-                    : "Routine started");
+        cJSON_AddStringToObject(response, "result",
+                                explore ? "Đang tự khám phá bằng cảm biến khoảng cách; nếu đang có "
+                                          "hành vi khác, robot đã dừng hành vi đó trước."
+                                        : "Đã dừng hành vi trước và chuyển sang hành vi mới.");
     }
     return SendJson(req, response);
 }

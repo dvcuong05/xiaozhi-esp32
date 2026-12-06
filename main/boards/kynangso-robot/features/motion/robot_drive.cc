@@ -336,6 +336,7 @@ bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int po
         CancelEmotionLocked();
         emotion_suppressed_ = true;
         routine_cancel_.store(true);
+        routine_handoff_pending_ = false;
     }
     esp_timer_stop(stop_timer_);  // A new command replaces the previous timeout.
     // The old stepper API used steps * delay_ms; retain that duration contract.
@@ -377,10 +378,23 @@ bool RobotDrive::StartRoutine(Routine routine) {
     }
     xSemaphoreTake(mutex_, portMAX_DELAY);
     if (routine_running_.load()) {
+        pending_routine_ = routine;
+        routine_handoff_pending_ = true;
+        routine_cancel_.store(true);
+        CancelEmotionLocked();
+        emotion_suppressed_ = true;
+        if (stop_timer_ != nullptr)
+            esp_timer_stop(stop_timer_);
+        SetOutputsLocked(0, 0);
+        active_left_ = active_right_ = 0;
+        running_ = false;
+        deadline_us_ = 0;
         xSemaphoreGive(mutex_);
-        return false;
+        ESP_LOGI(kTag, "Queued routine handoff to mode %d", static_cast<int>(routine));
+        return true;
     }
     routine_ = routine;
+    routine_handoff_pending_ = false;
     routine_light_.store(LightCue::Pause);
     CancelEmotionLocked();
     emotion_suppressed_ = true;
@@ -398,16 +412,35 @@ bool RobotDrive::StartRoutine(Routine routine) {
 
 void RobotDrive::RoutineTask(void* context) {
     auto* drive = static_cast<RobotDrive*>(context);
-    const Routine routine = drive->routine_;
-    drive->RunRoutine(routine);
-    drive->StopMotion();
-    xSemaphoreTake(drive->mutex_, portMAX_DELAY);
-    drive->routine_task_ = nullptr;
-    drive->routine_running_.store(false);
-    xSemaphoreGive(drive->mutex_);
-    if (routine == Routine::Explore)
-        drive->PublishExplorationCue(kynangso::ExplorationCue::Stopped,
-                                     drive->safety_range_mm_.load());
+    Routine routine = drive->routine_;
+    for (;;) {
+        drive->RunRoutine(routine);
+        drive->StopMotion();
+
+        xSemaphoreTake(drive->mutex_, portMAX_DELAY);
+        if (drive->routine_handoff_pending_ && drive->routine_cancel_.load()) {
+            routine = drive->pending_routine_;
+            drive->routine_ = routine;
+            drive->routine_handoff_pending_ = false;
+            drive->routine_cancel_.store(false);
+            drive->routine_light_.store(LightCue::Pause);
+            xSemaphoreGive(drive->mutex_);
+            continue;
+        }
+
+        // Publish the final face state before marking the worker idle. A caller
+        // that replaces this routine first will set cancellation and skip this
+        // callback, so an old stop event cannot hide a newly started exploration.
+        if (routine == Routine::Explore && !drive->routine_cancel_.load())
+            drive->PublishExplorationCue(kynangso::ExplorationCue::Stopped,
+                                         drive->safety_range_mm_.load());
+        drive->routine_handoff_pending_ = false;
+        drive->routine_task_ = nullptr;
+        drive->routine_running_.store(false);
+        drive->routine_light_.store(LightCue::Off);
+        xSemaphoreGive(drive->mutex_);
+        break;
+    }
     vTaskDelete(nullptr);
 }
 
@@ -724,6 +757,7 @@ void RobotDrive::CancelRoutineForManualControl() {
         return;
     }
     routine_cancel_.store(true);
+    routine_handoff_pending_ = false;
     if (stop_timer_ != nullptr)
         esp_timer_stop(stop_timer_);
     SetOutputsLocked(0, 0);
@@ -741,6 +775,7 @@ void RobotDrive::StopMotion() {
     const bool from_routine = routine_task_ == xTaskGetCurrentTaskHandle();
     if (!from_routine) {
         routine_cancel_.store(true);
+        routine_handoff_pending_ = false;
     } else if (routine_cancel_.load()) {
         // A cancelled routine cannot stop the manual command that superseded it.
         xSemaphoreGive(mutex_);
@@ -863,6 +898,7 @@ bool RobotDrive::SetCalibration(bool left_inverted, bool right_inverted, int lef
     xSemaphoreTake(mutex_, portMAX_DELAY);
     CancelEmotionLocked();
     routine_cancel_.store(true);
+    routine_handoff_pending_ = false;
     // Stop before changing polarity to avoid reversing under power.
     if (stop_timer_ != nullptr)
         esp_timer_stop(stop_timer_);

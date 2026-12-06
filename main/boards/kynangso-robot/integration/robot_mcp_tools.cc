@@ -241,14 +241,14 @@ static ToolResult StartLivelyRoutine(kynangso::RobotController& controller, cons
     if (!controller.StartRoutine(RobotDrive::Routine::Lively)) {
         return std::unexpected("Robot is busy or the movement task is unavailable");
     }
-    return "Lively routine started";
+    return "Lively routine started; the previous behavior was stopped or queued for handoff";
 }
 
 static ToolResult StartDanceRoutine(kynangso::RobotController& controller, const PropertyList&) {
     if (!controller.StartRoutine(RobotDrive::Routine::Dance)) {
         return std::unexpected("Robot is busy or the movement task is unavailable");
     }
-    return "Dance routine started";
+    return "Dance routine started; the previous behavior was stopped or queued for handoff";
 }
 
 static ToolResult StopRobot(kynangso::RobotController& controller, const PropertyList&) {

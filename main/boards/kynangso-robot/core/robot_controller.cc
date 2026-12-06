@@ -1002,20 +1002,19 @@ void RobotController::Stop() {
     edison_.Play(RobotEdison::Effect::Stop);
 }
 bool RobotController::StartRoutine(RobotDrive::Routine routine) {
-    exploration_ui_generation_->fetch_add(1);
+    if (routine == RobotDrive::Routine::Explore)
+        return StartExploration();
     StopScript();
+    drive_.Stop();
+    exploration_ui_generation_->fetch_add(1);
     display_.StopExploration();
+    edison_.SetTurnSignal(0, 0);
     return drive_.StartRoutine(routine);
 }
 bool RobotController::StartExploration(std::string* unavailable_reason) {
     if (unavailable_reason != nullptr)
         unavailable_reason->clear();
     StopScript();
-    if (drive_.IsRoutineRunning()) {
-        if (unavailable_reason != nullptr)
-            *unavailable_reason = "Robot đang chạy một hành vi khác; hãy dừng hành vi đó trước.";
-        return false;
-    }
     const auto sensor = distance_safety_.GetStatus();
     if (!sensor.config.enabled) {
         if (unavailable_reason != nullptr)
@@ -1037,10 +1036,12 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
             *unavailable_reason = "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.";
         return false;
     }
-    exploration_ui_generation_->fetch_add(1);
-    drive_.Stop();
+    if (!drive_.IsRoutineRunning() && display_.IsExploring())
+        display_.StopExploration();
     if (!display_.StartExploration(unavailable_reason))
         return false;
+    drive_.Stop();
+    exploration_ui_generation_->fetch_add(1);
     if (!drive_.StartRoutine(RobotDrive::Routine::Explore)) {
         display_.StopExploration();
         if (unavailable_reason != nullptr)

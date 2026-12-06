@@ -114,6 +114,8 @@ private:
     void CancelEmotionLocked();
     TaskHandle_t routine_task_ = nullptr;
     Routine routine_ = Routine::Lively;
+    Routine pending_routine_ = Routine::Lively;
+    bool routine_handoff_pending_ = false;
     std::atomic<bool> routine_cancel_{false};
     std::atomic<bool> routine_running_{false};
     std::atomic<LightCue> routine_light_{LightCue::Off};

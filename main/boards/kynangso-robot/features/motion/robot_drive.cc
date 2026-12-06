@@ -525,6 +525,36 @@ void RobotDrive::RunExploration() {
             PublishExplorationCue(cue, range_mm);
         }
     };
+    auto wait_at_desk_edge = [this, &publish_cue]() {
+        StopMotion();
+        routine_light_.store(LightCue::Pause);
+        publish_cue(kynangso::ExplorationCue::Edge, safety_range_mm_.load());
+        ESP_LOGI(
+            kTag,
+            "Exploration paused at desk edge; waiting for manual reorientation or mode change");
+
+        int sensor_unavailable_ms = 0;
+        while (!routine_cancel_.load()) {
+            const SafetySnapshot safety = GetDistanceSafety();
+            if (!safety.enabled || safety.calibrating || !safety.desk_mode || !safety.calibrated) {
+                ESP_LOGW(kTag, "Exploration ended because desk safety configuration changed");
+                return;
+            }
+            if (!safety.sensor_ready || !safety.reading_valid) {
+                if (sensor_unavailable_ms >= kExploreSensorRecoveryWaitMs) {
+                    ESP_LOGW(kTag,
+                             "Exploration ended after the desk sensor stopped reporting while "
+                             "paused at an edge");
+                    return;
+                }
+                vTaskDelay(pdMS_TO_TICKS(kExploreSensorRecoveryIntervalMs));
+                sensor_unavailable_ms += kExploreSensorRecoveryIntervalMs;
+                continue;
+            }
+            sensor_unavailable_ms = 0;
+            vTaskDelay(pdMS_TO_TICKS(kExploreControlIntervalMs));
+        }
+    };
     publish_cue(kynangso::ExplorationCue::Scanning, safety_range_mm_.load());
 
     // Enabling protection clears the previous sample and wakes the sensor task.
@@ -614,19 +644,21 @@ void RobotDrive::RunExploration() {
             if (hazard) {
                 if (reverse_elapsed_ms >= reverse_max_ms) {
                     ESP_LOGW(kTag,
-                             "Exploration stopped because the path stayed unsafe after %d ms of "
-                             "reverse",
+                             "Exploration path stayed unsafe after %d ms of reverse; pausing "
+                             "in place",
                              reverse_elapsed_ms);
+                    if (safety.desk_mode)
+                        wait_at_desk_edge();
                     break;
                 }
                 phase_remaining_ms =
                     std::min(kExploreBackoffExtensionMs, reverse_max_ms - reverse_elapsed_ms);
             } else {
                 if (safety.desk_mode) {
-                    StopMotion();
                     ESP_LOGI(kTag,
-                             "Exploration backed away from the desk edge; stopped for manual "
+                             "Exploration backed away from the desk edge; pausing for manual "
                              "reorientation");
+                    wait_at_desk_edge();
                     break;
                 }
                 phase = Phase::Turn;

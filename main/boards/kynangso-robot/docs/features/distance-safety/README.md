@@ -75,6 +75,13 @@ tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `acti
 - Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
   `self.robot.stop` dừng ngay routine và chuyển động hiện tại.
 
+Mỗi lần gọi `self.robot.get_status`, OLED phụ hiển thị tạm thời chế độ cảm biến,
+khoảng cách đo được, tình trạng bảo vệ và kết luận (vật cản, mép bàn, an toàn
+hoặc trạng thái lỗi/hiệu chuẩn). Bật bảo vệ hoặc bắt đầu hiệu chuẩn cũng đưa
+thông tin lên OLED trong 15 giây, sau đó màn hình trở về trạng thái hiển thị
+trước đó. Chế độ và nội dung OLED đã lưu không bị thay đổi. Nếu
+OLED chưa bật hoặc chưa kết nối, luồng MCP vẫn trả trạng thái bình thường.
+
 Khi bật interlock mà cảm biến chưa có số đo mới, lệnh tiến tiếp tục bị chặn.
 Chuyển sang chế độ mép bàn sẽ yêu cầu hiệu chuẩn nếu baseline chưa có; hiệu chuẩn
 chỉ bắt đầu khi cảm biến sẵn sàng và chế độ đang chọn là mép bàn.

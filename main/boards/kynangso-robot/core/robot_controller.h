@@ -76,6 +76,7 @@ public:
     MotorConfig GetMotorConfig() const;
     bool ConfigureMotor(const MotorConfig& config);
     DistanceSensorStatus GetDistanceSensorStatus() const;
+    void ShowDistanceSensorStatusOnOled();
     bool ConfigureDistanceSafety(const DistanceSafetyConfig& config);
     bool CalibrateDeskSurface();
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);

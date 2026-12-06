@@ -36,6 +36,8 @@ public:
     bool IsAvailable() const { return available_.load(); }
     void ShowIp(const std::string& address);
     void ShowText(const std::string& text, int duration_ms, int speed);
+    void ShowInfo(const char* title, const char* value, const char* status, const char* detail,
+                  int duration_ms);
     void SetBluetoothStatus(const std::string& text, int phase);
     void OnBootEvent(const BootEvent& event);
 
@@ -68,6 +70,12 @@ private:
     int64_t oled_text_display_until_us_ = 0;
     int oled_text_display_speed_ = 2;
     char oled_text_display_[sizeof(kynangso::OledDisplaySettings::text)] = {};
+    bool oled_info_display_active_ = false;
+    int64_t oled_info_display_until_us_ = 0;
+    char oled_info_title_[48] = {};
+    char oled_info_value_[32] = {};
+    char oled_info_status_[48] = {};
+    char oled_info_detail_[48] = {};
     BootStage boot_stage_ = BootStage::SystemInitializing;
     char boot_stage_detail_[kBootEventDetailSize] = {};
 

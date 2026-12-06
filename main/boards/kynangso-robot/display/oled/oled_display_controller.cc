@@ -573,6 +573,51 @@ bool OledDisplayController::RenderBoot(const char* title, const char* network_li
     return true;
 }
 
+bool OledDisplayController::RenderInfo(const char* title, const char* value, const char* status,
+                                       const char* detail) {
+    if (framebuffer_ == nullptr || framebuffer_size_ == 0 || width_ <= 0 || height_ <= 0) {
+        return false;
+    }
+
+    char normalized_title[48] = {};
+    char normalized_value[32] = {};
+    char normalized_status[48] = {};
+    char normalized_detail[48] = {};
+    NormalizeText(title, normalized_title, sizeof(normalized_title));
+    NormalizeText(value, normalized_value, sizeof(normalized_value));
+    NormalizeText(status, normalized_status, sizeof(normalized_status));
+    NormalizeText(detail, normalized_detail, sizeof(normalized_detail));
+
+    Clear();
+    const bool tall_display = height_ >= 48;
+    const int title_y = tall_display ? 4 : 0;
+    const int divider_y = title_y + oled_clock_font::kGlyphHeight + 1;
+    const int value_y = divider_y + 2;
+    const int status_y = tall_display ? height_ - 20 : height_ - oled_clock_font::kGlyphHeight;
+    const int detail_y = height_ - oled_clock_font::kGlyphHeight - 1;
+
+    DrawCenteredText(normalized_title, title_y, ChooseScale(normalized_title, 1));
+    for (int x = 2; x < width_ - 2; x += 2) {
+        SetPixel(x, divider_y);
+    }
+
+    int value_scale = tall_display ? 3 : 2;
+    const int value_height = std::max(1, status_y - value_y - 1);
+    while (value_scale > 1 &&
+           (TextWidth(normalized_value, value_scale) > width_ - 8 ||
+            TextHeight(normalized_value, value_scale) > value_height)) {
+        --value_scale;
+    }
+    const int value_text_height = TextHeight(normalized_value, value_scale);
+    const int centered_value_y = value_y + std::max(0, (value_height - value_text_height) / 2);
+    DrawCenteredText(normalized_value, centered_value_y, value_scale);
+    DrawCenteredText(normalized_status, status_y, ChooseScale(normalized_status, 1));
+    if (tall_display && normalized_detail[0] != '\0') {
+        DrawCenteredText(normalized_detail, detail_y, ChooseScale(normalized_detail, 1));
+    }
+    return true;
+}
+
 bool OledDisplayController::RenderBluetooth(const char* text, int phase) {
     if (!framebuffer_ || width_ <= 0 || height_ <= 0)
         return false;

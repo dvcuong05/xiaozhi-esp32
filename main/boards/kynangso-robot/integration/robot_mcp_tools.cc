@@ -269,6 +269,7 @@ static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
             return std::unexpected("VL53L0X chưa sẵn sàng: " + current.message);
         if (!controller.CalibrateDeskSurface())
             return std::unexpected("Không bắt đầu được hiệu chuẩn. Kiểm tra cảm biến và thử lại.");
+        controller.ShowDistanceSensorStatusOnOled();
         return "Đang hiệu chuẩn mặt bàn. Giữ robot yên trên mặt phẳng đến khi hoàn tất.";
     }
 
@@ -291,6 +292,8 @@ static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
         return std::unexpected("Không lưu được cấu hình bảo vệ VL53L0X vào bộ nhớ robot.");
 
     const auto updated = controller.GetDistanceSensorStatus();
+    if (updated.config.enabled)
+        controller.ShowDistanceSensorStatusOnOled();
     if (action == "disable")
         return "Đã tắt interlock VL53L0X. Cảm biến vẫn đo để có thể truy vấn trạng thái.";
     if (updated.config.mode == kynangso::DistanceMountMode::Desk && !updated.calibrated)
@@ -382,6 +385,7 @@ static ToolResult GetRobotStatus(kynangso::RobotController& controller, const Pr
     const bool mcp_connected = Application::GetInstance().IsDeviceBridgeConnected();
     const auto sd = controller.Storage().GetStatus();
     const auto distance = controller.GetDistanceSensorStatus();
+    controller.ShowDistanceSensorStatusOnOled();
     auto* status = cJSON_CreateObject();
     if (status == nullptr)
         return std::unexpected("Could not allocate robot status response");

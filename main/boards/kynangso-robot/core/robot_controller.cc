@@ -863,6 +863,56 @@ DistanceSensorStatus RobotController::GetDistanceSensorStatus() const {
     return distance_safety_.GetStatus();
 }
 
+void RobotController::ShowDistanceSensorStatusOnOled() {
+    const auto status = GetDistanceSensorStatus();
+    char title[48] = {};
+    char value[32] = {};
+    char state[48] = {};
+    char detail[48] = {};
+
+    std::snprintf(title, sizeof(title), "%s / %s",
+                  status.config.mode == DistanceMountMode::Desk ? "VL53 MÉP BÀN" : "VL53 TRƯỚC",
+                  status.config.enabled ? "BẬT" : "TẮT");
+    if (status.sensor_ready && status.reading_valid) {
+        std::snprintf(value, sizeof(value), "%d mm", status.range_mm);
+    } else {
+        std::snprintf(value, sizeof(value), "-- mm");
+    }
+
+    const char* state_text = "ĐANG ĐO";
+    if (!status.sensor_ready) {
+        state_text = "LỖI CẢM BIẾN";
+    } else if (status.state == "calibrating") {
+        state_text = "ĐANG HIỆU CHUẨN";
+    } else if (status.state == "calibration_required") {
+        state_text = "CHƯA HIỆU CHUẨN";
+    } else if (status.table_edge) {
+        state_text = "PHÁT HIỆN MÉP BÀN";
+    } else if (status.obstacle) {
+        state_text = "CÓ VẬT CẢN";
+    } else if (!status.reading_valid) {
+        state_text = "ĐANG CHỜ SỐ ĐO";
+    } else if (status.config.enabled) {
+        state_text = "AN TOÀN";
+    }
+    std::snprintf(state, sizeof(state), "%s", state_text);
+
+    if (status.age_ms >= 0) {
+        std::snprintf(detail, sizeof(detail), "%s %d ms",
+                      status.reading_valid ? "ĐỘ MỚI" : "MẪU CŨ", status.age_ms);
+    } else if (status.config.mode == DistanceMountMode::Desk && status.calibrated) {
+        std::snprintf(detail, sizeof(detail), "MẶT BÀN ĐÃ HIỆU CHUẨN");
+    } else {
+        std::snprintf(detail, sizeof(detail), "I2C GPIO42 / GPIO41");
+    }
+
+    Application::GetInstance().Schedule(
+        [this, title = std::string(title), value = std::string(value), state = std::string(state),
+         detail = std::string(detail)]() {
+            secondary_.ShowInfo(title.c_str(), value.c_str(), state.c_str(), detail.c_str(), 15000);
+        });
+}
+
 bool RobotController::ConfigureDistanceSafety(const DistanceSafetyConfig& config) {
     return distance_safety_.Configure(config);
 }

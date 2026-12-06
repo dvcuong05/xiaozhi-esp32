@@ -199,15 +199,29 @@ bool SecondaryDisplay::RenderSecondOledLocked() {
         oled_text_display_active_ = false;
         oled_text_display_[0] = '\0';
     }
-    if (!boot_display_active_ && !bluetooth_text_.empty()) {
-        if (!oled_display_controller_.RenderBluetooth(bluetooth_text_.c_str(), bluetooth_phase_))
-            return false;
-    } else if (boot_display_active_ || ip_display_active) {
+    const bool info_display_active =
+        oled_info_display_active_ && esp_timer_get_time() < oled_info_display_until_us_;
+    if (oled_info_display_active_ && !info_display_active) {
+        oled_info_display_active_ = false;
+    }
+    if (boot_display_active_) {
         char network_line[96] = {};
         const std::string connected_address =
             wifi.IsConnected() ? wifi.GetIpAddress() : "CONNECTING...";
-        const char* address = ip_display_active ? oled_ip_address_ : connected_address.c_str();
-        std::snprintf(network_line, sizeof(network_line), "IP: %s", address);
+        std::snprintf(network_line, sizeof(network_line), "IP: %s", connected_address.c_str());
+        if (!oled_display_controller_.RenderBoot("KyNangSo Robot", network_line)) {
+            return false;
+        }
+    } else if (info_display_active) {
+        if (!oled_display_controller_.RenderInfo(oled_info_title_, oled_info_value_,
+                                                oled_info_status_, oled_info_detail_))
+            return false;
+    } else if (!bluetooth_text_.empty()) {
+        if (!oled_display_controller_.RenderBluetooth(bluetooth_text_.c_str(), bluetooth_phase_))
+            return false;
+    } else if (ip_display_active) {
+        char network_line[96] = {};
+        std::snprintf(network_line, sizeof(network_line), "IP: %s", oled_ip_address_);
         if (!oled_display_controller_.RenderBoot("KyNangSo Robot", network_line)) {
             return false;
         }
@@ -425,7 +439,12 @@ void SecondaryDisplay::TimeDisplayTask(void* pvParameters) {
             const bool temporary_text_active =
                 robot->oled_text_display_active_ &&
                 esp_timer_get_time() < robot->oled_text_display_until_us_;
-            if (!robot->bluetooth_text_.empty()) {
+            const bool temporary_info_active =
+                robot->oled_info_display_active_ &&
+                esp_timer_get_time() < robot->oled_info_display_until_us_;
+            if (temporary_info_active) {
+                delay_ms = 1000;
+            } else if (!robot->bluetooth_text_.empty()) {
                 delay_ms = 100;
             } else if (temporary_text_active ||
                        robot->second_display_settings_.mode == kynangso::OledDisplayMode::Marquee) {
@@ -481,6 +500,26 @@ void SecondaryDisplay::ShowText(const std::string& text, int duration_ms, int sp
     RenderSecondOledLocked();
     xSemaphoreGive(second_display_mutex_);
     ESP_LOGI(TAG, "Showing custom text on secondary OLED for %d ms", duration_ms);
+}
+
+void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char* status,
+                                const char* detail, int duration_ms) {
+    if (!enabled_ || second_display_mutex_ == nullptr || duration_ms < 1000 ||
+        duration_ms > 30000) {
+        return;
+    }
+    xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
+    OledDisplayController::NormalizeText(title, oled_info_title_, sizeof(oled_info_title_));
+    OledDisplayController::NormalizeText(value, oled_info_value_, sizeof(oled_info_value_));
+    OledDisplayController::NormalizeText(status, oled_info_status_, sizeof(oled_info_status_));
+    OledDisplayController::NormalizeText(detail, oled_info_detail_, sizeof(oled_info_detail_));
+    oled_info_display_active_ = true;
+    oled_info_display_until_us_ = esp_timer_get_time() + static_cast<int64_t>(duration_ms) * 1000;
+    RenderSecondOledLocked();
+    xSemaphoreGive(second_display_mutex_);
+    if (time_display_task_handle_ != nullptr) {
+        xTaskNotifyGive(time_display_task_handle_);
+    }
 }
 
 void SecondaryDisplay::ApplySettings() {

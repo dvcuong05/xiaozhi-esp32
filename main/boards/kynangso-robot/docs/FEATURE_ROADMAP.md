@@ -210,11 +210,13 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   `mode=distance_safety` với action bật/tắt, chọn hướng trước/mép bàn và hiệu
   chuẩn; `mode=explore` chỉ chạy khi bảo vệ bật, số đo mới và (ở chế độ mép bàn)
   đã hiệu chuẩn. Tự khám phá dùng công suất hành trình 85%; khi cảm biến nhìn
-  xuống xác nhận mép, robot lùi thẳng, cần 600 ms số đo nền an toàn liên tục sau
-  nhịp lùi tối thiểu rồi mới quay đầu và tiếp tục. Góc quay tăng dần nếu gặp mép
+  xuống xác nhận mép, robot lùi thẳng tối thiểu 950 ms và cần 850 ms số đo nền
+  an toàn liên tục rồi mới quay đầu; nhịp lùi có thể tăng tới 1.600 ms nếu mép
+  vẫn được xác nhận. Góc quay tăng dần 1.600/2.000/2.400/2.800 ms nếu gặp mép
   lặp lại trước khi có quãng chạy an toàn; timeout cảm biến được thử lại chậm và
-  log có giới hạn tần suất. Double-tap khi routine/cảnh báo lỗi còn hoạt động
-  dừng chuyển động, xóa cảnh báo và đưa thiết bị về `idle`; interlock vẫn bật.
+  log có giới hạn tần suất. Double-tap khi routine/kịch bản/cảnh báo an toàn còn
+  hoạt động sẽ dừng chuyển động, khôi phục OLED, rồi mở listening theo luồng chat
+  sẵn có; double-tap lặp trong lúc dừng được bỏ qua. Interlock vẫn bật.
   Biểu cảm mắt tò mò phản ứng theo số đo vật cản/mép; cần xác nhận chuyển động
   thực tế trên robot, nhất là khi quay sau lùi mép vì cảm biến đơn không giám sát
   mép bên/hậu.

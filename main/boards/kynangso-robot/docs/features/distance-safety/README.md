@@ -65,11 +65,11 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   trước, routine vẫn chạy cung quét để tránh vật cản. Công suất hành trình của
   tự khám phá là 85% (xung khởi động tối đa 90%) để robot di chuyển nhanh hơn.
 - Khi một mẫu hợp lệ vượt baseline mặt bàn cộng biên mép, interlock chặn tiến
-  ngay. Routine lùi thẳng tối thiểu 700 ms, có thể kéo dài từng đoạn ngắn tối đa
-  1300 ms nếu mẫu hợp lệ vẫn xác nhận mép. Sau nhịp lùi tối thiểu, robot cần
-  thêm 600 ms lùi liên tục với số đo nền an toàn rồi mới quay đầu và tiếp tục tự
-  khám phá. Tổng thời gian lùi có thể tới 1900 ms nếu mép chỉ được xác nhận muộn.
-  Góc quay tăng dần 1200/1450/1700/1950 ms, đổi bên trái/phải theo mỗi lần gặp
+  ngay. Routine lùi thẳng tối thiểu 950 ms, có thể kéo dài từng đoạn ngắn tối đa
+  1.600 ms nếu mẫu hợp lệ vẫn xác nhận mép. Sau đó robot cần thêm 850 ms lùi
+  liên tục với số đo nền an toàn rồi mới quay đầu và tiếp tục tự khám phá. Tổng
+  thời gian lùi có thể tới 2.450 ms nếu mép chỉ được xác nhận muộn.
+  Góc quay tăng dần 1.600/2.000/2.400/2.800 ms, đổi bên trái/phải theo mỗi lần gặp
   mép; bộ đếm chỉ được xóa sau 2,5 giây chạy an toàn liên tục. Sau 8 lần gặp mép
   mà chưa có quãng chạy an toàn, routine dừng để tránh quay vòng vô hạn.
   Nếu không xác nhận được nền ổn định trong giới hạn này, motor dừng và robot
@@ -81,11 +81,10 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   tiếp cảm biến trong khi motor bị khóa. Đây là chốt an toàn, không phải giới
   hạn thời gian chạy thông thường. Bấm **Dừng hành vi**, điều khiển joystick hoặc
   nói **“Dừng robot”** để dừng.
-- Nếu tự khám phá còn chạy hoặc cảnh báo dừng do cảm biến đang giữ trên OLED,
-  chạm đôi TTP223 sẽ hủy chuyển động, xóa cảnh báo và đưa trạng thái thiết bị về
-  `idle`. Interlock cảm biến vẫn bật và tiếp tục thử đo lại; sau khi xác nhận
-  dừng, lần chạm đôi tiếp theo dùng chức năng bình thường. Cơ chế xác nhận chỉ
-  kích hoạt lại sau khi cảm biến phục hồi và có mẫu đo hợp lệ.
+- Khi routine, kịch bản chuyển động hoặc cảnh báo an toàn còn hoạt động, chạm đôi
+  TTP223 sẽ hủy chuyển động và khôi phục màn OLED; sau đó firmware mở listening
+  qua luồng trò chuyện bình thường. Chạm đôi lặp trong lúc lần dừng trước đang
+  được xử lý sẽ bị bỏ qua. Interlock vẫn bật và tiếp tục thử đọc lại cảm biến.
 - Khi có lệnh lái tay, routine khám phá được hủy trước cả khi thử áp dụng hướng
   lái. Vì vậy nếu interlock chặn hướng tiến/xoay, routine vẫn kết thúc và người
   dùng có thể kéo joystick lùi để thoát. Joystick báo riêng trường hợp bị
@@ -133,7 +132,7 @@ tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `acti
   vừa bật bảo vệ; trong lúc chờ motor đứng yên. Nếu số đo mất trong lúc chạy,
   routine dừng bánh, chờ cảm biến hồi phục tối đa 3 giây rồi mới tiếp tục; nếu
   không có mẫu hợp lệ, routine thoát. Ở chế độ mặt bàn, robot lùi thẳng sau khi
-  mẫu hợp lệ xác nhận mép, chờ thêm 600 ms có số đo nền an toàn liên tục sau nhịp
+  mẫu hợp lệ xác nhận mép, chờ thêm 850 ms có số đo nền an toàn liên tục sau nhịp
   lùi tối thiểu, rồi quay đầu và tiếp tục. Nếu cảm biến vẫn báo mép hoặc không
   xác nhận được nền ổn định trong giới hạn lùi, robot dừng chờ người dùng đổi
   hướng, điều khiển tay hoặc kết thúc hành vi.

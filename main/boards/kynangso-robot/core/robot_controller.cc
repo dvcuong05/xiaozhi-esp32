@@ -910,22 +910,25 @@ bool RobotController::PreviewEmotion(int preset) {
 MotorConfig RobotController::GetMotorConfig() const { return settings_.LoadMotor(); }
 
 DistanceSensorStatus RobotController::GetDistanceSensorStatus() const {
-    auto status = distance_safety_.GetStatus();
-    if (!status.config.enabled || (status.sensor_ready && status.reading_valid))
-        sensor_fault_abort_acknowledged_.store(false);
-    return status;
+    return distance_safety_.GetStatus();
 }
 
-bool RobotController::ConsumeSensorFaultMotionAbort() {
-    const auto status = GetDistanceSensorStatus();
-    if (!status.config.enabled || (status.sensor_ready && status.reading_valid))
-        return false;
-    const bool motion_active =
-        drive_.IsRoutineRunning() || display_.IsExploring() || drive_.IsSafetyAlertActive();
-    if (!motion_active)
-        return false;
+TouchMotionStopResult RobotController::ConsumeTouchStopForActiveMotion() {
+    bool motion_active;
+    {
+        std::lock_guard<std::mutex> lock(script_mutex_);
+        motion_active = script_running_;
+    }
+    motion_active = motion_active || drive_.IsRoutineRunning() || display_.IsExploring() ||
+                    drive_.IsSafetyAlertActive();
+    if (!motion_active) {
+        touch_stop_doubletap_consumed_.store(false);
+        return TouchMotionStopResult::NoMotion;
+    }
     bool not_acknowledged = false;
-    return sensor_fault_abort_acknowledged_.compare_exchange_strong(not_acknowledged, true);
+    return touch_stop_doubletap_consumed_.compare_exchange_strong(not_acknowledged, true)
+               ? TouchMotionStopResult::StopAndListen
+               : TouchMotionStopResult::AlreadyStopping;
 }
 
 void RobotController::ShowDistanceSensorStatusOnOled() {
@@ -1059,6 +1062,7 @@ bool RobotController::StartRoutine(RobotDrive::Routine routine) {
     exploration_ui_generation_->fetch_add(1);
     display_.StopExploration();
     edison_.SetTurnSignal(0, 0);
+    touch_stop_doubletap_consumed_.store(false);
     return drive_.StartRoutine(routine);
 }
 bool RobotController::StartExploration(std::string* unavailable_reason) {
@@ -1092,6 +1096,7 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
         return false;
     drive_.Stop();
     exploration_ui_generation_->fetch_add(1);
+    touch_stop_doubletap_consumed_.store(false);
     if (!drive_.StartRoutine(RobotDrive::Routine::Explore)) {
         display_.StopExploration();
         if (unavailable_reason != nullptr)

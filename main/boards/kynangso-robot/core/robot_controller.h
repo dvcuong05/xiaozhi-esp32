@@ -35,6 +35,8 @@ namespace kynangso {
 class SecondaryDisplay;
 class SdStorage;
 
+enum class TouchMotionStopResult { NoMotion, StopAndListen, AlreadyStopping };
+
 // Product commands shared by HTTP and MCP. Owns policy and delegates hardware,
 // storage and UI to their owners. Application remains the system state owner.
 class RobotController {
@@ -76,7 +78,7 @@ public:
     MotorConfig GetMotorConfig() const;
     bool ConfigureMotor(const MotorConfig& config);
     DistanceSensorStatus GetDistanceSensorStatus() const;
-    bool ConsumeSensorFaultMotionAbort();
+    TouchMotionStopResult ConsumeTouchStopForActiveMotion();
     void ShowDistanceSensorStatusOnOled();
     bool ConfigureDistanceSafety(const DistanceSafetyConfig& config);
     bool CalibrateDeskSurface();
@@ -186,7 +188,7 @@ private:
     void UpdateBluetoothUi();
     void CloseBluetoothUi();
 #endif
-    mutable std::atomic<bool> sensor_fault_abort_acknowledged_{false};
+    std::atomic<bool> touch_stop_doubletap_consumed_{false};
     std::mutex config_mutex_;
 };
 

@@ -149,6 +149,7 @@ std::string RobotController::StartScript(std::vector<ScriptStep> steps) {
         script_worker_.join();
         lock.lock();
     }
+    touch_stop_doubletap_consumed_.store(false);
     script_running_ = true;
     script_worker_ = std::thread([this, steps = std::move(steps)] {
             std::unique_lock guard(script_mutex_);

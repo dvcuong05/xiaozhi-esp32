@@ -355,16 +355,24 @@ private:
 
     void HandleTouchDoubleTap() {
         auto& app = Application::GetInstance();
-        if (controller_ && controller_->ConsumeSensorFaultMotionAbort()) {
-            controller_->Stop();
-            display_->ShowNotification("Đã dừng chuyển động do lỗi cảm biến", 5000);
-            app.Schedule([]() {
-                auto& app = Application::GetInstance();
-                if (app.GetDeviceState() != kDeviceStateIdle)
-                    app.SetDeviceState(kDeviceStateIdle);
-            });
-            ESP_LOGW(TAG, "Touch double-tap stopped motion and acknowledged the sensor fault");
-            return;
+        if (controller_) {
+            const auto motion_stop = controller_->ConsumeTouchStopForActiveMotion();
+            if (motion_stop == kynangso::TouchMotionStopResult::StopAndListen) {
+                controller_->Stop();
+                app.Schedule([]() {
+                    auto& app = Application::GetInstance();
+                    if (app.GetDeviceState() != kDeviceStateIdle)
+                        app.SetDeviceState(kDeviceStateIdle);
+                    // Controller::Stop restores the OLED first. The normal chat
+                    // toggle then opens listening using the existing audio path.
+                    app.ToggleChatState();
+                });
+                ESP_LOGI(TAG,
+                         "Touch double-tap stopped motion, restored OLED, then started chat");
+                return;
+            }
+            if (motion_stop == kynangso::TouchMotionStopResult::AlreadyStopping)
+                return;
         }
         if (controller_ && controller_->HandleBluetoothButton(0))
             return;

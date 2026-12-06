@@ -58,7 +58,7 @@ public:
                             const char* heading = nullptr, bool page_each_item = false);
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
-    bool StartExploration();
+    bool StartExploration(std::string* unavailable_reason = nullptr);
     void StopExploration();
     bool IsExploring() const { return exploring_.load(); }
     void SetBehaviorCallbacks(std::function<void(bool)> speaking,

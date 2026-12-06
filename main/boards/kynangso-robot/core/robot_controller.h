@@ -87,7 +87,7 @@ public:
     bool StartRoutine(RobotDrive::Routine routine);
     std::string ScriptCommand(const cJSON* request);
     std::string PlayScript(const std::string& name);
-    bool StartExploration();
+    bool StartExploration(std::string* unavailable_reason = nullptr);
     bool IsRoutineRunning() const;
     void SetDurationUnit(int delay_ms);
 

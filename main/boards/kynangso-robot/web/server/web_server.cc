@@ -1449,13 +1449,14 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
     }
 
     bool started;
+    std::string unavailable_reason;
     const bool explore = std::strcmp(routine->valuestring, "explore") == 0;
     if (std::strcmp(routine->valuestring, "lively") == 0) {
         started = server->controller_.StartRoutine(RobotDrive::Routine::Lively);
     } else if (std::strcmp(routine->valuestring, "dance") == 0) {
         started = server->controller_.StartRoutine(RobotDrive::Routine::Dance);
     } else if (explore) {
-        started = server->controller_.StartExploration();
+        started = server->controller_.StartExploration(&unavailable_reason);
     } else {
         cJSON_Delete(root);
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Hành vi không hợp lệ.");
@@ -1465,8 +1466,10 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
     cJSON_Delete(root);
     if (!started) {
         httpd_resp_set_status(req, "409 Conflict");
-        httpd_resp_send(req, "Không mở được hành vi; kiểm tra robot đã rảnh và mặt TFT đang bật.",
-                        HTTPD_RESP_USE_STRLEN);
+        const char* message = unavailable_reason.empty()
+                                  ? "Không mở được hành vi; robot có thể đang bận."
+                                  : unavailable_reason.c_str();
+        httpd_resp_send(req, message, HTTPD_RESP_USE_STRLEN);
         return ESP_FAIL;
     }
 
@@ -1474,7 +1477,8 @@ esp_err_t WebServer::ApiRoutineHandler(httpd_req_t* req) {
     if (response != nullptr) {
         cJSON_AddStringToObject(
             response, "result",
-            explore ? "Đang dò tìm bằng mắt. Bánh xe đứng yên." : "Routine started");
+            explore ? "Đang tự khám phá chậm: mắt dò tìm và bánh xe di chuyển an toàn."
+                    : "Routine started");
     }
     return SendJson(req, response);
 }

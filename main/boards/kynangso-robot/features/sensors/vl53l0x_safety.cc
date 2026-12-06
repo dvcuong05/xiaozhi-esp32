@@ -53,8 +53,10 @@ bool Vl53l0xSafety::Start() {
         return true;
     stopping_.store(false);
     PublishDriveSafety();
+    // Calibration persists its baseline to NVS. Flash operations temporarily
+    // disable caches, so this task's stack must stay in internal SRAM.
     if (xTaskCreateWithCaps(SensorTask, "tof_safety", 6144, this, 2, &task_,
-                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+                            MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) != pdPASS) {
         task_ = nullptr;
         std::lock_guard<std::mutex> lock(mutex_);
         sensor_error_ = "Không tạo được tác vụ đọc cảm biến.";

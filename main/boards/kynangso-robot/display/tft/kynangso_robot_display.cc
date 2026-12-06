@@ -1027,21 +1027,39 @@ void KyNangSoRobotDisplay::PreviewFaceEmotion(const char* emotion, int duration_
     ApplyUiMode();
 }
 
-bool KyNangSoRobotDisplay::StartExploration() {
+bool KyNangSoRobotDisplay::StartExploration(std::string* unavailable_reason) {
     DisplayLockGuard lock(this);
     const auto state = Application::GetInstance().GetDeviceState();
-    if (!lock || !robot_eyes_ || explore_timer_ || face_preview_timer_ ||
-        boot_state_ != BootState::Finished || !face_config_.eyes ||
-        GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ ||
-        lunar_calendar_active_ || (state != kDeviceStateIdle && state != kDeviceStateSpeaking &&
-                                   state != kDeviceStateListening))
+    auto reject = [unavailable_reason](const char* reason) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = reason;
         return false;
+    };
+    if (!lock)
+        return reject("TFT đang bận; hãy thử lại sau một chút.");
+    if (!robot_eyes_ || !face_config_.eyes)
+        return reject("Hãy bật hiển thị khuôn mặt robot trong mục Biểu cảm.");
+    if (explore_timer_)
+        return reject("Robot đang tự khám phá rồi.");
+    if (face_preview_timer_)
+        return reject("TFT đang xem thử biểu cảm; đợi preview kết thúc rồi thử lại.");
+    if (boot_state_ != BootState::Finished)
+        return reject("TFT vẫn đang khởi động; hãy thử lại sau.");
+    if (GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ ||
+        lunar_calendar_active_)
+        return reject("TFT đang hiển thị nội dung khác; đợi màn hình trở về khuôn mặt robot.");
+    if (state != kDeviceStateIdle && state != kDeviceStateSpeaking &&
+        state != kDeviceStateListening)
+        return reject("Robot đang bận một tác vụ khác; hãy đợi tác vụ đó kết thúc.");
+    if (unavailable_reason != nullptr)
+        unavailable_reason->clear();
+
     explore_timer_ = lv_timer_create([](lv_timer_t* timer) {
         auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
         display->AdvanceExploration();
     }, 900, this);
     if (!explore_timer_)
-        return false;
+        return reject("Không tạo được hoạt ảnh trên TFT; hãy thử lại.");
     explore_step_ = 0;
     explore_requested_at_ = lv_tick_get();
     exploring_.store(true);

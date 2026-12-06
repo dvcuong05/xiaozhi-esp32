@@ -40,6 +40,9 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   vẫn được thăm dò ở tần suất thấp để dashboard/MCP có thể báo trạng thái.
 - Trong lúc hiệu chuẩn, mọi lệnh chạy bánh xe bị khóa; sau khi hiệu chuẩn cần
   chờ số đo mới trước khi dùng bảo vệ hoặc bắt đầu tự khám phá.
+- Task đọc/hiệu chuẩn VL53L0X dùng stack trong SRAM nội bộ. Hiệu chuẩn ghi
+  baseline vào NVS; stack nội bộ là bắt buộc vì thao tác flash tạm tắt cache và
+  không an toàn khi task đang chạy bằng stack PSRAM.
 - Khi bật bảo vệ, task cảm biến đọc định kỳ, lọc ba mẫu gần nhất và yêu cầu
   xác nhận qua nhiều mẫu trước khi đổi trạng thái vật cản/mép.
 - Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
@@ -50,6 +53,9 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   an toàn, routine dừng. Bấm **Dừng hành vi**, joystick hoặc nói
   **“Dừng robot”** để dừng. Routine chỉ được khởi chạy khi bảo vệ bật, cảm biến
   sẵn sàng, số đo còn mới và (ở chế độ mặt bàn) đã hiệu chuẩn.
+- Nếu lệnh khởi chạy bị từ chối, webserver và MCP trả lý do cụ thể như bảo vệ
+  đang tắt, cảm biến chưa sẵn sàng, thiếu số đo mới, đang hiệu chuẩn, robot bận,
+  hoặc TFT đang hiển thị nội dung khác.
 
 ### Truy vấn và điều khiển qua MCP
 

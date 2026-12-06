@@ -897,20 +897,12 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                 return ConfigureDistanceSafety(controller,
                                                properties["action"].value<std::string>());
             if (mode == "explore") {
-                if (controller.StartExploration())
+                std::string unavailable_reason;
+                if (controller.StartExploration(&unavailable_reason))
                     return "Robot bắt đầu tự khám phá chậm. Nói dừng để kết thúc.";
-                const auto distance = controller.GetDistanceSensorStatus();
-                if (!distance.config.enabled)
-                    return std::unexpected("Chưa bật bảo vệ VL53L0X. Hãy bật bảo vệ trước.");
-                if (!distance.sensor_ready)
-                    return std::unexpected("VL53L0X chưa sẵn sàng: " + distance.message);
-                if (!distance.reading_valid)
-                    return std::unexpected(
-                        "Chưa có số đo VL53L0X mới. Kiểm tra dây SDA42/SCL41 và nguồn 3,3 V.");
-                if (!distance.calibrated)
-                    return std::unexpected(
-                        "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.");
-                return std::unexpected("Robot đang bận hoặc màn hình TFT chưa sẵn sàng.");
+                return std::unexpected(unavailable_reason.empty()
+                                           ? "Chưa thể bắt đầu tự khám phá; hãy kiểm tra trạng thái robot."
+                                           : unavailable_reason);
             }
             if (mode != "lively")
                 return std::unexpected("Hành vi không hợp lệ.");

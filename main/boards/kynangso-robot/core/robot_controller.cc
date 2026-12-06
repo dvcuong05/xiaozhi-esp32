@@ -969,15 +969,49 @@ bool RobotController::StartRoutine(RobotDrive::Routine routine) {
     display_.StopExploration();
     return drive_.StartRoutine(routine);
 }
-bool RobotController::StartExploration() {
+bool RobotController::StartExploration(std::string* unavailable_reason) {
+    if (unavailable_reason != nullptr)
+        unavailable_reason->clear();
     StopScript();
-    if (drive_.IsRoutineRunning() || !distance_safety_.CanExplore())
+    if (drive_.IsRoutineRunning()) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Robot đang chạy một hành vi khác; hãy dừng hành vi đó trước.";
         return false;
+    }
+    const auto sensor = distance_safety_.GetStatus();
+    if (!sensor.config.enabled) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Chưa bật bảo vệ VL53L0X. Bật bảo vệ khoảng cách trước.";
+        return false;
+    }
+    if (!sensor.sensor_ready) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "VL53L0X chưa sẵn sàng: " + sensor.message;
+        return false;
+    }
+    if (sensor.calibration_state == "running") {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Đang hiệu chuẩn mặt bàn; đợi hiệu chuẩn hoàn tất rồi thử lại.";
+        return false;
+    }
+    if (!sensor.calibrated) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.";
+        return false;
+    }
+    if (!sensor.reading_valid) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Chưa có số đo VL53L0X mới. Kiểm tra cảm biến và thử lại.";
+        return false;
+    }
     drive_.Stop();
-    if (!display_.StartExploration())
+    if (!display_.StartExploration(unavailable_reason))
         return false;
     if (!drive_.StartRoutine(RobotDrive::Routine::Explore)) {
         display_.StopExploration();
+        if (unavailable_reason != nullptr)
+            *unavailable_reason =
+                "Cảm biến chưa xác nhận vùng an toàn hoặc robot vừa bận; hãy kiểm tra trạng thái rồi thử lại.";
         return false;
     }
     edison_.SetTurnSignal(0, 0);

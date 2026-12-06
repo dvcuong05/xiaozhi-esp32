@@ -28,7 +28,7 @@ thể đồng thời nhìn vật cản phía trước và mặt bàn phía dư�
 | Chế độ | Cách đặt | Hành vi khi bật bảo vệ |
 | --- | --- | --- |
 | **Chĩa về trước · tránh vật cản** | Cảm biến hướng theo chiều tiến của robot | Chặn lệnh có thành phần tiến khi có vật cản hoặc số đo mất/cũ. Lùi vẫn khả dụng để thoát; routine **Tự khám phá** lùi trước rồi mới xoay khi đường được xác nhận thông thoáng. |
-| **Chĩa xuống · bảo vệ mép** | Cảm biến nhìn xuống mặt phẳng để đo khoảng cách nền | Bấm **Hiệu chuẩn mặt bàn** khi robot đứng yên trên vùng phẳng. Khi số đo cho thấy nền biến mất, chặn tiến và routine thử lùi; nếu số đo không hợp lệ, routine chờ xác nhận ngắn rồi lùi hoặc dừng. |
+| **Chĩa xuống · bảo vệ mép** | Cảm biến nhìn xuống mặt phẳng để đo khoảng cách nền | Bấm **Hiệu chuẩn mặt bàn** khi robot đứng yên trên vùng phẳng. Chỉ mẫu đo hợp lệ vượt ngưỡng mới xác nhận mép. Khi xác nhận, routine dừng tiến, lùi thẳng rồi dừng để người dùng tự đổi hướng. Khi mẫu không hợp lệ hoặc lỗi I²C, khóa mọi hướng chuyển động. |
 
 Ngưỡng vật cản mặc định 180 mm, có thể chỉnh 80–1000 mm. Biên nhận diện mép
 bàn mặc định 100 mm, chỉnh 30–500 mm. Hiệu chuẩn lấy nhiều mẫu liên tiếp và
@@ -50,31 +50,37 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 - Khi bật bảo vệ, task cảm biến đọc định kỳ, lọc ba mẫu gần nhất và yêu cầu
   xác nhận qua nhiều mẫu trước khi đổi trạng thái vật cản/mép.
 - Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
-  đi qua interlock động cơ. Số đo lỗi, mất hoặc quá cũ sẽ chặn hướng tiến khi
-  bảo vệ đang bật. Lệnh dừng và đi lùi vẫn có thể dùng để thoát khỏi vùng nguy hiểm.
+  đi qua interlock động cơ. Ở hướng cảm biến trước, số đo lỗi/mất/cũ chặn tiến
+  nhưng vẫn cho phép lùi thoát hiểm. Ở chế độ mặt bàn, số đo lỗi/mất/cũ khóa
+  mọi hướng, kể cả lùi; khi đã xác nhận mép, chỉ lùi thẳng bằng cả hai bánh
+  được phép. Sau khi số đo lỗi, cờ mép cũ được xóa và vị trí hiện tại chỉ được
+  phân loại lại từ mẫu hợp lệ mới; chuyển động vẫn khóa trong thời gian chờ.
+  Dừng luôn được chấp nhận.
 - Routine **Tự khám phá** giữ bánh chạy liên tục bằng lệnh gia hạn mỗi 100 ms;
-  watchdog motor dừng bánh nếu task không gia hạn trong 260 ms. Công suất từng
-  bánh được điều chỉnh riêng để robot chạy thẳng rồi quét cung trái/phải rộng,
-  thay vì dừng lâu sau từng nhịp. Xung khởi động 90% chỉ dùng khi bắt đầu chạy
-  hoặc bắt đầu lượt thoát hiểm; tốc độ hành trình mặc định là 75%.
-- Khi cảm biến xác nhận mép bàn, routine lùi thẳng tối thiểu 700 ms và chỉ xoay
-  sau khi có số đo mới xác nhận cảm biến đã trở lại trên mặt bàn. Nếu vẫn thấy
-  mép, robot tiếp tục lùi từng đoạn ngắn, tối đa 1300 ms; nếu mép chưa hết thì
-  routine dừng an toàn thay vì xoay tại mép. Sau khi vùng đo thông thoáng, robot
-  pivot tại chỗ khoảng 700 ms ở công suất 85%, luân phiên trái/phải. Khi gặp vật
-  cản phía trước, robot lùi tối thiểu 360 ms rồi chờ đường thông thoáng trước khi
-  pivot (tối đa 850 ms lùi). Interlock ngắt cú xoay nếu cảm biến báo nguy hiểm
-  trở lại. Routine tự dừng sau tối đa 8 lượt thoát mép hoặc 10 lượt thoát vật
-  cản không thành công, hoặc khi cảm biến mất trạng thái an toàn. Đây là chốt an
-  toàn, không phải giới hạn thời gian chạy thông thường. Bấm **Dừng hành vi**,
-  điều khiển joystick hoặc nói **“Dừng robot”** để dừng.
+  watchdog motor dừng bánh nếu task không gia hạn trong 260 ms. Ở hướng cảm biến
+  trước, routine vẫn chạy cung quét để tránh vật cản. Ở chế độ mặt bàn, robot
+  chỉ chạy thẳng ở mức 55%, không phát xung khởi động mạnh và không tự quét,
+  pivot hay đánh lái: một cảm biến nhìn xuống không thể giám sát mép bên/hậu khi
+  thân xe xoay.
+- Khi một mẫu hợp lệ vượt baseline mặt bàn cộng biên mép, interlock chặn tiến
+  ngay. Routine lùi thẳng tối thiểu 700 ms, có thể kéo dài từng đoạn ngắn tối đa
+  1300 ms nếu mẫu hợp lệ vẫn xác nhận mép. Khi cảm biến xác nhận lại mặt bàn,
+  routine dừng hẳn và yêu cầu người dùng tự đặt lại hướng robot; nó không bẻ lái
+  gần mép. Nếu số đo mất/hết hạn hoặc giao tiếp I²C lỗi, desk mode khóa cả tiến
+  lẫn lùi; routine chờ mẫu hợp lệ tối đa 3 giây rồi thoát nếu cảm biến chưa hồi
+  phục. Ba lỗi I²C liên tiếp khiến firmware khởi tạo lại giao tiếp cảm biến trong
+  khi motor bị khóa. Đây là chốt an toàn, không phải giới hạn thời gian chạy
+  thông thường. Bấm **Dừng hành vi**, điều khiển joystick hoặc nói **“Dừng robot”**
+  để dừng.
 - Khi có lệnh lái tay, routine khám phá được hủy trước cả khi thử áp dụng hướng
   lái. Vì vậy nếu interlock chặn hướng tiến/xoay, routine vẫn kết thúc và người
   dùng có thể kéo joystick lùi để thoát. Joystick báo riêng trường hợp bị
   interlock, cảm biến chưa sẵn sàng và lỗi động cơ thay vì báo chung là mất phản
   hồi.
-- Routine tự dừng không tự tắt interlock. Nếu cảm biến vẫn báo mép/vật cản, lái
-  tiến hoặc xoay vẫn bị chặn; lùi vẫn được phép để đưa robot về vùng an toàn.
+- Routine tự dừng không tự tắt interlock. Nếu cảm biến mặt bàn còn báo mép, chỉ
+  lùi thẳng được phép; nếu cảm biến mặt bàn không có số đo hợp lệ, mọi lệnh bánh
+  đều bị chặn cho tới khi có số đo mới. Ở chế độ cảm biến trước, lùi vẫn được
+  phép để thoát khỏi vùng vật cản.
 - Routine cần bảo vệ bật, cảm biến sẵn sàng và (ở chế độ mặt bàn) đã hiệu chuẩn;
   khi bắt đầu, nó chờ mẫu mới tối đa 2,5 giây trong khi motor đứng yên. Cảm biến
   chĩa xuống chỉ đo mặt bàn/mép, nên robot không thể dùng số đo đó để biết vật
@@ -110,9 +116,10 @@ tool mới. Trợ lý truyền `mode=distance_safety` và một trong các `acti
   `message`, `obstacle_threshold_mm`, `edge_margin_mm`.
 - Nói **“Robot tự khám phá đi”** để gọi `self.robot.be_lively` với
   `mode=explore`. Cảm biến có thể cần tối đa 2,5 giây để lấy mẫu mới sau khi
-  vừa bật bảo vệ; trong lúc chờ motor đứng yên. Nếu không có mẫu hợp lệ,
-  routine tự dừng. Ở chế độ mép bàn, cảm biến cũng có thể bắt đầu lùi khi đã
-  xác nhận mép bàn.
+  vừa bật bảo vệ; trong lúc chờ motor đứng yên. Nếu số đo mất trong lúc chạy,
+  routine dừng bánh, chờ cảm biến hồi phục tối đa 3 giây rồi mới tiếp tục; nếu
+  không có mẫu hợp lệ, routine thoát. Ở chế độ mặt bàn, robot chỉ lùi thẳng sau
+  khi một mẫu hợp lệ xác nhận mép và dừng để người dùng tự đổi hướng robot.
 - Lệnh `self.robot.move` và joystick vẫn bị interlock khi bảo vệ đã bật.
   `self.robot.stop` dừng ngay routine và chuyển động hiện tại.
 

@@ -34,6 +34,9 @@ constexpr int kExploreMaxEdgeRecoveries = 8;
 constexpr int kExploreMaxObstacleRecoveries = 10;
 constexpr int kExploreSensorStartupWaitMs = 2500;
 constexpr int kExploreSensorPollMs = 50;
+constexpr int kExploreSensorRecoveryWaitMs = 3000;
+constexpr int kExploreSensorRecoveryIntervalMs = 120;
+constexpr int kExploreDeskMotorPowerPercent = 55;
 
 void MapJoystickAxesToWheels(int x, int y, int& left, int& right, int& turn) {
     turn = 0;
@@ -472,7 +475,7 @@ void RobotDrive::RunExploration() {
     int turn_direction = 0;
     int repeated_edges = 0;
     int repeated_obstacles = 0;
-    int invalid_edge_waits = 0;
+    int sensor_unavailable_ms = 0;
     int reverse_elapsed_ms = 0;
     int reverse_max_ms = 0;
     bool active_turn_left = true;
@@ -515,28 +518,27 @@ void RobotDrive::RunExploration() {
 
     while (!routine_cancel_.load()) {
         const SafetySnapshot safety = GetDistanceSafety();
-        const bool backing_from_edge = safety.desk_mode && safety.calibrated && safety.table_edge;
-        const bool awaiting_edge_confirmation =
-            safety.desk_mode && safety.calibrated && !safety.reading_valid && !safety.table_edge;
-        if (!safety.enabled || safety.calibrating || !safety.sensor_ready ||
-            (!safety.reading_valid && !backing_from_edge && !awaiting_edge_confirmation) ||
+        if (!safety.enabled || safety.calibrating ||
             (safety.desk_mode && !safety.calibrated)) {
-            ESP_LOGW(kTag, "Exploration stopped because distance safety is unavailable");
+            ESP_LOGW(kTag, "Exploration stopped because distance safety is not configured");
             break;
         }
-        if (awaiting_edge_confirmation) {
+        if (!safety.sensor_ready || !safety.reading_valid) {
             StopMotion();
             motor_started = false;
             publish_cue(kynangso::ExplorationCue::Scanning, safety.range_mm);
-            // Give the sensor one more sample to confirm a possible desk edge.
-            if (++invalid_edge_waits > 3) {
-                ESP_LOGW(kTag, "Exploration stopped because the desk sensor stopped reporting");
+            if (sensor_unavailable_ms >= kExploreSensorRecoveryWaitMs) {
+                ESP_LOGW(kTag,
+                         "Exploration stopped after %d ms without a valid distance sample; motors "
+                         "remained stopped",
+                         sensor_unavailable_ms);
                 break;
             }
-            vTaskDelay(pdMS_TO_TICKS(120));
+            vTaskDelay(pdMS_TO_TICKS(kExploreSensorRecoveryIntervalMs));
+            sensor_unavailable_ms += kExploreSensorRecoveryIntervalMs;
             continue;
         }
-        invalid_edge_waits = 0;
+        sensor_unavailable_ms = 0;
 
         const bool hazard = safety.table_edge || safety.obstacle;
         if (!hazard) {
@@ -589,6 +591,13 @@ void RobotDrive::RunExploration() {
                 phase_remaining_ms =
                     std::min(kExploreBackoffExtensionMs, reverse_max_ms - reverse_elapsed_ms);
             } else {
+                if (safety.desk_mode) {
+                    StopMotion();
+                    ESP_LOGI(kTag,
+                             "Exploration backed away from the desk edge; stopped for manual "
+                             "reorientation");
+                    break;
+                }
                 phase = Phase::Turn;
                 const int attempts =
                     std::min(kExploreMaxEdgeRecoveries, repeated_edges + repeated_obstacles);
@@ -598,10 +607,15 @@ void RobotDrive::RunExploration() {
             phase = Phase::Cruise;
             phase_remaining_ms = kExploreCruiseMs;
         } else if (!hazard && phase == Phase::Cruise && phase_remaining_ms <= 0) {
-            phase = Phase::Sweep;
-            phase_remaining_ms = kExploreSweepMs;
-            active_turn_left = turn_direction == 0;
-            turn_direction ^= 1;
+            if (safety.desk_mode) {
+                // A single downward sensor cannot see side/rear ledges while turning.
+                phase_remaining_ms = kExploreCruiseMs;
+            } else {
+                phase = Phase::Sweep;
+                phase_remaining_ms = kExploreSweepMs;
+                active_turn_left = turn_direction == 0;
+                turn_direction ^= 1;
+            }
         } else if (!hazard && phase == Phase::Sweep && phase_remaining_ms <= 0) {
             phase = Phase::Cruise;
             phase_remaining_ms = kExploreCruiseMs;
@@ -609,8 +623,9 @@ void RobotDrive::RunExploration() {
 
         int left = 1;
         int right = 1;
-        int left_power = kExploreMotorPowerPercent;
-        int right_power = kExploreMotorPowerPercent;
+        int left_power = safety.desk_mode ? kExploreDeskMotorPowerPercent
+                                          : kExploreMotorPowerPercent;
+        int right_power = left_power;
         kynangso::ExplorationCue cue = kynangso::ExplorationCue::Scanning;
         LightCue light = LightCue::Forward;
         if (phase == Phase::Reverse) {
@@ -641,8 +656,10 @@ void RobotDrive::RunExploration() {
 
         routine_light_.store(light);
         publish_cue(cue, safety.range_mm);
-        const int command_left_power = motor_started ? left_power : kExploreKickPowerPercent;
-        const int command_right_power = motor_started ? right_power : kExploreKickPowerPercent;
+        const int start_power =
+            safety.desk_mode ? kExploreDeskMotorPowerPercent : kExploreKickPowerPercent;
+        const int command_left_power = motor_started ? left_power : start_power;
+        const int command_right_power = motor_started ? right_power : start_power;
         if (!MoveWheels(left, right, kExploreMotorLeaseMs, 1, command_left_power,
                         command_right_power)) {
             if (routine_cancel_.load())
@@ -652,6 +669,14 @@ void RobotDrive::RunExploration() {
                 latest.enabled &&
                 (latest.calibrating || !latest.sensor_ready || !latest.reading_valid ||
                  latest.obstacle || (latest.desk_mode && latest.table_edge));
+            if (safety_blocked && (!latest.sensor_ready || !latest.reading_valid)) {
+                StopMotion();
+                motor_started = false;
+                phase = Phase::Cruise;
+                phase_remaining_ms = kExploreCruiseMs;
+                vTaskDelay(pdMS_TO_TICKS(kExploreSensorRecoveryIntervalMs));
+                continue;
+            }
             if (safety_blocked && phase != Phase::Reverse) {
                 motor_started = false;
                 phase = Phase::Cruise;
@@ -756,13 +781,25 @@ bool RobotDrive::MotionAllowed(int left, int right) const {
         return true;
     if (safety_calibrating_.load())
         return false;
+    const bool desk_mode = safety_desk_mode_.load();
+    const bool sensor_unavailable =
+        !safety_sensor_ready_.load() || !safety_reading_valid_.load();
+    // A downward sensor cannot certify a reverse or turning path while its
+    // measurement is missing. In desk mode, fail closed for every direction.
+    if (desk_mode && (sensor_unavailable || !safety_calibrated_.load()))
+        return false;
+
+    // At a confirmed desk edge, allow only both wheels reversing straight.
+    // A one-wheel reverse or counter-rotation can swing the outer wheel off the
+    // tabletop while the sensor remains pointed at the safe area.
+    if (desk_mode && safety_table_edge_.load())
+        return left < 0 && right < 0;
+
     // When the sensor is unavailable or reports a hazard, allow reverse-only
-    // movement as an escape path. Any wheel moving forward remains inhibited.
+    // movement as an escape path in forward-facing obstacle mode.
     if (left <= 0 && right <= 0)
         return true;
-    if (!safety_sensor_ready_.load() || !safety_reading_valid_.load() ||
-        (safety_desk_mode_.load() && !safety_calibrated_.load()) ||
-        (safety_desk_mode_.load() && safety_table_edge_.load()) || safety_obstacle_.load())
+    if (sensor_unavailable || safety_obstacle_.load())
         return false;
     return true;
 }

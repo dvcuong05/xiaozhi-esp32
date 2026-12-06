@@ -209,11 +209,12 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   `self.robot.get_status`. Cùng MCP hiện có, `self.robot.be_lively` hỗ trợ
   `mode=distance_safety` với action bật/tắt, chọn hướng trước/mép bàn và hiệu
   chuẩn; `mode=explore` chỉ chạy khi bảo vệ bật, số đo mới và (ở chế độ mép bàn)
-  đã hiệu chuẩn. Tự khám phá dùng xung PWM ngắn; ở chế độ nhìn trước có thể lùi
-  và đổi hướng, còn khi cảm biến nhìn xuống xác nhận mép robot lùi thẳng rồi giữ
-  mode ở trạng thái dừng chờ người dùng tái định hướng. Biểu cảm mắt tò mò phản
-  ứng theo số đo vật cản/mép; build đã kiểm tra, cần xác nhận chuyển động thực tế
-  trên robot.
+  đã hiệu chuẩn. Tự khám phá dùng công suất hành trình 85%; khi cảm biến nhìn
+  xuống xác nhận mép, robot lùi thẳng, cần 600 ms số đo nền an toàn liên tục sau
+  nhịp lùi tối thiểu rồi mới quay đầu và tiếp tục. Nếu không xác nhận được nền,
+  robot dừng chờ để ưu tiên an toàn. Biểu cảm mắt tò mò phản ứng theo số đo
+  vật cản/mép; cần xác nhận chuyển động thực tế trên robot, nhất là khi quay sau
+  lùi mép vì cảm biến đơn không giám sát mép bên/hậu.
   [Cấu hình và giới hạn](features/distance-safety/README.md)
 
 ### 🎨 Màn hình và biểu cảm

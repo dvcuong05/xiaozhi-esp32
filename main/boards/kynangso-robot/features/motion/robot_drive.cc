@@ -16,7 +16,7 @@ constexpr ledc_timer_t kMotorTimer = LEDC_TIMER_2;
 constexpr ledc_channel_t kMotorChannels[] = {LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6,
                                              LEDC_CHANNEL_7};
 constexpr uint32_t kMotorMaxDuty = (1U << 8) - 1;
-constexpr int kExploreMotorPowerPercent = 75;
+constexpr int kExploreMotorPowerPercent = 85;
 constexpr int kExploreKickPowerPercent = 90;
 constexpr int kExploreInnerWheelPowerPercent = 55;
 constexpr int kExploreMotorLeaseMs = 260;
@@ -26,6 +26,8 @@ constexpr int kExploreSweepMs = 500;
 constexpr int kExploreObstacleReverseMs = 360;
 constexpr int kExploreEdgeBackoffMs = 700;
 constexpr int kExploreMaxEdgeBackoffMs = 1300;
+constexpr int kExploreEdgeClearanceMs = 600;
+constexpr int kExploreMaxEdgeRetreatMs = kExploreMaxEdgeBackoffMs + kExploreEdgeClearanceMs;
 constexpr int kExploreMaxObstacleBackoffMs = 850;
 constexpr int kExploreBackoffExtensionMs = 150;
 constexpr int kExploreTurnMs = 700;
@@ -523,6 +525,7 @@ void RobotDrive::RunExploration() {
     int repeated_obstacles = 0;
     int sensor_unavailable_ms = 0;
     int reverse_elapsed_ms = 0;
+    int edge_clearance_elapsed_ms = 0;
     int reverse_max_ms = 0;
     bool active_turn_left = true;
     bool backing_away_from_edge = false;
@@ -601,6 +604,8 @@ void RobotDrive::RunExploration() {
         if (!safety.sensor_ready || !safety.reading_valid) {
             StopMotion();
             motor_started = false;
+            if (backing_away_from_edge)
+                edge_clearance_elapsed_ms = 0;
             publish_cue(kynangso::ExplorationCue::Scanning, safety.range_mm);
             if (sensor_unavailable_ms >= kExploreSensorRecoveryWaitMs) {
                 ESP_LOGW(kTag,
@@ -648,6 +653,7 @@ void RobotDrive::RunExploration() {
             phase = Phase::Reverse;
             backing_away_from_edge = safety.table_edge;
             reverse_elapsed_ms = 0;
+            edge_clearance_elapsed_ms = 0;
             phase_remaining_ms =
                 backing_away_from_edge ? kExploreEdgeBackoffMs : kExploreObstacleReverseMs;
             reverse_max_ms =
@@ -668,17 +674,32 @@ void RobotDrive::RunExploration() {
                 phase_remaining_ms =
                     std::min(kExploreBackoffExtensionMs, reverse_max_ms - reverse_elapsed_ms);
             } else {
-                if (safety.desk_mode) {
-                    ESP_LOGI(kTag,
-                             "Exploration backed away from the desk edge; pausing for manual "
-                             "reorientation");
-                    wait_at_desk_edge();
-                    break;
+                if (backing_away_from_edge && edge_clearance_elapsed_ms < kExploreEdgeClearanceMs) {
+                    if (reverse_elapsed_ms >= kExploreMaxEdgeRetreatMs) {
+                        ESP_LOGW(kTag,
+                                 "Exploration could not confirm a stable tabletop after retreat; "
+                                 "pausing for manual reorientation");
+                        wait_at_desk_edge();
+                        break;
+                    }
+                    phase_remaining_ms =
+                        std::min(kExploreBackoffExtensionMs,
+                                 std::min(kExploreEdgeClearanceMs - edge_clearance_elapsed_ms,
+                                          kExploreMaxEdgeRetreatMs - reverse_elapsed_ms));
+                } else {
+                    if (backing_away_from_edge) {
+                        ESP_LOGI(kTag,
+                                 "Exploration cleared the desk edge and finished its retreat; "
+                                 "turning to continue");
+                    } else if (safety.desk_mode) {
+                        wait_at_desk_edge();
+                        break;
+                    }
+                    phase = Phase::Turn;
+                    const int attempts =
+                        std::min(kExploreMaxEdgeRecoveries, repeated_edges + repeated_obstacles);
+                    phase_remaining_ms = kExploreTurnMs + std::min(attempts, 3) * 70;
                 }
-                phase = Phase::Turn;
-                const int attempts =
-                    std::min(kExploreMaxEdgeRecoveries, repeated_edges + repeated_obstacles);
-                phase_remaining_ms = kExploreTurnMs + std::min(attempts, 3) * 70;
             }
         } else if (phase == Phase::Turn && phase_remaining_ms <= 0) {
             phase = Phase::Cruise;
@@ -769,8 +790,20 @@ void RobotDrive::RunExploration() {
         const int tick_ms = std::min(kExploreControlIntervalMs, phase_remaining_ms);
         vTaskDelay(pdMS_TO_TICKS(tick_ms));
         phase_remaining_ms -= tick_ms;
-        if (phase == Phase::Reverse)
+        if (phase == Phase::Reverse) {
+            const int previous_reverse_elapsed_ms = reverse_elapsed_ms;
             reverse_elapsed_ms += tick_ms;
+            if (backing_away_from_edge) {
+                if (hazard) {
+                    edge_clearance_elapsed_ms = 0;
+                } else if (reverse_elapsed_ms > kExploreEdgeBackoffMs) {
+                    const int clearance_tick_ms =
+                        reverse_elapsed_ms -
+                        std::max(previous_reverse_elapsed_ms, kExploreEdgeBackoffMs);
+                    edge_clearance_elapsed_ms += clearance_tick_ms;
+                }
+            }
+        }
     }
 }
 

@@ -50,6 +50,7 @@ public:
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
     bool IsRoutineRunning() const { return routine_running_.load(); }
+    bool IsSafetyAlertActive() const { return safety_alert_active_.load(); }
     void CancelRoutineForManualControl();
     LightCue GetRoutineLightCue() const {
         return !routine_running_.load() || routine_cancel_.load() ? LightCue::Off

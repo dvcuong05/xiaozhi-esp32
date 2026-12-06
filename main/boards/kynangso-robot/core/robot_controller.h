@@ -76,6 +76,7 @@ public:
     MotorConfig GetMotorConfig() const;
     bool ConfigureMotor(const MotorConfig& config);
     DistanceSensorStatus GetDistanceSensorStatus() const;
+    bool ConsumeSensorFaultMotionAbort();
     void ShowDistanceSensorStatusOnOled();
     bool ConfigureDistanceSafety(const DistanceSafetyConfig& config);
     bool CalibrateDeskSurface();
@@ -185,6 +186,7 @@ private:
     void UpdateBluetoothUi();
     void CloseBluetoothUi();
 #endif
+    mutable std::atomic<bool> sensor_fault_abort_acknowledged_{false};
     std::mutex config_mutex_;
 };
 

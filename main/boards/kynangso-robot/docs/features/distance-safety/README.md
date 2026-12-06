@@ -49,6 +49,10 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   không an toàn khi task đang chạy bằng stack PSRAM.
 - Khi bật bảo vệ, task cảm biến đọc định kỳ, lọc ba mẫu gần nhất và yêu cầu
   xác nhận qua nhiều mẫu trước khi đổi trạng thái vật cản/mép.
+- Nếu phép đo đơn lẻ timeout (`-7`), robot xem đây là số đo không hợp lệ, khóa
+  chuyển động theo interlock và thử lại sau 1,5 giây. Log timeout được giới hạn
+  tối đa một dòng mỗi 10 giây; khi phép đo phục hồi sẽ có log xác nhận. Lỗi giao
+  tiếp I²C vẫn dùng nhánh khởi tạo lại riêng.
 - Web di chuyển, joystick, routine, kịch bản và nhịp chuyển động cảm xúc đều
   đi qua interlock động cơ. Ở hướng cảm biến trước, số đo lỗi/mất/cũ chặn tiến
   nhưng vẫn cho phép lùi thoát hiểm. Ở chế độ mặt bàn, số đo lỗi/mất/cũ khóa
@@ -65,6 +69,9 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   1300 ms nếu mẫu hợp lệ vẫn xác nhận mép. Sau nhịp lùi tối thiểu, robot cần
   thêm 600 ms lùi liên tục với số đo nền an toàn rồi mới quay đầu và tiếp tục tự
   khám phá. Tổng thời gian lùi có thể tới 1900 ms nếu mép chỉ được xác nhận muộn.
+  Góc quay tăng dần 1200/1450/1700/1950 ms, đổi bên trái/phải theo mỗi lần gặp
+  mép; bộ đếm chỉ được xóa sau 2,5 giây chạy an toàn liên tục. Sau 8 lần gặp mép
+  mà chưa có quãng chạy an toàn, routine dừng để tránh quay vòng vô hạn.
   Nếu không xác nhận được nền ổn định trong giới hạn này, motor dừng và robot
   chờ người dùng đổi hướng. Cảm biến nhìn xuống không giám sát mép bên/hậu trong
   lúc quay, nên chỉ chạy có giám sát trên mặt bàn đủ rộng. Nếu số đo mất/hết hạn
@@ -74,6 +81,11 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
   tiếp cảm biến trong khi motor bị khóa. Đây là chốt an toàn, không phải giới
   hạn thời gian chạy thông thường. Bấm **Dừng hành vi**, điều khiển joystick hoặc
   nói **“Dừng robot”** để dừng.
+- Nếu tự khám phá còn chạy hoặc cảnh báo dừng do cảm biến đang giữ trên OLED,
+  chạm đôi TTP223 sẽ hủy chuyển động, xóa cảnh báo và đưa trạng thái thiết bị về
+  `idle`. Interlock cảm biến vẫn bật và tiếp tục thử đo lại; sau khi xác nhận
+  dừng, lần chạm đôi tiếp theo dùng chức năng bình thường. Cơ chế xác nhận chỉ
+  kích hoạt lại sau khi cảm biến phục hồi và có mẫu đo hợp lệ.
 - Khi có lệnh lái tay, routine khám phá được hủy trước cả khi thử áp dụng hướng
   lái. Vì vậy nếu interlock chặn hướng tiến/xoay, routine vẫn kết thúc và người
   dùng có thể kéo joystick lùi để thoát. Joystick báo riêng trường hợp bị

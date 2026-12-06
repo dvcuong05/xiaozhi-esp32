@@ -33,6 +33,10 @@ constexpr int kExploreBackoffExtensionMs = 150;
 constexpr int kExploreTurnMs = 700;
 constexpr int kExploreTurnPowerPercent = 85;
 constexpr int kExploreMaxEdgeRecoveries = 8;
+constexpr int kExploreEdgeTurnBaseMs = 1200;
+constexpr int kExploreEdgeTurnStepMs = 250;
+constexpr int kExploreEdgeTurnMaxMs = 1950;
+constexpr int kExploreEdgeProgressResetMs = 2500;
 constexpr int kExploreMaxObstacleRecoveries = 10;
 constexpr int kExploreSensorStartupWaitMs = 2500;
 constexpr int kExploreSensorPollMs = 50;
@@ -521,12 +525,14 @@ void RobotDrive::RunExploration() {
     Phase phase = Phase::Cruise;
     int phase_remaining_ms = kExploreCruiseMs;
     int turn_direction = 0;
-    int repeated_edges = 0;
+    int edge_recovery_streak = 0;
     int repeated_obstacles = 0;
     int sensor_unavailable_ms = 0;
     int reverse_elapsed_ms = 0;
     int edge_clearance_elapsed_ms = 0;
     int reverse_max_ms = 0;
+    int safe_cruise_elapsed_ms = 0;
+    int active_turn_duration_ms = kExploreTurnMs;
     bool active_turn_left = true;
     bool backing_away_from_edge = false;
     bool motor_started = false;
@@ -621,10 +627,10 @@ void RobotDrive::RunExploration() {
         sensor_unavailable_ms = 0;
 
         const bool hazard = safety.table_edge || safety.obstacle;
-        if (!hazard) {
-            repeated_edges = 0;
+        if (!hazard)
             repeated_obstacles = 0;
-        }
+        else
+            safe_cruise_elapsed_ms = 0;
 
         // Reverse first when an edge is detected. Do not turn until a fresh sample
         // confirms the sensor is back over the table; a pivot at the edge can swing
@@ -632,12 +638,17 @@ void RobotDrive::RunExploration() {
         if (hazard && phase != Phase::Reverse) {
             motor_started = false;
             if (safety.table_edge) {
-                if (++repeated_edges > kExploreMaxEdgeRecoveries) {
-                    ESP_LOGW(kTag, "Exploration stopped after %d unsuccessful edge recoveries",
+                if (++edge_recovery_streak > kExploreMaxEdgeRecoveries) {
+                    ESP_LOGW(kTag,
+                             "Exploration stopped after %d edge recoveries without a safe cruise",
                              kExploreMaxEdgeRecoveries);
                     break;
                 }
                 repeated_obstacles = 0;
+                const int escalation = std::min(edge_recovery_streak - 1, 3);
+                active_turn_duration_ms =
+                    std::min(kExploreEdgeTurnBaseMs + escalation * kExploreEdgeTurnStepMs,
+                             kExploreEdgeTurnMaxMs);
                 publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
             } else {
                 if (++repeated_obstacles > kExploreMaxObstacleRecoveries) {
@@ -647,7 +658,9 @@ void RobotDrive::RunExploration() {
                         kExploreMaxObstacleRecoveries, safety.range_mm);
                     break;
                 }
-                repeated_edges = 0;
+                edge_recovery_streak = 0;
+                active_turn_duration_ms =
+                    kExploreTurnMs + std::min(repeated_obstacles - 1, 3) * 70;
                 publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
             }
             phase = Phase::Reverse;
@@ -696,9 +709,7 @@ void RobotDrive::RunExploration() {
                         break;
                     }
                     phase = Phase::Turn;
-                    const int attempts =
-                        std::min(kExploreMaxEdgeRecoveries, repeated_edges + repeated_obstacles);
-                    phase_remaining_ms = kExploreTurnMs + std::min(attempts, 3) * 70;
+                    phase_remaining_ms = active_turn_duration_ms;
                 }
             }
         } else if (phase == Phase::Turn && phase_remaining_ms <= 0) {
@@ -804,6 +815,17 @@ void RobotDrive::RunExploration() {
                 }
             }
         }
+        if (safety.desk_mode) {
+            if (phase == Phase::Cruise && !hazard) {
+                safe_cruise_elapsed_ms += tick_ms;
+                if (safe_cruise_elapsed_ms >= kExploreEdgeProgressResetMs) {
+                    edge_recovery_streak = 0;
+                    safe_cruise_elapsed_ms = 0;
+                }
+            } else {
+                safe_cruise_elapsed_ms = 0;
+            }
+        }
     }
 }
 
@@ -881,6 +903,7 @@ void RobotDrive::PublishExplorationCue(kynangso::ExplorationCue cue, int range_m
 void RobotDrive::Stop() {
     routine_cancel_.store(true);
     StopMotion();
+    ClearSafetyBlock();
 }
 
 void RobotDrive::CancelRoutineForManualControl() {

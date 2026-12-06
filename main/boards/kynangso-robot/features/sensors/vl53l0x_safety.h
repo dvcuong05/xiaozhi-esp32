@@ -82,6 +82,8 @@ private:
     VL53L0X_Dev_t sensor_{};
     bool sensor_initialized_ = false;
     bool sensor_standby_ = false;
+    bool ranging_error_active_ = false;
+    int64_t last_ranging_error_log_us_ = 0;
 };
 
 }  // namespace kynangso

@@ -17,6 +17,8 @@ constexpr int kSensorPeriodEnabledMs = 120;
 constexpr int kSensorPeriodIdleMs = 3000;
 constexpr int kSensorFreshnessEnabledMs = 700;
 constexpr int kSensorFreshnessIdleMs = 4500;
+constexpr int kSensorFailureRetryMs = 1500;
+constexpr int kRangingErrorLogIntervalMs = 10000;
 constexpr int kMaxRangeMm = 2000;
 
 bool CheckPal(VL53L0X_Error error, const char* operation) {
@@ -135,8 +137,22 @@ bool Vl53l0xSafety::ReadRange(int* range_mm, bool* communication_error) {
     if (error != VL53L0X_ERROR_NONE) {
         if (communication_error != nullptr)
             *communication_error = error == VL53L0X_ERROR_CONTROL_INTERFACE;
-        CheckPal(error, "Single ranging measurement");
+        const int64_t now_us = esp_timer_get_time();
+        if (!ranging_error_active_ ||
+            now_us - last_ranging_error_log_us_ >=
+                static_cast<int64_t>(kRangingErrorLogIntervalMs) * 1000) {
+            char message[VL53L0X_MAX_STRING_LENGTH] = {};
+            VL53L0X_GetPalErrorString(error, message);
+            ESP_LOGW(kTag, "Single ranging measurement failed (%d): %s", error, message);
+            last_ranging_error_log_us_ = now_us;
+        }
+        ranging_error_active_ = true;
         return false;
+    }
+    if (ranging_error_active_) {
+        ESP_LOGI(kTag, "Single ranging measurement recovered");
+        ranging_error_active_ = false;
+        last_ranging_error_log_us_ = 0;
     }
     if (measurement.RangeStatus != 0 || measurement.RangeMilliMeter < 20 ||
         measurement.RangeMilliMeter > kMaxRangeMm)
@@ -223,8 +239,10 @@ void Vl53l0xSafety::RunSensorTask() {
         }
         if (!protection_enabled)
             EnterStandby();
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(protection_enabled ? kSensorPeriodEnabledMs
-                                                                  : kSensorPeriodIdleMs));
+        const int retry_ms = protection_enabled
+                                 ? (valid ? kSensorPeriodEnabledMs : kSensorFailureRetryMs)
+                                 : kSensorPeriodIdleMs;
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(retry_ms));
     }
 
     if (sensor_initialized_) {

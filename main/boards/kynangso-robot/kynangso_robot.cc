@@ -354,11 +354,22 @@ private:
     }
 
     void HandleTouchDoubleTap() {
+        auto& app = Application::GetInstance();
+        if (controller_ && controller_->ConsumeSensorFaultMotionAbort()) {
+            controller_->Stop();
+            display_->ShowNotification("Đã dừng chuyển động do lỗi cảm biến", 5000);
+            app.Schedule([]() {
+                auto& app = Application::GetInstance();
+                if (app.GetDeviceState() != kDeviceStateIdle)
+                    app.SetDeviceState(kDeviceStateIdle);
+            });
+            ESP_LOGW(TAG, "Touch double-tap stopped motion and acknowledged the sensor fault");
+            return;
+        }
         if (controller_ && controller_->HandleBluetoothButton(0))
             return;
         if (controller_ && controller_->TimeService().DismissAlert())
             return;
-        auto& app = Application::GetInstance();
         const auto state = app.GetDeviceState();
         if (live_tv_ && live_tv_->IsActive()) {
             live_tv_->Stop();

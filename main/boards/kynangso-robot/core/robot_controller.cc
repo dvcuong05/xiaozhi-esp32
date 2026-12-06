@@ -910,7 +910,22 @@ bool RobotController::PreviewEmotion(int preset) {
 MotorConfig RobotController::GetMotorConfig() const { return settings_.LoadMotor(); }
 
 DistanceSensorStatus RobotController::GetDistanceSensorStatus() const {
-    return distance_safety_.GetStatus();
+    auto status = distance_safety_.GetStatus();
+    if (!status.config.enabled || (status.sensor_ready && status.reading_valid))
+        sensor_fault_abort_acknowledged_.store(false);
+    return status;
+}
+
+bool RobotController::ConsumeSensorFaultMotionAbort() {
+    const auto status = GetDistanceSensorStatus();
+    if (!status.config.enabled || (status.sensor_ready && status.reading_valid))
+        return false;
+    const bool motion_active =
+        drive_.IsRoutineRunning() || display_.IsExploring() || drive_.IsSafetyAlertActive();
+    if (!motion_active)
+        return false;
+    bool not_acknowledged = false;
+    return sensor_fault_abort_acknowledged_.compare_exchange_strong(not_acknowledged, true);
 }
 
 void RobotController::ShowDistanceSensorStatusOnOled() {

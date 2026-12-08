@@ -1,47 +1,97 @@
-# Camera giao thông — kế hoạch nghiệm thu và mở rộng
+# 🚦 Camera giao thông — nghiệm thu và kế hoạch mở rộng
 
-## Trạng thái
+> **Tình trạng hiện tại**
+> Backend MCP/WSS đã deploy; firmware đã build cho `kynangso-robot`. Chưa flash
+> hoặc nghiệm thu trên robot thật. Phân tích ảnh và tổng quan tuyến đường vẫn là
+> các mốc kế hoạch, chưa phải khả năng đang có.
 
-MCP search/play/status/stop, WSS snapshot capability, danh sách chọn trên TFT,
-hiển thị ảnh và metadata OLED đã được tích hợp vào source backend và firmware.
-Việc build firmware đang được xác minh; nghiệm thu phần cứng còn mở. Không coi
-việc source đã có hoặc build thành công là bằng chứng robot thật hoạt động.
+Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
+**ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong
+[README camera giao thông](README.md).
 
-## Checklist nghiệm thu
+## 🧭 Trạng thái theo phần
 
-### Tìm và chọn
+| Phần | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| MCP tìm kiếm và điều khiển | ✅ Đã tích hợp | Tìm địa chỉ/đường/giao lộ/phường; mở, xem trạng thái, dừng. |
+| Backend cấp ảnh | ✅ Đã deploy | Cấp phiên ảnh HTTPS có giới hạn và tự hết hạn. |
+| Firmware TFT/OLED | ✅ Đã build | TFT hiện JPEG; OLED hiện metadata rồi tự phục hồi. |
+| Nghiệm thu thiết bị | ⏳ Còn chờ | Cần flash và kiểm tra cảm ứng, WSS, ảnh, PSRAM, handoff. |
+| Phân tích ảnh và tuyến A → B | 🗺️ Lên kế hoạch | Chạy tại backend; không đưa mô hình vào ESP32. |
+
+## ✅ Checklist nghiệm thu trên robot
+
+### 🔎 Tìm và chọn
 
 - [ ] Tìm theo tên camera, địa chỉ, tên đường, giao lộ và phường/xã.
-- [ ] Một kết quả tự mở đúng camera.
-- [ ] Nhiều kết quả hiện danh sách, chạm đơn cuộn qua cả trang, chạm đôi chọn.
-- [ ] Nhấn giữ hoặc hết 7 giây hủy lựa chọn và dọn overlay.
-- [ ] Yêu cầu với robot offline/không có quyền trả lỗi rõ, không làm robot bận.
+- [ ] Một kết quả mở đúng camera ngay.
+- [ ] Nhiều kết quả hiện danh sách tối đa 10 mục; chạm đơn cuộn và chạm đôi chọn.
+- [ ] Nhấn giữ hoặc hết 7 giây hủy chọn, không để lại overlay.
+- [ ] Kết quả rỗng, robot offline hoặc thiếu quyền được báo rõ; robot không bị treo.
 
-### Hiển thị và vòng đời
+### 🖼️ Hình ảnh và vòng đời
 
-- [ ] TFT hiện đúng ảnh, tên và vị trí; ảnh cập nhật theo chu kỳ đã phân giải.
-- [ ] OLED hiện camera, địa điểm, chu kỳ và chất lượng; sau 15 giây trở về mode cũ.
-- [ ] Chạm đôi dừng ảnh; wakeword vào `LISTENING` dừng ảnh trước khi hội thoại.
-- [ ] MCP status/stop đúng; đổi Live TV/audio không tạo hai lớp tranh TFT.
-- [ ] Rút Wi-Fi/WSS, ảnh lỗi, token hết hạn và backend restart đều kết thúc phiên.
-- [ ] Theo dõi heap/PSRAM, tải CPU, thời gian tải ảnh và log lỗi trong 10–30 phút.
+- [ ] TFT hiện đúng camera, vị trí và ảnh được cập nhật theo chu kỳ đã phân giải.
+- [ ] OLED hiện tên/vị trí/chu kỳ/chất lượng; trở về nội dung trước sau 15 giây.
+- [ ] Chạm đôi, wakeword, MCP stop và chuyển sang Live TV/media đều dừng camera.
+- [ ] WSS mất kết nối, backend restart, token hết hạn hoặc ảnh lỗi đều dọn phiên.
+- [ ] Không để camera worker xóa nội dung do Live TV, hội thoại hoặc lớp ưu tiên cao.
 
-## MCP nâng cao — chưa triển khai
+### 📊 Tài nguyên và độ bền
 
-### Nhận định mật độ giao thông từ ảnh
+- [ ] Ghi nhận heap/PSRAM, CPU, thời gian tải ảnh và băng thông trong lúc xem.
+- [ ] Chạy liên tục ít nhất 30 phút; không tăng dần bộ nhớ hoặc phát sinh worker mồ côi.
+- [ ] Thử ít nhất hai vòng mở/dừng/reconnect và kiểm tra âm thanh/hội thoại vẫn bình thường.
 
-Thực hiện inference ở backend sau khi chọn một camera. Kết quả có thể dùng nhãn
-**Thông thoáng**, **Khá đông**, **Ùn ứ nhẹ**, **Kẹt nghiêm trọng**, **Chưa đủ dữ
-liệu**. Phản hồi phải kèm thời điểm ảnh và giới hạn góc nhìn; ảnh cũ, tối, mưa,
-che khuất hoặc thiếu góc quan sát sẽ trả “Chưa đủ dữ liệu”. Không chạy mô hình
-trên ESP32 và không nhận diện biển số, khuôn mặt hoặc danh tính. Cần chốt quyền
-nguồn, latency/chi phí và chính sách không lưu ảnh trước khi implement.
+## 🗺️ Mở rộng MCP — đang lên kế hoạch
 
-### Tóm tắt camera dọc tuyến A → B
+Hai ý tưởng dưới đây giúp robot trả lời **tình hình giao thông**, không chỉ mở
+camera. Phân tích phải thực hiện tại backend; robot chỉ nhận kết luận ngắn gọn và
+hiển thị ảnh/nhãn khi phù hợp.
 
-Backend sẽ cần geocode A/B, chọn tuyến, ghép các camera có tọa độ và hướng nhìn
-phù hợp, rồi truy vấn một số lượng nhỏ ảnh gần tuyến. MCP trả theo từng camera
-với thời điểm, tình trạng (nếu đã phân tích) và coverage; không suy ra ETA hoặc
-đại diện cả tuyến từ một camera. Cần quyết định nguồn định tuyến/geocoding,
-ngưỡng khoảng cách, giới hạn số camera và cách xử lý camera nhìn sai hướng trước
-khi triển khai.
+### 1. 🚗 Ước lượng mức đông tại một điểm
+
+Dự kiến MCP `traffic_camera_analyze` nhận camera hiện chọn hoặc tìm camera theo
+địa điểm, lấy một ảnh mới và trả nhãn:
+
+| Nhãn dự kiến | Ý nghĩa |
+| --- | --- |
+| **Thông thoáng** | Ít xe, dòng xe đang di chuyển. |
+| **Khá đông** | Nhiều xe hơn bình thường nhưng vẫn lưu thông. |
+| **Ùn ứ nhẹ** | Xe dồn lại hoặc di chuyển chậm. |
+| **Kẹt nghiêm trọng** | Mật độ cao, dòng xe gần như đứng yên trong ảnh. |
+| **Chưa đủ dữ liệu** | Ảnh cũ, tối, mưa, che khuất hoặc góc nhìn không phù hợp. |
+
+Kết quả cần kèm thời điểm ảnh, độ tin cậy và giới hạn góc nhìn. Một ảnh đơn lẻ
+không đủ để kết luận tình trạng kéo dài hay đưa ra ETA chính xác. Trước khi làm,
+cần chốt quyền sử dụng ảnh, dịch vụ/model, chi phí, latency và chính sách không
+lưu ảnh. Không nhận diện biển số, khuôn mặt hay danh tính.
+
+### 2. 🛣️ Tóm tắt camera dọc tuyến A → B
+
+Dự kiến MCP `traffic_route_camera_overview` sẽ:
+
+1. Xác định điểm A và B, rồi lấy một tuyến đường từ nhà cung cấp được duyệt.
+2. Tìm các camera gần tuyến, ưu tiên camera trên cùng đường/giao lộ và cùng
+   phường/xã; loại camera nhìn ngược hướng nếu metadata cho phép.
+3. Phân tích một số ảnh mới ở backend, sau đó trả danh sách camera, thời điểm,
+   nhãn giao thông và mức độ bao phủ.
+4. Báo **Chưa đủ dữ liệu** nếu camera quá thưa, ảnh cũ hoặc góc quan sát không
+   đại diện cho đoạn đường.
+
+Không suy ra tình hình cả tuyến từ một camera. Trước khi triển khai cần chọn
+nguồn geocoding/routing, ngưỡng khoảng cách, giới hạn số camera và ngân sách ảnh.
+
+## 🔐 Nguyên tắc giữ nguyên khi mở rộng
+
+- Không chuyển tải ảnh lớn hoặc chạy inference trên ESP32.
+- Không cấp URL tùy ý cho robot; backend chỉ dùng camera ID đã kiểm tra.
+- Phản hồi cần nêu rõ ảnh chụp lúc nào và khi nào dữ liệu không đủ.
+- Giới hạn số ảnh, thời gian chờ, bộ nhớ, chi phí và tần suất gọi MCP.
+- Bảo đảm stop, timeout và chuyển màn hình luôn giải phóng phiên đang chạy.
+
+## 📚 Tài liệu liên quan
+
+- [Hướng dẫn dùng camera trên robot](README.md)
+- Kế hoạch backend: `xiaozhi-kynangso-services/docs/features/traffic-camera/PLAN.md`
+- Kế hoạch Live TV dùng để đối chiếu vòng đời hiển thị: [Live TV PLAN](../live-tv/PLAN.md)

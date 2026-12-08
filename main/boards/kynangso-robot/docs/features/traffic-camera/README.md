@@ -1,68 +1,103 @@
-# Camera giao thông trên robot
+# 📷 Xem camera giao thông trên robot
 
-Camera giao thông là luồng **ảnh JPEG cập nhật theo chu kỳ**. Robot không phát
-âm thanh, không lưu ảnh và không dùng pipeline video HLS của Live TV.
+> **Trạng thái:** Tích hợp backend và firmware; firmware đã build thành công.
+> Cần flash và nghiệm thu trên robot thật để xác nhận hình ảnh, cảm ứng và kết nối.
 
-## Dùng bằng giọng nói
+Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
+và đọc thông tin camera trên OLED phụ. Đây là luồng **ảnh tĩnh JPEG làm mới theo
+chu kỳ**, không phải video trực tiếp.
 
-Hỏi theo địa chỉ hoặc vị trí, ví dụ:
+## 🚀 Dùng nhanh bằng giọng nói
 
-- “Mở camera ở đường Nguyễn Huệ.”
-- “Có camera nào gần phường Bến Thành?”
-- “Cho tôi xem camera tại giao lộ Nguyễn Huệ và Lê Lợi.”
-- “Tìm camera ở địa chỉ 28 Phạm Hồng Thái.”
+Hãy nêu địa điểm càng cụ thể càng tốt:
 
-MCP tìm trong danh mục camera và metadata trực tuyến. Nếu chỉ có một kết quả,
-robot mở ngay. Nếu có nhiều kết quả, robot hiện tối đa 10 lựa chọn trên TFT,
-5 dòng mỗi lượt. Trong tối đa 7 giây:
+| Bạn có thể nói | Robot sẽ làm gì |
+| --- | --- |
+| “Mở camera ở đường Nguyễn Huệ.” | Tìm camera khớp với tên đường. |
+| “Có camera nào gần phường Bến Thành?” | Tìm theo phường/xã hoặc khu vực. |
+| “Cho tôi xem camera tại giao lộ Nguyễn Huệ và Lê Lợi.” | Tìm theo tên giao lộ. |
+| “Tìm camera ở địa chỉ 28 Phạm Hồng Thái.” | So khớp địa chỉ và các bí danh trong danh mục. |
+
+Backend trả tối đa 10 kết quả phù hợp. Một kết quả sẽ được mở ngay; nếu có nhiều
+kết quả, robot cho bạn chọn trên TFT trong **7 giây**.
+
+## 👆 Chọn camera trên TFT
+
+Danh sách hiển thị tối đa 5 dòng mỗi trang. Chạm đơn chuyển qua các lựa chọn;
+danh sách tự cuộn khi cần.
 
 | Thao tác | Kết quả |
 | --- | --- |
-| Chạm một lần | Chọn dòng kế tiếp; danh sách tự cuộn khi cần |
-| Chạm đôi | Xác nhận camera đang chọn |
-| Nhấn giữ | Hủy việc chọn |
+| Chạm một lần | Chuyển tới camera kế tiếp. |
+| Chạm đôi | Mở camera đang được chọn. |
+| Nhấn giữ | Hủy việc chọn. |
+| Không thao tác trong 7 giây | Hủy danh sách và chờ yêu cầu mới. |
 
-Nếu danh sách hết giờ, hãy tìm lại với tên đường/phường cụ thể hơn. Có thể yêu
-cầu MCP dừng camera, kiểm tra trạng thái hoặc mở camera khác sau khi dừng phiên
-đang chạy.
+Nếu hết giờ hoặc kết quả chưa đúng, hãy hỏi lại bằng tên đường, giao lộ hoặc
+phường/xã cụ thể hơn.
 
-## Nội dung hiển thị
+## 🖥️ Robot hiển thị gì?
 
-- TFT dùng khung ảnh đã có của Live TV, kèm tên camera và vị trí.
-- OLED phụ hiện tên camera, địa điểm, chu kỳ cập nhật và chất lượng ảnh trong
-  15 giây. Sau đó nó tự trở về nội dung trước đó.
-- Ảnh tối đa 240×240 và 120 KiB; chu kỳ mặc định lấy từ cấu hình MCP, trong
-  khoảng 3–30 giây. Chất lượng mặc định là bình thường; MCP có thể ghi đè cho
-  riêng một yêu cầu.
-- Không có tiếng, ghi hình, lưu ảnh lên SD hay phân tích ảnh trên ESP32.
+- **TFT:** ảnh camera và tên/vị trí camera; ảnh được làm mới theo chu kỳ đã chọn.
+- **OLED phụ:** tên địa điểm, chu kỳ cập nhật và chất lượng ảnh trong 15 giây,
+  sau đó OLED trở về nội dung đang hiển thị trước đó.
+- **Âm thanh:** không phát âm thanh từ camera.
 
-## Dừng và ưu tiên màn hình
+### Luồng từ câu hỏi đến ảnh
 
-Chạm đôi khi đang xem để dừng; khi robot vào trạng thái nghe lệnh (`LISTENING`)
-do wakeword, firmware cũng dừng camera trước khi tiếp tục hội thoại. MCP
-`traffic_camera_stop` thu hồi quyền tải ảnh. Mất WSS, lỗi tải liên tiếp hoặc
-phiên hết hạn sẽ gỡ ảnh và trả màn hình về giao diện robot. Live TV, audio,
-OLED alarm và các overlay ưu tiên cao tiếp tục do controller hiện có quản lý.
+```mermaid
+flowchart LR
+    A[Lời nói] --> B[MCP tìm địa điểm]
+    B --> C{Số kết quả}
+    C -->|Một| D[Mở camera]
+    C -->|Nhiều| E[Chọn trên TFT]
+    E --> D
+    D --> F[Backend cấp phiên ảnh]
+    F --> G[Robot tải JPEG]
+    G --> H[Hiển thị trên TFT]
+```
 
-## Giới hạn tài nguyên và bảo mật
+Nếu chỉ có một kết quả, bước chọn được tự động bỏ qua. Nếu có nhiều kết quả,
+người dùng chọn trước khi backend cấp phiên ảnh.
 
-- Một phiên camera mỗi robot; mỗi worker có stack PSRAM 6 KiB và buffer JPEG
-  PSRAM 120 KiB. Ảnh decode tối đa 240×240; firmware từ chối kích thước,
-  content type, session ID hoặc URL khác contract.
-- Robot chỉ tải HTTPS từ endpoint snapshot cùng host dịch vụ. Token capability
-  ngẫu nhiên ngắn hạn nằm trong header `Authorization`; không nhận URL tùy ý từ
-  câu nói hoặc metadata camera.
-- Backend ghép camera ID đã kiểm tra vào CDN cố định, giới hạn kích thước nguồn,
-  thu nhỏ ảnh trước khi gửi và thu hồi token khi robot disconnect/đổi credential.
-- Phiên tự hết hạn khi không có yêu cầu trong 90 giây hoặc tới giới hạn cứng
-  30 phút. Backend không lưu frame.
+## 🧭 Điều khiển phiên camera
 
-## Kiểm tra trước khi nghiệm thu
+Các MCP dùng cho luồng này:
 
-Build firmware board `kynangso-robot`, sau đó kiểm tra camera đơn/nhiều kết quả,
-cuộn và timeout lựa chọn, đúng ảnh/tên/vị trí, chu kỳ ảnh, OLED phục hồi sau
-15 giây, dừng bằng chạm đôi/wakeword/MCP, mất WSS, ảnh lỗi và không tranh TFT với
-Live TV/audio. Việc build không thay cho xác nhận trên robot thật.
+| MCP | Công dụng |
+| --- | --- |
+| `traffic_camera_search` | Tìm theo địa điểm và mở ngay hoặc yêu cầu chọn trên TFT. |
+| `traffic_camera_play` | Mở camera đã chọn theo mã camera hợp lệ. |
+| `traffic_camera_status` | Kiểm tra phiên camera hiện tại. |
+| `traffic_camera_stop` | Dừng tải ảnh và đóng phiên. |
 
-Kế hoạch nghiệm thu và ý tưởng MCP nâng cao nằm tại [PLAN.md](PLAN.md). Tài liệu
-backend tương ứng: `xiaozhi-kynangso-services/docs/features/traffic-camera/PLAN.md`.
+Chạm đôi khi đang xem, gọi wakeword, yêu cầu dừng qua MCP, mở Live TV hoặc mở
+media khác sẽ kết thúc phiên camera để nhường TFT. Nếu WSS bị ngắt, ảnh tải lỗi
+lặp lại hoặc phiên hết hạn, robot cũng dọn ảnh và quay về giao diện robot.
+
+## 🪶 Giới hạn tài nguyên và quyền riêng tư
+
+- Mỗi robot chỉ có một phiên camera. Ảnh được giới hạn tối đa **240×240 px** và
+  **120 KiB**, tải vào PSRAM để giải mã; firmware không giữ lịch sử ảnh.
+- Chu kỳ cập nhật do cấu hình MCP quyết định, trong khoảng **3–30 giây**.
+- Robot chỉ tải ảnh HTTPS từ endpoint dịch vụ đã xác thực. Robot không nhận URL
+  tùy ý từ lời nói hoặc metadata camera.
+- Phiên tự hết hạn sau 90 giây không hoạt động hoặc tối đa 30 phút. Backend không
+  lưu frame.
+- Firmware không chạy AI phân tích giao thông; không ghi hình, không lưu ảnh lên
+  flash/thẻ nhớ và không nhận diện khuôn mặt hay biển số.
+
+## ✅ Kiểm tra và nghiệm thu
+
+Firmware đã build cho board `kynangso-robot`; **chưa flash hoặc xác nhận trên
+robot thật**. Khi nghiệm thu, kiểm tra lần lượt:
+
+1. Tìm đúng camera bằng địa chỉ, tên đường, giao lộ và phường/xã.
+2. Mở được kết quả đơn; chọn đúng kết quả trong danh sách nhiều camera.
+3. Xác nhận ảnh/TFT, tên/vị trí, chu kỳ ảnh và OLED tự phục hồi sau 15 giây.
+4. Dừng bằng chạm đôi, wakeword, MCP; xác nhận Live TV/media tiếp quản được TFT.
+5. Thử Wi-Fi/WSS ngắt, ảnh lỗi và phiên hết hạn; robot phải dọn phiên an toàn.
+
+Build thành công xác nhận mã nguồn biên dịch được, không thay thế thử nghiệm trên
+thiết bị. Xem [kế hoạch nghiệm thu và mở rộng](PLAN.md). Kế hoạch backend nằm tại
+`xiaozhi-kynangso-services/docs/features/traffic-camera/PLAN.md`.

@@ -25,6 +25,10 @@ Read the closest existing implementation before adding a new one. Prefer the nar
 ## Required Rules
 
 - Preserve unrelated worktree changes and keep patches focused.
+- Viết tài liệu hướng dẫn/feature bằng tiếng Việt, có phân cấp tiêu đề rõ,
+  khoảng trắng và bố cục dễ quét. Dùng icon có chủ đích, bảng/checklist cho
+  thao tác hoặc trạng thái, và ví dụ cụ thể để giải thích luồng từ yêu cầu đến
+  kết quả; tránh đoạn plaintext dài, lặp ý hoặc icon chỉ để trang trí.
 - A build must export exactly one board factory through `DECLARE_BOARD(...)`.
 - Never alter an existing board's pins to support different hardware. Add a uniquely named board or release variant; board identity affects OTA compatibility.
 - Core code depends on `Board` interfaces, never a concrete board class or board `config.h`.

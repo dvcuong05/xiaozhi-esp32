@@ -1822,6 +1822,24 @@ void KyNangSoRobotDisplay::OnThemeTextFontChanged(const lv_font_t* text_font) {
             lv_obj_set_style_text_font(label, text_font, 0);
         }
     }
+    // These labels live on lv_layer_top and do not inherit the screen font. Rebind
+    // them before SetTextFont releases the previous font owner.
+    for (auto* label : {traffic_camera_selection_title_, traffic_camera_selection_count_,
+                        traffic_camera_selection_hint_}) {
+        if (label != nullptr) {
+            lv_obj_set_style_text_font(label, text_font, 0);
+        }
+    }
+    for (auto* label : traffic_camera_selection_names_) {
+        if (label != nullptr) {
+            lv_obj_set_style_text_font(label, text_font, 0);
+        }
+    }
+    for (auto* label : traffic_camera_selection_locations_) {
+        if (label != nullptr) {
+            lv_obj_set_style_text_font(label, text_font, 0);
+        }
+    }
 }
 
 void KyNangSoRobotDisplay::ShowPaymentQr(int duration_ms,

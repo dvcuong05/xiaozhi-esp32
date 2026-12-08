@@ -61,6 +61,10 @@ KyNangSoRobotDisplay::KyNangSoRobotDisplay(esp_lcd_panel_io_handle_t panel_io,
 
 KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     if (bluetooth_overlay_) lv_obj_delete(bluetooth_overlay_);
+    if (traffic_camera_selection_overlay_)
+        lv_obj_delete(traffic_camera_selection_overlay_);
+    if (live_tv_overlay_)
+        lv_obj_delete(live_tv_overlay_);
     if (ota_overlay_)
         lv_obj_delete(ota_overlay_);
     if (display_ != nullptr)
@@ -291,6 +295,69 @@ void KyNangSoRobotDisplay::SetupUI() {
     lv_obj_set_style_pad_hor(live_tv_title_, 4, 0);
     lv_obj_add_flag(live_tv_overlay_, LV_OBJ_FLAG_HIDDEN);
 
+    traffic_camera_selection_overlay_ = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(traffic_camera_selection_overlay_, width_, height_);
+    lv_obj_center(traffic_camera_selection_overlay_);
+    lv_obj_set_style_bg_color(traffic_camera_selection_overlay_, lv_color_hex(0x071323), 0);
+    lv_obj_set_style_bg_opa(traffic_camera_selection_overlay_, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(traffic_camera_selection_overlay_, 0, 0);
+    lv_obj_set_style_pad_all(traffic_camera_selection_overlay_, 7, 0);
+    lv_obj_clear_flag(traffic_camera_selection_overlay_, LV_OBJ_FLAG_SCROLLABLE);
+
+    traffic_camera_selection_title_ = lv_label_create(traffic_camera_selection_overlay_);
+    lv_obj_set_style_text_font(traffic_camera_selection_title_, text_font, 0);
+    lv_obj_set_style_text_color(traffic_camera_selection_title_, lv_color_hex(0xEAF2FF), 0);
+    lv_label_set_text(traffic_camera_selection_title_, "Chọn camera giao thông");
+    lv_obj_set_pos(traffic_camera_selection_title_, 5, 1);
+    lv_obj_set_size(traffic_camera_selection_title_, width_ - 65, 22);
+    lv_label_set_long_mode(traffic_camera_selection_title_, LV_LABEL_LONG_DOT);
+
+    traffic_camera_selection_count_ = lv_label_create(traffic_camera_selection_overlay_);
+    lv_obj_set_style_text_font(traffic_camera_selection_count_, text_font, 0);
+    lv_obj_set_style_text_color(traffic_camera_selection_count_, lv_color_hex(0x36D6C3), 0);
+    lv_obj_set_style_text_align(traffic_camera_selection_count_, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_pos(traffic_camera_selection_count_, width_ - 52, 2);
+    lv_obj_set_size(traffic_camera_selection_count_, 37, 20);
+
+    for (size_t index = 0; index < traffic_camera_selection_rows_.size(); ++index) {
+        auto* row = lv_obj_create(traffic_camera_selection_overlay_);
+        traffic_camera_selection_rows_[index] = row;
+        lv_obj_set_size(row, width_ - 14, 31);
+        lv_obj_set_pos(row, 0, 25 + static_cast<int>(index) * 33);
+        lv_obj_set_style_radius(row, 5, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_border_color(row, lv_color_hex(0x263B57), 0);
+        lv_obj_set_style_bg_color(row, lv_color_hex(0x101F33), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_pad_all(row, 2, 0);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        auto* name = lv_label_create(row);
+        traffic_camera_selection_names_[index] = name;
+        lv_obj_set_style_text_font(name, text_font, 0);
+        lv_obj_set_style_text_color(name, lv_color_hex(0xF4F7FF), 0);
+        lv_obj_set_pos(name, 2, 0);
+        lv_obj_set_size(name, width_ - 28, 16);
+        lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
+        auto* location = lv_label_create(row);
+        traffic_camera_selection_locations_[index] = location;
+        lv_obj_set_style_text_font(location, text_font, 0);
+        lv_obj_set_style_text_color(location, lv_color_hex(0x9CB1CC), 0);
+        lv_obj_set_pos(location, 2, 15);
+        lv_obj_set_size(location, width_ - 28, 14);
+        lv_label_set_long_mode(location, LV_LABEL_LONG_DOT);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    traffic_camera_selection_hint_ = lv_label_create(traffic_camera_selection_overlay_);
+    lv_obj_set_style_text_font(traffic_camera_selection_hint_, text_font, 0);
+    lv_obj_set_style_text_color(traffic_camera_selection_hint_, lv_color_hex(0x36D6C3), 0);
+    lv_obj_set_style_text_align(traffic_camera_selection_hint_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text(traffic_camera_selection_hint_, "Chạm: kế  ·  đôi: chọn  ·  giữ: hủy");
+    lv_obj_set_pos(traffic_camera_selection_hint_, 3, height_ - 24);
+    lv_obj_set_size(traffic_camera_selection_hint_, width_ - 14, 18);
+    lv_label_set_long_mode(traffic_camera_selection_hint_, LV_LABEL_LONG_DOT);
+    lv_obj_add_flag(traffic_camera_selection_overlay_, LV_OBJ_FLAG_HIDDEN);
+
     info_shuttle_view_ = std::make_unique<kynangso::RobotInfoShuttleView>(
         width_, height_, text_font, info_shuttle_config_.calendar_theme,
         info_shuttle_config_.color_theme);
@@ -325,6 +392,8 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetBaseUiMode() const {
         return UiMode::Time;
     if (bluetooth_active_ && boot_state_ == BootState::Finished)
         return UiMode::Bluetooth;
+    if (traffic_camera_selection_active_)
+        return UiMode::TrafficCameraSelection;
     if (live_tv_active_)
         return UiMode::LiveTv;
     if (boot_state_ == BootState::Finished && time_visible_)
@@ -443,6 +512,7 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
         name_wheel_view_->SetVisible(mode == UiMode::NameWheel);
     set_visible(sd_image_overlay_, mode == UiMode::SdImage);
     set_visible(live_tv_overlay_, mode == UiMode::LiveTv);
+    set_visible(traffic_camera_selection_overlay_, mode == UiMode::TrafficCameraSelection);
     set_visible(payment_qr_overlay_, mode == UiMode::PaymentQr);
     set_visible(bluetooth_overlay_, mode == UiMode::Bluetooth);
     if (time_view_)
@@ -458,10 +528,36 @@ void KyNangSoRobotDisplay::SetLiveTvActive(bool active, const std::string& title
     if (!lock || live_tv_overlay_ == nullptr || live_tv_image_view_ == nullptr)
         return;
     live_tv_active_ = active;
+    traffic_camera_active_ = false;
     if (active) {
         live_tv_refresh_count_.store(0);
         live_tv_frame_sequence_ = 0;
         live_tv_refreshed_sequence_ = 0;
+        live_tv_frame_.reset();
+        lv_image_set_src(live_tv_image_view_, nullptr);
+        live_tv_title_text_ = title;
+        lv_label_set_text(live_tv_title_, title.c_str());
+    } else {
+        live_tv_title_text_.clear();
+        lv_image_set_src(live_tv_image_view_, nullptr);
+        live_tv_frame_.reset();
+        lv_label_set_text(live_tv_title_, "");
+    }
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::SetTrafficCameraActive(bool active, const std::string& title) {
+    DisplayLockGuard lock(this);
+    if (!lock || live_tv_overlay_ == nullptr || live_tv_image_view_ == nullptr)
+        return;
+    live_tv_active_ = active;
+    traffic_camera_active_ = active;
+    if (active) {
+        live_tv_refresh_count_.store(0);
+        live_tv_frame_sequence_ = 0;
+        live_tv_refreshed_sequence_ = 0;
+        live_tv_frame_.reset();
+        lv_image_set_src(live_tv_image_view_, nullptr);
         live_tv_title_text_ = title;
         lv_label_set_text(live_tv_title_, title.c_str());
     } else {
@@ -479,9 +575,83 @@ void KyNangSoRobotDisplay::SetLiveTvInterruptedCallback(std::function<void(bool)
         live_tv_interrupted_callback_ = std::move(callback);
 }
 
+void KyNangSoRobotDisplay::SetTrafficCameraInterruptedCallback(std::function<void()> callback) {
+    DisplayLockGuard lock(this);
+    if (lock)
+        traffic_camera_interrupted_callback_ = std::move(callback);
+}
+
 bool KyNangSoRobotDisplay::CanStartLiveTv() {
     DisplayLockGuard lock(this);
-    return lock && live_tv_overlay_ && boot_state_ == BootState::Finished && !time_alert_;
+    return lock && live_tv_overlay_ && boot_state_ == BootState::Finished && !time_alert_ &&
+           !live_tv_active_ && !traffic_camera_selection_active_;
+}
+
+bool KyNangSoRobotDisplay::CanStartTrafficCamera() {
+    DisplayLockGuard lock(this);
+    return lock && live_tv_overlay_ && boot_state_ == BootState::Finished && !time_alert_ &&
+           !live_tv_active_ && !bluetooth_active_ && !payment_qr_active_ && !time_visible_ &&
+           !audio_playback_active_ && !music_session_.IsActive() && !sd_image_active_;
+}
+
+void KyNangSoRobotDisplay::ShowTrafficCameraSelection(
+    const std::vector<std::pair<std::string, std::string>>& choices, size_t selected) {
+    DisplayLockGuard lock(this);
+    if (!lock || traffic_camera_selection_overlay_ == nullptr || choices.empty() ||
+        choices.size() > 10 || live_tv_active_ || bluetooth_active_ || payment_qr_active_ ||
+        time_visible_ || time_alert_ || audio_playback_active_ || music_session_.IsActive() ||
+        sd_image_active_ || boot_state_ != BootState::Finished)
+        return;
+    traffic_camera_choices_ = choices;
+    traffic_camera_selected_ = std::min(selected, choices.size() - 1);
+    traffic_camera_selection_active_ = true;
+    RenderTrafficCameraSelection();
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::ClearTrafficCameraSelection() {
+    DisplayLockGuard lock(this);
+    if (!lock)
+        return;
+    traffic_camera_selection_active_ = false;
+    traffic_camera_choices_.clear();
+    traffic_camera_selected_ = 0;
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::RenderTrafficCameraSelection() {
+    if (traffic_camera_choices_.empty() || traffic_camera_selection_title_ == nullptr)
+        return;
+    const size_t count = traffic_camera_choices_.size();
+    const size_t visible = std::min(traffic_camera_selection_rows_.size(), count);
+    size_t first = traffic_camera_selected_ >= visible ? traffic_camera_selected_ - visible + 1 : 0;
+    first = std::min(first, count - visible);
+    lv_label_set_text_fmt(traffic_camera_selection_count_, "%u/%u",
+                          static_cast<unsigned>(traffic_camera_selected_ + 1),
+                          static_cast<unsigned>(count));
+    for (size_t row_index = 0; row_index < traffic_camera_selection_rows_.size(); ++row_index) {
+        auto* row = traffic_camera_selection_rows_[row_index];
+        const size_t item_index = first + row_index;
+        if (row_index >= visible) {
+            lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(row,
+                                  item_index == traffic_camera_selected_
+                                      ? lv_color_hex(0x164C5B)
+                                      : lv_color_hex(0x101F33),
+                                  0);
+        lv_obj_set_style_border_color(row,
+                                      item_index == traffic_camera_selected_
+                                          ? lv_color_hex(0x36D6C3)
+                                          : lv_color_hex(0x263B57),
+                                      0);
+        lv_label_set_text(traffic_camera_selection_names_[row_index],
+                          traffic_camera_choices_[item_index].first.c_str());
+        lv_label_set_text(traffic_camera_selection_locations_[row_index],
+                          traffic_camera_choices_[item_index].second.c_str());
+    }
 }
 
 bool KyNangSoRobotDisplay::CanStartNameWheel() {
@@ -516,11 +686,15 @@ bool KyNangSoRobotDisplay::IsLiveTvVisible() {
 void KyNangSoRobotDisplay::InterruptLiveTv(bool stop_audio) {
     if (!live_tv_active_)
         return;
+    const bool was_traffic_camera = traffic_camera_active_;
+    traffic_camera_active_ = false;
     live_tv_active_ = false;
     live_tv_title_text_.clear();
     lv_image_set_src(live_tv_image_view_, nullptr);
     live_tv_frame_.reset();
-    if (live_tv_interrupted_callback_)
+    if (was_traffic_camera && traffic_camera_interrupted_callback_)
+        traffic_camera_interrupted_callback_();
+    else if (live_tv_interrupted_callback_)
         live_tv_interrupted_callback_(stop_audio);
 }
 
@@ -1113,6 +1287,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
     }
 
     bool music = false;
+    std::function<void()> stop_camera_callback;
     {
         DisplayLockGuard lock(this);
         if (!lock) {
@@ -1125,6 +1300,15 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
                    std::strcmp(status, Lang::Strings::ERROR) == 0) {
             conversation_active_ = false;
+        }
+        if (std::strcmp(status, Lang::Strings::LISTENING) == 0 && traffic_camera_active_) {
+            traffic_camera_active_ = false;
+            live_tv_active_ = false;
+            live_tv_title_text_.clear();
+            if (live_tv_image_view_ != nullptr)
+                lv_image_set_src(live_tv_image_view_, nullptr);
+            live_tv_frame_.reset();
+            stop_camera_callback = traffic_camera_interrupted_callback_;
         }
         if (screen_layout_ != nullptr && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
             // Status changes dismiss only the transient hint. Speaking text
@@ -1144,6 +1328,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
         if (speaking_callback_)
             speaking_callback_(std::strcmp(status, Lang::Strings::SPEAKING) == 0 && !music);
     }
+    if (stop_camera_callback)
+        stop_camera_callback();
     // The wire-level state remains speaking for tenclass music. Only the
     // presentation changes; do not break the transport's TTS lifecycle.
     SpiLcdDisplay::SetStatus(music ? "Music" : status);

@@ -10,6 +10,7 @@
 #include "features/firmware/robot_ota.h"
 #include "features/live_tv/robot_live_tv.h"
 #include "features/live_tv/robot_tv_controller.h"
+#include "features/traffic_camera/robot_traffic_camera.h"
 #include "features/motion/robot_drive.h"
 #include "features/storage/sd_storage.h"
 #include "features/time/vietnamese_lunar_calendar.h"
@@ -169,6 +170,7 @@ private:
     kynangso::SdStorage sd_storage_;
     std::unique_ptr<kynangso::RobotLiveTv> live_tv_;
     std::unique_ptr<kynangso::RobotTvController> tv_controller_;
+    std::unique_ptr<kynangso::RobotTrafficCamera> traffic_camera_;
     std::mutex sd_playlist_mutex_;
     std::weak_ptr<SdMusicPlaylistSession> sd_playlist_;
     std::unique_ptr<kynangso::RobotController> controller_;
@@ -298,6 +300,8 @@ private:
     }
 
     void HandleTouchTap() {
+        if (traffic_camera_ && traffic_camera_->HandleSelectionTap())
+            return;
         if (controller_ && controller_->HandleBluetoothButton(1))
             return;
         Application::GetInstance().Schedule([this]() {
@@ -355,6 +359,12 @@ private:
 
     void HandleTouchDoubleTap() {
         auto& app = Application::GetInstance();
+        if (traffic_camera_ && traffic_camera_->HandleSelectionConfirm())
+            return;
+        if (traffic_camera_ && traffic_camera_->IsActive()) {
+            traffic_camera_->Stop(true);
+            return;
+        }
         if (controller_) {
             const auto motion_stop = controller_->ConsumeTouchStopForActiveMotion();
             if (motion_stop == kynangso::TouchMotionStopResult::StopAndListen) {
@@ -409,6 +419,8 @@ private:
     }
 
     void HandleTouchHold() {
+        if (traffic_camera_ && traffic_camera_->HandleSelectionCancel())
+            return;
         // Stop the wheels immediately, including an active routine or an
         // emotion pulse. Do not route this safety action through the UI queue.
         if (controller_) {
@@ -541,6 +553,8 @@ public:
                                 std::strncmp(type->valuestring, "sd.", 3) == 0;
         const bool tv_command = cJSON_IsString(type) && type->valuestring &&
                                 std::strncmp(type->valuestring, "tv.", 3) == 0;
+        const bool camera_command = cJSON_IsString(type) && type->valuestring &&
+                                    std::strncmp(type->valuestring, "camera.", 7) == 0;
         const bool display_command = cJSON_IsString(type) && type->valuestring &&
                                      std::strncmp(type->valuestring, "display.", 8) == 0;
         const bool wheel_command = cJSON_IsString(type) && type->valuestring &&
@@ -552,8 +566,13 @@ public:
             return tv_controller_ &&
                    tv_controller_->HandleCommand(payload_json, result_json, error);
         }
+        if (camera_command) {
+            cJSON_Delete(root);
+            return traffic_camera_ &&
+                   traffic_camera_->HandleCommand(payload_json, result_json, error);
+        }
         if (!cJSON_IsObject(root) ||
-            (!sd_command && !tv_command && !display_command && !wheel_command &&
+            (!sd_command && !tv_command && !camera_command && !display_command && !wheel_command &&
              !calendar_command)) {
             cJSON_Delete(root);
             return reject("unsupported board command");
@@ -1244,6 +1263,12 @@ public:
         // SetupUI() leaves partial-refresh regions from the old orientation.
         SetTftRotation(settings_.LoadTftRotation());
         secondary_display_.Initialize();
+        traffic_camera_ = std::make_unique<kynangso::RobotTrafficCamera>(
+            Application::GetInstance(), *display_, secondary_display_);
+        display_->SetTrafficCameraInterruptedCallback([this]() {
+            if (traffic_camera_)
+                traffic_camera_->StopFromDisplay();
+        });
         InitializeButtons();
         ESP_LOGI(TAG, "Dang khoi tao hai dong co DC");
         drive_ = new RobotDrive(STEPPER_INT1_GPIO, STEPPER_INT2_GPIO, STEPPER_INT3_GPIO,
@@ -1278,6 +1303,11 @@ public:
         tv_controller_->SetBeforePlay([this]() {
             web_server_->StopSdSlideshow();
             ClearSdPlaylist();
+            if (traffic_camera_) {
+                traffic_camera_->Stop(true);
+                display_->ClearTrafficCameraSelection();
+                display_->SetTrafficCameraActive(false, {});
+            }
         });
 #if CONFIG_KYNANGSO_MANAGED_OTA
         kynangso::StartRobotOta(
@@ -1297,8 +1327,10 @@ public:
     }
 
     ~KyNangSoRobot() override {
-        if (display_ != nullptr)
+        if (display_ != nullptr) {
             display_->SetLiveTvInterruptedCallback({});
+            display_->SetTrafficCameraInterruptedCallback({});
+        }
 
         if (ip_display_timer_ != nullptr) {
             esp_timer_stop(ip_display_timer_);
@@ -1308,6 +1340,7 @@ public:
         // Adapters/controllers must release their references before hardware is destroyed.
         delete web_server_;
         web_server_ = nullptr;
+        traffic_camera_.reset();
         tv_controller_.reset();
         live_tv_.reset();
         controller_.reset();
@@ -1344,6 +1377,8 @@ public:
     void OnMediaPlaybackRequested() override {
         if (live_tv_)
             live_tv_->StopForMediaHandoff();
+        if (traffic_camera_)
+            traffic_camera_->Stop(true);
     }
 
     void OnBootEvent(const BootEvent& event) override { secondary_display_.OnBootEvent(event); }

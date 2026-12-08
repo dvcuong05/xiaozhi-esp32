@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 06/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 09/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -49,6 +49,9 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
 - [ ] **Smoke test sau các thay đổi gần đây**: xác nhận OLED theo pin SDA1/SCL2,
   TFT đúng chiều, motor/Stop, mic/loa, touch, Wi-Fi reconnect, QR và chuyển giao
   diện giữa mắt robot, nhạc/radio, TV và lịch.
+- [ ] **Camera giao thông**: sau build, kiểm tra query đơn/nhiều, chọn/timeout,
+  cập nhật snapshot, OLED hồi phục sau 15 giây, dừng bằng chạm đôi/wakeword/MCP,
+  lỗi ảnh, mất WSS và mức PSRAM. [Checklist](features/traffic-camera/PLAN.md).
 
 ### 📺 Live TV — nghiệm thu mở rộng tùy chọn
 
@@ -70,6 +73,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã nghiệm thu đầy đủ trên robot thật (05/12/2026) | Chủ robot xác nhận tính năng ổn định. XSKT hiển thị bảng theo hàng với nhãn `GIẢI I`, `GIẢI 2`–`GIẢI 8` và `ĐẶC BIỆT`; Vietlott và số may mắn dùng animation gold. Backend chỉ truy vấn khi được hỏi; không polling hoặc lưu số/vé. |
+| [Camera giao thông](features/traffic-camera/README.md) | Đã tích hợp source backend/firmware; build và nghiệm thu robot còn mở | MCP hỗ trợ tìm theo địa chỉ/đường/giao lộ/phường, chọn trên TFT, tải snapshot giới hạn, OLED metadata và dừng bằng chạm đôi/wakeword. Phân tích mật độ và tóm tắt tuyến A→B là giai đoạn sau. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
@@ -160,9 +164,9 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
 - [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick, dừng và nhịp tự khám phá (tiến/lùi/rẽ). Kiểm tra trên robot thật; có thể bổ sung cảnh báo pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
 - [ ] **Điều khiển hồng ngoại**: xác nhận module phát; nếu cần học remote thì
   chọn thêm module thu. Bắt đầu với tập lệnh và model TV/điều hòa cụ thể.
-- [ ] **Camera giao thông TP.HCM và camera IP gia đình**: hai use case riêng;
-  cần xác nhận API/URL, quyền truy cập, codec/độ phân giải và khả năng giải mã
-  trên robot. Không mặc định Live TV HLS hỗ trợ được mọi camera.
+- [ ] **Camera IP gia đình**: use case riêng với camera giao thông; cần thiết bị,
+  quyền truy cập, codec/độ phân giải và đánh giá truy cập an toàn từ LAN. Không
+  mặc định Live TV HLS hỗ trợ được mọi camera.
 - [ ] **Loa Bluetooth**: chỉ làm prototype khi có nhu cầu rõ; chọn phần cứng
   co-processor, đường PCM, độ trễ, audio focus và reconnect trước.
 - [ ] **Hồ sơ/tài nguyên robot trên SD**: chỉ mở rộng khi có cấu hình cụ thể cần
@@ -271,6 +275,11 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   TFT. Chủ robot xác nhận hình/tiếng ổn và chạy liên tục hơn 25 phút.
   [Workflow](features/live-tv/README.md) ·
   [Kết quả kiểm chứng](features/live-tv/PLAN.md)
+- **Camera giao thông** — MCP search/play/status/stop, WSS cấp capability ảnh,
+  chọn tối đa 10 camera trên TFT, OLED hiển thị metadata tạm thời và chạm đôi/
+  wakeword để dừng. Build và xác nhận trên robot còn mở; vision và camera dọc
+  tuyến chưa triển khai. [Workflow](features/traffic-camera/README.md) ·
+  [Checklist và kế hoạch](features/traffic-camera/PLAN.md)
 
 ### 📡 Dịch vụ và dữ liệu
 

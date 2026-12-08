@@ -28,6 +28,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_time_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/live_tv/robot_live_tv.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/live_tv/robot_tv_controller.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/features/traffic_camera/robot_traffic_camera.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/media/robot_music_session.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/motion/robot_drive.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/sensors/vl53l0x_safety.cc"

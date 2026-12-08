@@ -25,6 +25,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 class KyNangSoRobotDisplay final : public SpiLcdDisplay {
@@ -79,11 +80,17 @@ public:
     void SetPreviewImage(std::unique_ptr<LvglImage> image) override;
     void SetPreviewImage(std::unique_ptr<LvglImage> image, uint32_t duration_ms) override;
     void SetLiveTvActive(bool active, const std::string& title);
+    void SetTrafficCameraActive(bool active, const std::string& title);
     bool SetLiveTvFrame(std::unique_ptr<LvglImage> image);
     uint32_t LiveTvRefreshCount() const { return live_tv_refresh_count_.load(); }
     void SetLiveTvInterruptedCallback(std::function<void(bool)> callback);
+    void SetTrafficCameraInterruptedCallback(std::function<void()> callback);
     bool CanStartLiveTv();
+    bool CanStartTrafficCamera();
     bool IsLiveTvVisible();
+    void ShowTrafficCameraSelection(const std::vector<std::pair<std::string, std::string>>& choices,
+                                    size_t selected);
+    void ClearTrafficCameraSelection();
     bool CanStartNameWheel();
     bool StartNameWheel(std::vector<std::string> names, std::string winner);
     void ShowMarketBulletin(kynangso::MarketBulletin bulletin);
@@ -112,6 +119,7 @@ private:
         AudioVisualizer,
         NameWheel,
         SdImage,
+        TrafficCameraSelection,
         LiveTv,
         Time,
         InfoShuttle
@@ -175,9 +183,22 @@ private:
     uint32_t live_tv_frame_sequence_ = 0;
     uint32_t live_tv_refreshed_sequence_ = 0;
     bool live_tv_active_ = false;
+    bool traffic_camera_active_ = false;
+    lv_obj_t* traffic_camera_selection_overlay_ = nullptr;
+    lv_obj_t* traffic_camera_selection_title_ = nullptr;
+    lv_obj_t* traffic_camera_selection_count_ = nullptr;
+    lv_obj_t* traffic_camera_selection_hint_ = nullptr;
+    std::array<lv_obj_t*, 5> traffic_camera_selection_rows_ = {};
+    std::array<lv_obj_t*, 5> traffic_camera_selection_names_ = {};
+    std::array<lv_obj_t*, 5> traffic_camera_selection_locations_ = {};
+    std::vector<std::pair<std::string, std::string>> traffic_camera_choices_;
+    size_t traffic_camera_selected_ = 0;
+    bool traffic_camera_selection_active_ = false;
     std::string live_tv_title_text_;
     std::function<void(bool)> live_tv_interrupted_callback_;
+    std::function<void()> traffic_camera_interrupted_callback_;
     void InterruptLiveTv(bool stop_audio);
+    void RenderTrafficCameraSelection();
     lv_obj_t* music_title_ = nullptr;
     lv_obj_t* music_artist_ = nullptr;
     lv_obj_t* music_progress_bar_ = nullptr;

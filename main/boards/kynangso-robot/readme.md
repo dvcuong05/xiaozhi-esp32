@@ -56,6 +56,7 @@ Thư mục gốc giữ `kynangso_robot.cc` để khởi tạo phần cứng và 
 | `features/market/` | Hợp đồng dữ liệu bản tin giá có giới hạn cho TFT |
 | `features/media/` | Trạng thái phiên phát nhạc |
 | `features/live_tv/` | Luồng phát và controller Live TV |
+| `features/traffic_camera/` | Phiên snapshot camera giao thông, WSS, tải JPEG và chọn camera trên TFT |
 | `features/storage/` | microSD, quản lý file và thư viện offline |
 | `features/payment/` | Tạo QR và tài nguyên QR thanh toán |
 | `features/firmware/` | OTA KyNangSo qua WSS/HTTPS và báo trạng thái phiên bản |
@@ -977,6 +978,15 @@ hạn nằm tại [Live TV](docs/features/live-tv/README.md). Kế hoạch đã 
 chứng triển khai nằm trong [PLAN.md](docs/features/live-tv/PLAN.md); đây là điểm
 tiếp tục công việc khi đổi phiên. Chỉ dùng nguồn không DRM. Hai track hiện chưa
 có PTS chung, do đó số fps không chứng minh độ đồng bộ môi chính xác.
+
+Camera giao thông là luồng ảnh tĩnh riêng, không dùng audio hoặc decoder Live TV.
+Khi MCP tìm theo địa chỉ, tên đường, giao lộ hoặc phường/xã, một kết quả sẽ mở
+ảnh trực tiếp; nhiều kết quả hiện danh sách trên TFT trong 7 giây: chạm đơn để
+chuyển, chạm đôi để chọn, giữ để hủy. Ảnh được giới hạn 240×240/120 KiB và tải
+theo chu kỳ 3–30 giây; TFT hiện tên/vị trí, OLED phụ hiện tên camera, địa điểm,
+chu kỳ và chất lượng trong 15 giây rồi trở về nội dung cũ. Chạm đôi hoặc gọi
+wakeword để vào hội thoại sẽ dừng camera. Xem [workflow camera giao thông](docs/features/traffic-camera/README.md)
+và [kế hoạch nghiệm thu cùng phần mở rộng MCP](docs/features/traffic-camera/PLAN.md).
 
 Dashboard web co them nut `Hieu dong`, `Dancing` va `Dung`. Routine chay trong task rieng, tu dong dung sau khi hoan thanh, bi huy boi Stop, hoac bi thay the boi lenh di chuyen thu cong. Hay nang robot khoi mat dat khi test.
 

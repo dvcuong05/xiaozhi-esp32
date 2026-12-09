@@ -12,6 +12,7 @@
 #include "display/tft/robot_eyes.h"
 #include "display/tft/robot_info_shuttle_view.h"
 #include "display/tft/robot_lunar_calendar_view.h"
+#include "display/tft/robot_numerology_view.h"
 #include "display/tft/robot_lottery_draw_view.h"
 #include "display/tft/robot_name_wheel_view.h"
 #include "display/tft/robot_market_bulletin_view.h"
@@ -102,6 +103,7 @@ public:
                                  const kynangso::VietnameseLunarDate& lunar,
                                  const kynangso::LunarCalendarEvents& events = {},
                                  size_t event_count = 0, bool events_loaded = false);
+    void ShowNumerologyReading(const kynangso::NumerologyReading& reading);
 
 protected:
     void OnThemeTextFontChanged(const lv_font_t* text_font) override;
@@ -116,6 +118,7 @@ private:
         MarketBulletin,
         LotteryDraw,
         LunarCalendar,
+        NumerologyReading,
         AudioVisualizer,
         NameWheel,
         SdImage,
@@ -158,6 +161,9 @@ private:
     lv_timer_t* lunar_calendar_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotLunarCalendarView> lunar_calendar_view_;
     bool lunar_calendar_active_ = false;
+    lv_timer_t* numerology_timer_ = nullptr;
+    std::unique_ptr<kynangso::RobotNumerologyView> numerology_view_;
+    bool numerology_active_ = false;
     lv_obj_t* audio_visualizer_ = nullptr;
     lv_obj_t* sd_image_overlay_ = nullptr;
     lv_obj_t* sd_image_view_ = nullptr;
@@ -250,6 +256,7 @@ private:
     static void OnBootConsoleTimer(lv_timer_t* timer);
     static void OnPaymentQrTimer(lv_timer_t* timer);
     static void OnLunarCalendarTimer(lv_timer_t* timer);
+    static void OnNumerologyTimer(lv_timer_t* timer);
     static void OnMarketBulletinTimer(lv_timer_t* timer);
     static void OnSdImageTimer(lv_timer_t* timer);
     static void OnInfoShuttleTimer(lv_timer_t* timer);
@@ -262,6 +269,7 @@ private:
     void ApplyUiMode();
     void HidePaymentQr();
     void HideLunarCalendar();
+    void HideNumerologyReading();
     void AppendBootConsoleLine(const char* text);
     void HideLegacyEmoji();
     void RenderBootConsole();

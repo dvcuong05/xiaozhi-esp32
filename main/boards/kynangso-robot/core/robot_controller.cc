@@ -724,6 +724,11 @@ void RobotController::ShowLunarCalendarResult(int solar_day, int solar_month, in
     });
 }
 
+void RobotController::ShowNumerologyReading(NumerologyReading reading) {
+    Application::GetInstance().Schedule(
+        [this, reading = std::move(reading)]() { display_.ShowNumerologyReading(reading); });
+}
+
 bool RobotController::ShowNews(std::string headline, std::string source) {
     const auto has_control = [](const std::string& text) {
         return std::any_of(text.begin(), text.end(),

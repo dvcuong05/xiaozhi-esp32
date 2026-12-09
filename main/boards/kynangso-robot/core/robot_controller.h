@@ -8,6 +8,7 @@
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
 #include "features/motion/robot_drive.h"
+#include "features/numerology/numerology_reading.h"
 #include "features/sensors/vl53l0x_safety.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
@@ -62,6 +63,7 @@ public:
     void ShowLunarCalendarResult(int solar_day, int solar_month, int solar_year,
                                  const VietnameseLunarDate& lunar, LunarCalendarEvents events = {},
                                  size_t event_count = 0, bool events_loaded = false);
+    void ShowNumerologyReading(NumerologyReading reading);
     bool OfflineDiagnosticsEnabled() const;
     bool ConfigureOfflineDiagnostics(bool enabled);
     bool ShowNews(std::string headline, std::string source);

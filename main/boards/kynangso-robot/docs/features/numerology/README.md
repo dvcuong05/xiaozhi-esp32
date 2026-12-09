@@ -30,10 +30,9 @@ từ chối ký tự điều khiển trước khi hiển thị.
 
 ## ✅ Nghiệm thu
 
-Chủ robot xác nhận ở lượt gần nhất rằng trải nghiệm thần số học và các chức năng
-liên quan chạy ổn. Mốc đó là xác nhận thực tế do chủ robot báo lại. Firmware dùng
-chung với phong thủy đã build cho ESP32-S3; phần phong thủy vẫn cần flash và thử
-trên robot thật.
+Chủ robot xác nhận trải nghiệm thần số học cũ vẫn hoạt động ổn sau khi dùng chung
+model và view với phong thủy. Bản firmware đã được chạy trên robot để thử phong
+thủy; kết quả hiện trên TFT.
 
 Xem [bộ đọc hiểu văn hóa](../cultural-readings/README.md) để biết cách MCP chọn
 nhánh và [phong thủy Bát Trạch](../feng-shui/README.md) để biết payload mới.

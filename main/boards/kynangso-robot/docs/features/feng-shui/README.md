@@ -41,3 +41,9 @@ Thẻ là nội dung văn hóa/giải trí. Robot không suy luận chất lư�
 trình bày kết quả backend. Công thức và quy ước năm được ghi tại
 `xiaozhi-kynangso-services/docs/features/feng-shui/README.md`; cách định tuyến
 nằm trong [bộ MCP dùng chung](../cultural-readings/README.md).
+
+## ✅ Trạng thái
+
+Chủ robot đã thử câu “xem phong thủy” trên robot và xác nhận kết quả Kua hiện
+trên TFT. Cùng thẻ hiển thị với thần số học; nội dung là tham khảo văn hóa, không
+phải đánh giá căn nhà hoặc tư vấn an toàn xây dựng.

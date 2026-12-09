@@ -33,6 +33,7 @@ timer 30 giây và luồng phục hồi giao diện. Thẻ không tạo task ho�
 
 ## ✅ Trạng thái kiểm chứng
 
-Chủ robot đã xác nhận thần số học chạy ổn. Nhánh phong thủy đã được triển khai ở
-backend, backend production đã cập nhật, và firmware ESP32-S3 build thành công.
-Còn cần flash và nghiệm thu giọng đọc/bố cục TFT trên robot thật.
+Chủ robot xác nhận thần số học cũ vẫn ổn và đã thử câu “xem phong thủy”; robot
+hiện được kết quả trên TFT. Backend đã deploy và firmware ESP32-S3 đã build.
+Các kiểm tra chi tiết hơn về cuộn nội dung dài, giữ thẻ trong lúc nói và trở về
+giao diện trước đó chưa được xác nhận riêng.

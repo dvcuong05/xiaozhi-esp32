@@ -17,6 +17,8 @@ public:
 private:
     lv_font_t text_font_{};
     lv_obj_t* root_ = nullptr;
+    lv_obj_t* details_ = nullptr;
+    lv_obj_t* number_shadows_[3]{};
     lv_obj_t* life_path_ = nullptr;
     lv_obj_t* profile_ = nullptr;
     lv_obj_t* personal_day_ = nullptr;
@@ -24,5 +26,6 @@ private:
     lv_obj_t* suggestion_ = nullptr;
     lv_obj_t* lucky_color_ = nullptr;
     lv_obj_t* disclaimer_ = nullptr;
+    bool needs_scroll_layout_ = false;
 };
 }  // namespace kynangso

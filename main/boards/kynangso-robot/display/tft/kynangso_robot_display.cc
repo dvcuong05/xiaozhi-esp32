@@ -445,7 +445,7 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
         return UiMode::MarketBulletin;
     if (base_mode == UiMode::NormalFace && lunar_calendar_active_)
         return UiMode::LunarCalendar;
-    if (base_mode == UiMode::NormalFace && numerology_active_)
+    if (market_can_use_base_screen && numerology_active_)
         return UiMode::NumerologyReading;
     if (CanPresentDailyBriefing(base_mode) && daily_briefing_rendered_stage_ != 0)
         return UiMode::InfoShuttle;
@@ -468,8 +468,6 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
     const UiMode base_mode = GetBaseUiMode();
     if (lunar_calendar_active_ && base_mode != UiMode::NormalFace)
         HideLunarCalendar();
-    if (numerology_active_ && base_mode != UiMode::NormalFace)
-        HideNumerologyReading();
     const bool can_present_shuttle = CanPresentInfoShuttle(base_mode);
     if (!can_present_shuttle) {
         info_shuttle_active_ = false;
@@ -809,25 +807,24 @@ void KyNangSoRobotDisplay::ShowLunarCalendarResult(
 void KyNangSoRobotDisplay::ShowNumerologyReading(const kynangso::NumerologyReading& reading) {
     DisplayLockGuard lock(this);
     if (!lock || !setup_ui_called_ || numerology_view_ == nullptr ||
-        GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ || lottery_draw_active_ ||
-        daily_briefing_stage_ != 0)
+        market_bulletin_active_ || lottery_draw_active_ || daily_briefing_stage_ != 0)
+        return;
+
+    const UiMode base_mode = GetBaseUiMode();
+    if (base_mode != UiMode::NormalFace && (base_mode != UiMode::Time || time_alert_))
         return;
 
     HideLunarCalendar();
-    if (numerology_timer_ != nullptr) {
-        lv_timer_delete(numerology_timer_);
-        numerology_timer_ = nullptr;
-    }
-    numerology_view_->Show(reading);
-    numerology_active_ = true;
-    ApplyUiMode();
-    numerology_timer_ = lv_timer_create(OnNumerologyTimer, 12000, this);
+    HideNumerologyReading();
+    numerology_timer_ = lv_timer_create(OnNumerologyTimer, 30000, this);
     if (numerology_timer_ == nullptr) {
-        HideNumerologyReading();
         ApplyUiMode();
         return;
     }
     lv_timer_set_repeat_count(numerology_timer_, 1);
+    numerology_view_->Show(reading);
+    numerology_active_ = true;
+    ApplyUiMode();
 }
 
 void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {

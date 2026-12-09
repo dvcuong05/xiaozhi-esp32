@@ -11,9 +11,13 @@ liệu cá nhân và không tự đưa ra dự đoán.
 - **Gợi ý nhẹ nhàng:** một hành động nhỏ, không phải lời khuyên chuyên môn.
 - **Màu gợi ý vui** và nhãn nói rõ đây là nội dung giải trí.
 
-Thẻ tồn tại 12 giây rồi giao diện trở lại trạng thái trước đó. Màn hình dùng
-các đối tượng LVGL dựng một lần trong `SetupUI`, font tiếng Việt sẵn có và một
-timer một lần; không tải ảnh, không chạy animation và không tạo task nền.
+Thẻ hiện trong **30 giây**. Robot vẫn đọc kết quả trong lúc TFT giữ thẻ, kể cả
+khi hội thoại chuyển giữa nói và nghe. Các màn hình ưu tiên như báo thức vẫn
+có thể che thẻ. Khi hết giờ, TFT trở về giao diện hiện hành.
+
+Số chủ đạo có màu vàng và bóng hồng trên nền chòm sao. Phần diễn giải xuống
+dòng theo chiều rộng màn hình và tự cuộn một lượt nếu nội dung vượt chiều cao.
+Họa tiết được vẽ trực tiếp bằng LVGL, dùng chung font tiếng Việt hiện có.
 
 ## 🔌 Giao thức
 

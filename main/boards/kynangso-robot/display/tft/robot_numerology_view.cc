@@ -1,113 +1,149 @@
 #include "display/tft/robot_numerology_view.h"
 
-#include <cstdio>
+#include <algorithm>
 
 LV_FONT_DECLARE(robot_time_font_14);
-LV_FONT_DECLARE(robot_info_bold_20);
-LV_FONT_DECLARE(robot_info_bold_36);
 LV_FONT_DECLARE(robot_info_bold_48);
 
 namespace kynangso {
 namespace {
-lv_obj_t* CreateLabel(lv_obj_t* parent, int x, int y, int width, int height, const char* text,
-                      uint32_t color, const lv_font_t* font, lv_text_align_t align) {
+
+constexpr int kFrameInset = 3;
+
+void DrawLine(lv_layer_t* layer, lv_point_t from, lv_point_t to, uint32_t color, lv_opa_t opacity) {
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.p1 = {from.x, from.y};
+    line.p2 = {to.x, to.y};
+    line.color = lv_color_hex(color);
+    line.opa = opacity;
+    line.width = 1;
+    lv_draw_line(layer, &line);
+}
+
+void DrawBackground(lv_event_t* event) {
+    auto* root = static_cast<lv_obj_t*>(lv_event_get_user_data(event));
+    auto* layer = lv_event_get_layer(event);
+    lv_area_t bounds;
+    lv_obj_get_coords(root, &bounds);
+
+    // Mirror the stepped key motif at each corner of the thin gold frame.
+    constexpr lv_point_t corner[] = {{0, 19}, {0, 7},  {7, 7},  {7, 0}, {0, 0},
+                                     {0, 4},  {12, 4}, {12, 0}, {19, 0}};
+    for (int sx : {1, -1}) {
+        for (int sy : {1, -1}) {
+            const int x = sx > 0 ? bounds.x1 + kFrameInset : bounds.x2 - kFrameInset;
+            const int y = sy > 0 ? bounds.y1 + kFrameInset : bounds.y2 - kFrameInset;
+            for (unsigned i = 1; i < sizeof(corner) / sizeof(corner[0]); ++i) {
+                DrawLine(layer, {x + sx * corner[i - 1].x, y + sy * corner[i - 1].y},
+                         {x + sx * corner[i].x, y + sy * corner[i].y}, 0xE5B276, LV_OPA_90);
+            }
+        }
+    }
+
+    const int cx = (bounds.x1 + bounds.x2) / 2;
+    const int cy = bounds.y1 + lv_area_get_height(&bounds) * 2 / 5;
+    const int radius = std::min(lv_area_get_width(&bounds), lv_area_get_height(&bounds)) * 3 / 8;
+    lv_draw_rect_dsc_t ring;
+    lv_draw_rect_dsc_init(&ring);
+    ring.radius = LV_RADIUS_CIRCLE;
+    ring.bg_opa = LV_OPA_TRANSP;
+    ring.border_color = lv_color_hex(0xBC85F1);
+    ring.border_width = 1;
+    ring.border_opa = LV_OPA_20;
+    for (int r : {radius, radius * 9 / 10, radius / 2}) {
+        const lv_area_t area = {cx - r, cy - r, cx + r, cy + r};
+        lv_draw_rect(layer, &ring, &area);
+    }
+    constexpr lv_point_t rays[] = {{100, 0}, {87, 50}, {50, 87}, {0, 100}, {-50, 87}, {-87, 50}};
+    for (const auto& ray : rays) {
+        const int x = ray.x * radius / 100;
+        const int y = ray.y * radius / 100;
+        DrawLine(layer, {cx - x, cy - y}, {cx + x, cy + y}, 0xB97BE8, LV_OPA_10);
+    }
+
+    // Small fixed stars, positioned as percentages to fit different TFT sizes.
+    constexpr lv_point_t stars[] = {{12, 28}, {85, 24}, {19, 53}, {91, 61},
+                                    {8, 75},  {80, 84}, {29, 90}, {69, 19}};
+    for (const auto& star : stars) {
+        const int x = bounds.x1 + lv_area_get_width(&bounds) * star.x / 100;
+        const int y = bounds.y1 + lv_area_get_height(&bounds) * star.y / 100;
+        DrawLine(layer, {x - 2, y}, {x + 2, y}, 0xF2B7E7, LV_OPA_30);
+        DrawLine(layer, {x, y - 2}, {x, y + 2}, 0xF2B7E7, LV_OPA_30);
+    }
+}
+
+lv_obj_t* CreateLabel(lv_obj_t* parent, const char* text, uint32_t color, const lv_font_t* font) {
     auto* label = lv_label_create(parent);
-    lv_obj_set_pos(label, x, y);
-    lv_obj_set_size(label, width, height);
-    lv_label_set_text(label, text);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_font(label, font, 0);
+    lv_obj_set_width(label, lv_pct(100));
+    lv_obj_set_height(label, LV_SIZE_CONTENT);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
-    lv_obj_set_style_text_align(label, align, 0);
+    lv_obj_set_style_text_font(label, font, 0);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    lv_label_set_text(label, text);
     return label;
 }
 
-void DisableInteraction(lv_obj_t* object) {
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_CLICKABLE);
+void ScrollDetails(void* object, int32_t y) {
+    lv_obj_scroll_to_y(static_cast<lv_obj_t*>(object), y, LV_ANIM_OFF);
 }
 
-void AddMedallion(lv_obj_t* parent, int x, int y, int diameter, uint32_t color) {
-    auto* ring = lv_obj_create(parent);
-    lv_obj_remove_style_all(ring);
-    lv_obj_set_size(ring, diameter, diameter);
-    lv_obj_set_pos(ring, x, y);
-    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_color(ring, lv_color_hex(color), 0);
-    lv_obj_set_style_border_opa(ring, LV_OPA_40, 0);
-    lv_obj_set_style_border_width(ring, 1, 0);
-    lv_obj_set_style_radius(ring, LV_RADIUS_CIRCLE, 0);
-    DisableInteraction(ring);
-}
 }  // namespace
 
 RobotNumerologyView::RobotNumerologyView(int width, int height, const lv_font_t* font) {
     root_ = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(root_);
+    // Keep the backdrop opaque all the way to the panel edges.
     lv_obj_set_size(root_, width, height);
     lv_obj_center(root_);
-    lv_obj_set_style_bg_color(root_, lv_color_hex(0x10172B), 0);
-    lv_obj_set_style_bg_grad_color(root_, lv_color_hex(0x202644), 0);
+    lv_obj_set_style_bg_color(root_, lv_color_hex(0x090C26), 0);
+    lv_obj_set_style_bg_grad_color(root_, lv_color_hex(0x311336), 0);
     lv_obj_set_style_bg_grad_dir(root_, LV_GRAD_DIR_VER, 0);
     lv_obj_set_style_bg_opa(root_, LV_OPA_COVER, 0);
-    DisableInteraction(root_);
+    lv_obj_remove_flag(root_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(root_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(root_, DrawBackground, LV_EVENT_DRAW_MAIN, root_);
 
-    // Static LVGL geometry only; no bitmap, animation or periodic task is used.
-    AddMedallion(root_, width - 51, 16, 35, 0xF1C76B);
-    AddMedallion(root_, width - 42, 25, 17, 0x6BE0D0);
-    auto* glow = lv_obj_create(root_);
-    lv_obj_remove_style_all(glow);
-    lv_obj_set_size(glow, width / 2, height / 3);
-    lv_obj_align(glow, LV_ALIGN_BOTTOM_LEFT, -width / 8, height / 12);
-    lv_obj_set_style_bg_color(glow, lv_color_hex(0x6C5CE7), 0);
-    lv_obj_set_style_bg_opa(glow, LV_OPA_10, 0);
-    lv_obj_set_style_radius(glow, LV_RADIUS_CIRCLE, 0);
-    DisableInteraction(glow);
+    auto* frame = lv_obj_create(root_);
+    lv_obj_remove_style_all(frame);
+    lv_obj_set_size(frame, width - 2 * kFrameInset, height - 2 * kFrameInset);
+    lv_obj_center(frame);
+    lv_obj_set_style_border_color(frame, lv_color_hex(0xCE9A69), 0);
+    lv_obj_set_style_border_width(frame, 1, 0);
+    lv_obj_set_style_border_opa(frame, LV_OPA_40, 0);
+    lv_obj_remove_flag(frame, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE);
 
-    auto* card = lv_obj_create(root_);
-    lv_obj_remove_style_all(card);
-    lv_obj_set_size(card, width - 20, height - 24);
-    lv_obj_center(card);
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x151F35), 0);
-    lv_obj_set_style_bg_grad_color(card, lv_color_hex(0x202B43), 0);
-    lv_obj_set_style_bg_grad_dir(card, LV_GRAD_DIR_VER, 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_90, 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(0xD6B76A), 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_40, 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_radius(card, 18, 0);
-    DisableInteraction(card);
+    auto* title = CreateLabel(root_, "THẦN SỐ HỌC VUI", 0xF3D387, &robot_time_font_14);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 8);
+    for (auto*& shadow : number_shadows_) {
+        shadow = CreateLabel(root_, "", 0xDE4D96, &robot_info_bold_48);
+    }
+    lv_obj_align(number_shadows_[0], LV_ALIGN_TOP_MID, 2, 29);
+    lv_obj_align(number_shadows_[1], LV_ALIGN_TOP_MID, 2, 31);
+    lv_obj_align(number_shadows_[2], LV_ALIGN_TOP_MID, 4, 31);
+    life_path_ = CreateLabel(root_, "", 0xFFCB4B, &robot_info_bold_48);
+    lv_obj_align(life_path_, LV_ALIGN_TOP_MID, 0, 27);
 
-    const int card_width = width - 20;
-    const int card_height = height - 24;
-    const int inset = 10;
-    CreateLabel(card, inset, 7, card_width - 2 * inset, 19, "THẦN SỐ HỌC VUI", 0xF1C76B,
-                &robot_time_font_14, LV_TEXT_ALIGN_CENTER);
-    life_path_ = CreateLabel(card, inset, 23, card_width - 2 * inset, 57, "7", 0xFFF1C7,
-                             &robot_info_bold_48, LV_TEXT_ALIGN_CENTER);
-    profile_ = CreateLabel(card, inset + 2, 78, card_width - 2 * inset - 4, 22, "", 0xA9E5DC,
-                           &robot_time_font_14, LV_TEXT_ALIGN_CENTER);
+    constexpr int details_top = 94;
+    details_ = lv_obj_create(root_);
+    lv_obj_remove_style_all(details_);
+    lv_obj_set_pos(details_, 9, details_top);
+    lv_obj_set_size(details_, width - 18, height - details_top - 8);
+    lv_obj_set_style_pad_row(details_, 2, 0);
+    lv_obj_set_flex_flow(details_, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(details_, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(details_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_remove_flag(details_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(details_, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
 
-    auto* divider = lv_obj_create(card);
-    lv_obj_remove_style_all(divider);
-    lv_obj_set_size(divider, card_width - 36, 1);
-    lv_obj_align(divider, LV_ALIGN_TOP_MID, 0, 104);
-    lv_obj_set_style_bg_color(divider, lv_color_hex(0xD6B76A), 0);
-    lv_obj_set_style_bg_opa(divider, LV_OPA_70, 0);
-    DisableInteraction(divider);
-
-    personal_day_ = CreateLabel(card, inset, 108, card_width - 2 * inset, 18, "CHỦ ĐỀ HÔM NAY · 7",
-                                0x78D9CC, &robot_time_font_14, LV_TEXT_ALIGN_CENTER);
-    headline_ = CreateLabel(card, inset + 2, 126, card_width - 2 * inset - 4, 25, "", 0xF7E9C2,
-                            &robot_info_bold_20, LV_TEXT_ALIGN_CENTER);
-    suggestion_ = CreateLabel(card, inset + 8, 151, card_width - 2 * inset - 16, 39, "", 0xD4DEEF,
-                              &text_font_, LV_TEXT_ALIGN_CENTER);
-    lv_label_set_long_mode(suggestion_, LV_LABEL_LONG_WRAP);
-    lucky_color_ = CreateLabel(card, inset + 4, card_height - 30, card_width - 2 * inset - 8, 16,
-                               "", 0xF1C76B, &robot_time_font_14, LV_TEXT_ALIGN_CENTER);
-    disclaimer_ = CreateLabel(card, inset + 4, card_height - 15, card_width - 2 * inset - 8, 12,
-                              "XEM VUI · KHÔNG PHẢI DỰ ĐOÁN", 0xA6B4CD, &robot_time_font_14,
-                              LV_TEXT_ALIGN_CENTER);
+    profile_ = CreateLabel(details_, "", 0xE3B5FF, &text_font_);
+    personal_day_ = CreateLabel(details_, "", 0xF2C675, &text_font_);
+    headline_ = CreateLabel(details_, "", 0xFFF1E1, &text_font_);
+    suggestion_ = CreateLabel(details_, "", 0xF0E4F8, &text_font_);
+    lucky_color_ = CreateLabel(details_, "", 0xF3D387, &text_font_);
+    disclaimer_ = CreateLabel(details_, "", 0xD4BFD9, &text_font_);
     SetFont(font);
     SetVisible(false);
 }
@@ -118,40 +154,63 @@ RobotNumerologyView::~RobotNumerologyView() {
 }
 
 void RobotNumerologyView::Show(const NumerologyReading& reading) {
-    char personal_day[32];
-    char color[48];
-    std::snprintf(personal_day, sizeof(personal_day), "CHỦ ĐỀ HÔM NAY · %d", reading.personal_day);
-    std::snprintf(color, sizeof(color), "MÀU GỢI Ý VUI · %s", reading.lucky_color.c_str());
+    lv_anim_delete(details_, ScrollDetails);
+    lv_obj_scroll_to_y(details_, 0, LV_ANIM_OFF);
+    for (auto* shadow : number_shadows_) {
+        lv_label_set_text_fmt(shadow, "%d", reading.life_path);
+    }
     lv_label_set_text_fmt(life_path_, "%d", reading.life_path);
     lv_label_set_text(profile_, reading.profile.c_str());
-    lv_label_set_text(personal_day_, personal_day);
+    lv_label_set_text_fmt(personal_day_, "CHỦ ĐỀ HÔM NAY · %d", reading.personal_day);
     lv_label_set_text(headline_, reading.headline.c_str());
     lv_label_set_text(suggestion_, reading.suggestion.c_str());
-    lv_label_set_text(lucky_color_, color);
+    lv_label_set_text_fmt(lucky_color_, "MÀU GỢI Ý VUI · %s", reading.lucky_color.c_str());
     lv_label_set_text(disclaimer_, reading.disclaimer.c_str());
+    needs_scroll_layout_ = true;
 }
 
 void RobotNumerologyView::SetVisible(bool visible) {
-    if (root_ == nullptr)
+    if (!visible) {
+        lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
+        if (lv_anim_delete(details_, ScrollDetails))
+            needs_scroll_layout_ = true;
         return;
-    if (visible) {
+    }
+
+    if (lv_obj_has_flag(root_, LV_OBJ_FLAG_HIDDEN)) {
         lv_obj_remove_flag(root_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(root_);
-    } else {
-        lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
     }
+    if (!needs_scroll_layout_)
+        return;
+
+    needs_scroll_layout_ = false;
+    lv_obj_update_layout(details_);
+    const int32_t start = lv_obj_get_scroll_y(details_);
+    const int32_t remaining = lv_obj_get_scroll_bottom(details_);
+    if (remaining <= 0)
+        return;
+
+    lv_anim_t scroll;
+    lv_anim_init(&scroll);
+    lv_anim_set_var(&scroll, details_);
+    lv_anim_set_exec_cb(&scroll, ScrollDetails);
+    lv_anim_set_values(&scroll, start, start + remaining);
+    lv_anim_set_delay(&scroll, 3500);
+    lv_anim_set_duration(&scroll, std::clamp<int32_t>(remaining * 60, 2000, 15000));
+    lv_anim_start(&scroll);
 }
 
 void RobotNumerologyView::SetFont(const lv_font_t* font) {
     text_font_ = robot_time_font_14;
     text_font_.fallback = font;
-    if (profile_ != nullptr)
-        lv_obj_set_style_text_font(profile_, &text_font_, 0);
-    if (suggestion_ != nullptr)
-        lv_obj_set_style_text_font(suggestion_, &text_font_, 0);
-    if (lucky_color_ != nullptr)
-        lv_obj_set_style_text_font(lucky_color_, &text_font_, 0);
-    if (disclaimer_ != nullptr)
-        lv_obj_set_style_text_font(disclaimer_, &text_font_, 0);
+    for (auto* label :
+         {profile_, personal_day_, headline_, suggestion_, lucky_color_, disclaimer_}) {
+        lv_obj_set_style_text_font(label, &text_font_, 0);
+        lv_obj_refresh_self_size(label);
+    }
+    lv_anim_delete(details_, ScrollDetails);
+    needs_scroll_layout_ = true;
 }
+
 }  // namespace kynangso

@@ -277,8 +277,9 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   [Kết quả kiểm chứng](features/live-tv/PLAN.md)
 - **Camera giao thông** — MCP search/play/status/stop, WSS cấp capability ảnh,
   chọn tối đa 10 camera trên TFT, OLED hiển thị metadata tạm thời và chạm đôi/
-  wakeword để dừng. Build và xác nhận trên robot còn mở; vision và camera dọc
-  tuyến chưa triển khai. [Workflow](features/traffic-camera/README.md) ·
+  wakeword để dừng. Chủ robot xác nhận các chức năng ngoài Vision hoạt động tốt;
+  phân tích ảnh đã tích hợp nhưng tạm tắt phía backend, còn camera dọc tuyến là
+  ý tưởng riêng. [Workflow](features/traffic-camera/README.md) ·
   [Checklist và kế hoạch](features/traffic-camera/PLAN.md)
 
 ### 📡 Dịch vụ và dữ liệu

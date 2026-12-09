@@ -1,10 +1,9 @@
 # 📷 Xem camera giao thông trên robot
 
-> **Trạng thái (09/12/2026):** Backend camera/MCP đã deploy; firmware 2.5.5 đã
-> build với thay đổi chu kỳ snapshot nhưng chưa flash hoặc đo trên robot thật.
-> Firmware giữ ảnh camera khi robot nghe/trả lời; cần nghiệm thu cả chu kỳ ảnh
-> trên thiết bị. Phân tích ảnh do backend
-> thực hiện khi được bật và tài khoản OpenAI API còn credit.
+> **Trạng thái (09/12/2026):** Chủ robot xác nhận các chức năng camera khác Vision
+> hoạt động tốt. Vision đã tắt ở backend production nên không gửi ảnh tới OpenAI
+> API. Firmware 2.5.5 đã build phần tối ưu chu kỳ snapshot; bản build này chưa
+> được flash để đo thực tế. Đợt camera hiện tại khép lại theo xác nhận của chủ robot.
 
 Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
 và đọc thông tin camera trên OLED phụ. Đây là luồng **ảnh tĩnh JPEG làm mới theo
@@ -43,11 +42,9 @@ chọn và cuộn danh sách theo camera đang chọn; chỉ số `k/N` giúp bi
 Nếu hết giờ hoặc kết quả chưa đúng, hãy hỏi lại bằng tên đường, giao lộ hoặc
 phường/xã cụ thể hơn.
 
-Sau khi chọn, robot dừng lời đọc danh sách và chuyển sang ảnh. Khi hỏi về mật độ,
-MCP phân tích một ảnh mới ở backend; ảnh camera vẫn được giữ trên TFT trong lúc
-robot nghe câu hỏi và đọc kết quả. Đây là ước lượng từ một ảnh tĩnh, không phải
-video hay kết luận cho cả tuyến đường. Phân tích cần backend được bật và tài khoản
-OpenAI API có credit.
+Sau khi chọn, robot dừng lời đọc danh sách và chuyển sang ảnh. Hiện phân tích mật
+độ bằng Vision đang tạm tắt ở backend; câu hỏi này không gửi ảnh tới OpenAI API.
+Tìm kiếm, chọn, xem ảnh và các thao tác camera còn lại vẫn hoạt động bình thường.
 
 ## 🖥️ Robot hiển thị gì?
 

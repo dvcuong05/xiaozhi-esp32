@@ -1,11 +1,10 @@
 # 🚦 Camera giao thông — nghiệm thu và kế hoạch mở rộng
 
 > **Tình trạng hiện tại — 09/12/2026**
-> Backend MCP/WSS và phân tích ảnh một frame đã triển khai. OpenAI API hiện trả
-> 429 do tổ chức hết prepaid credit (đã xác nhận từ dashboard do chủ robot gửi).
-> Firmware giữ camera trong lúc robot nghe/trả lời và căn chu kỳ snapshot từ lúc
-> bắt đầu lấy ảnh để tránh cộng thêm trọn chu kỳ sau xử lý. Bản mới đã build;
-> còn cần flash và đo trên robot thật. Tổng quan tuyến A → B vẫn là kế hoạch.
+> Chủ robot xác nhận các chức năng camera khác Vision hoạt động tốt và khép đợt
+> hiện tại. Vision đã tắt tại backend production (`TRAFFIC_CAMERA_VISION_ENABLED=false`),
+> không gọi OpenAI API. Firmware tối ưu chu kỳ snapshot đã build nhưng chưa flash
+> để đo thực tế. Tổng hợp tuyến A → B vẫn là ý tưởng riêng.
 
 Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
 **ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong
@@ -18,11 +17,16 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 | MCP tìm kiếm và điều khiển | ✅ Đã tích hợp | Tìm địa chỉ/đường/giao lộ/phường; mở, xem trạng thái, dừng. |
 | Backend cấp ảnh | ✅ Đã deploy | Cấp phiên ảnh HTTPS có giới hạn và tự hết hạn. |
 | Firmware TFT/OLED | ✅ Đã build | TFT hiện JPEG; OLED hiện metadata rồi tự phục hồi. |
-| Nghiệm thu thiết bị | ⏳ Còn chờ | Cần flash và kiểm tra cảm ứng, WSS, ảnh, PSRAM, handoff. |
-| Phân tích ảnh một camera | ✅ Backend đã tích hợp | Chỉ gọi theo yêu cầu; cần credit API để nhận kết quả. Firmware giữ ảnh trong hội thoại. |
+| Nghiệm thu camera | ✅ Chủ robot xác nhận | Các chức năng camera khác Vision hoạt động tốt; bản build mới về chu kỳ chưa flash. |
+| Phân tích ảnh một camera | ⏸️ Tạm ngưng | Vision đã tích hợp nhưng cờ production tắt; không lấy ảnh và không gọi OpenAI API. |
 | Tổng hợp tuyến A → B | 🗺️ Lên kế hoạch | Chạy tại backend; không đưa mô hình vào ESP32. |
 
-## ✅ Checklist nghiệm thu trên robot
+## ✅ Checklist regression cho lần cập nhật sau
+
+Chủ robot xác nhận các chức năng camera ngoài Vision hoạt động tốt; đợt hiện tại
+đã khép lại. Các mục dưới đây là checklist kỹ thuật cho lần sửa đổi hoặc mở rộng
+tiếp theo, không phải công việc còn mở. Riêng bản build mới về chu kỳ snapshot
+chưa được flash để đo thực tế.
 
 ### 🔎 Tìm và chọn
 
@@ -53,16 +57,17 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 - [ ] Chạy liên tục ít nhất 30 phút; không tăng dần bộ nhớ hoặc phát sinh worker mồ côi.
 - [ ] Thử ít nhất hai vòng mở/dừng/reconnect và kiểm tra âm thanh/hội thoại vẫn bình thường.
 
-## 🗺️ Mở rộng MCP — đang lên kế hoạch
+## 🗺️ Vision tạm ngưng; tổng hợp tuyến vẫn là kế hoạch
 
-Hai ý tưởng dưới đây giúp robot trả lời **tình hình giao thông**, không chỉ mở
-camera. Phân tích phải thực hiện tại backend; robot chỉ nhận kết luận ngắn gọn và
-hiển thị ảnh/nhãn khi phù hợp.
+Vision một camera đã được tích hợp ở backend nhưng hiện tắt trong production theo
+yêu cầu chủ robot. Khi được bật lại, phân tích chạy ở backend; robot chỉ nhận kết
+luận ngắn gọn và giữ ảnh camera trên TFT. Không gửi ảnh hoặc gọi OpenAI API khi cờ
+production đang tắt.
 
-### 1. 🚗 Ước lượng mức đông tại một điểm
+### 1. 🚗 Ước lượng mức đông tại một điểm — đã tích hợp, tạm ngưng
 
-Dự kiến MCP `traffic_camera_analyze` nhận camera hiện chọn hoặc tìm camera theo
-địa điểm, lấy một ảnh mới và trả nhãn:
+MCP `traffic_camera_analyze` nhận camera hiện chọn, lấy một ảnh mới và trả nhãn
+khi backend Vision được chủ robot bật lại:
 
 | Nhãn dự kiến | Ý nghĩa |
 | --- | --- |
@@ -72,10 +77,9 @@ Dự kiến MCP `traffic_camera_analyze` nhận camera hiện chọn hoặc tìm
 | **Kẹt nghiêm trọng** | Mật độ cao, dòng xe gần như đứng yên trong ảnh. |
 | **Chưa đủ dữ liệu** | Ảnh cũ, tối, mưa, che khuất hoặc góc nhìn không phù hợp. |
 
-Kết quả cần kèm thời điểm ảnh, độ tin cậy và giới hạn góc nhìn. Một ảnh đơn lẻ
-không đủ để kết luận tình trạng kéo dài hay đưa ra ETA chính xác. Trước khi làm,
-cần chốt quyền sử dụng ảnh, dịch vụ/model, chi phí, latency và chính sách không
-lưu ảnh. Không nhận diện biển số, khuôn mặt hay danh tính.
+Kết quả kèm thời điểm ảnh, độ tin cậy và giới hạn góc nhìn. Một ảnh đơn lẻ không
+đủ để kết luận tình trạng kéo dài hay đưa ra ETA chính xác. Không nhận diện biển
+số, khuôn mặt hay danh tính.
 
 ### 2. 🛣️ Tóm tắt camera dọc tuyến A → B
 

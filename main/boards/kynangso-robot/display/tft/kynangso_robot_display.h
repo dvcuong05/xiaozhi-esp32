@@ -11,6 +11,7 @@
 #include "display/tft/robot_lunar_calendar_view.h"
 #include "display/tft/robot_market_bulletin_view.h"
 #include "display/tft/robot_name_wheel_view.h"
+#include "display/tft/robot_random_list_view.h"
 #include "display/tft/robot_screen_layout.h"
 #include "display/tft/robot_spectrum.h"
 #include "display/tft/robot_time_view.h"
@@ -95,6 +96,8 @@ public:
     void ClearTrafficCameraSelection();
     bool CanStartNameWheel();
     bool StartNameWheel(std::vector<std::string> names, std::string winner);
+    bool CanStartRandomList();
+    bool ShowRandomList(std::vector<std::string> items);
     void ShowMarketBulletin(kynangso::MarketBulletin bulletin);
     bool ShowLotteryDraw(kynangso::LotteryDraw draw);
     void ShowPaymentQr(int duration_ms = 30000,
@@ -123,6 +126,7 @@ private:
         AudioVisualizer,
         NameWheel,
         SdImage,
+        RandomList,
         TrafficCameraSelection,
         LiveTv,
         Time,
@@ -165,6 +169,12 @@ private:
     lv_timer_t* cultural_reading_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotCulturalReadingView> cultural_reading_view_;
     bool cultural_reading_active_ = false;
+    lv_timer_t* random_list_timer_ = nullptr;
+    std::unique_ptr<kynangso::RobotRandomListView> random_list_view_;
+    bool random_list_active_ = false;
+    bool random_list_timer_paused_ = false;
+    uint32_t random_list_remaining_ms_ = 0;
+    uint32_t random_list_started_at_ = 0;
     lv_obj_t* audio_visualizer_ = nullptr;
     lv_obj_t* sd_image_overlay_ = nullptr;
     lv_obj_t* sd_image_view_ = nullptr;
@@ -258,6 +268,7 @@ private:
     static void OnPaymentQrTimer(lv_timer_t* timer);
     static void OnLunarCalendarTimer(lv_timer_t* timer);
     static void OnCulturalReadingTimer(lv_timer_t* timer);
+    static void OnRandomListTimer(lv_timer_t* timer);
     static void OnMarketBulletinTimer(lv_timer_t* timer);
     static void OnSdImageTimer(lv_timer_t* timer);
     static void OnInfoShuttleTimer(lv_timer_t* timer);
@@ -267,6 +278,7 @@ private:
     UiMode GetUiMode() const;
     UiMode GetBaseUiMode() const;
     bool CanPresentInfoShuttle(UiMode base_mode) const;
+    bool CanStartRandomListLocked() const;
     void ApplyUiMode();
     void HidePaymentQr();
     void HideLunarCalendar();

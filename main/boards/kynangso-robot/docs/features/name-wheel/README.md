@@ -21,6 +21,9 @@ tự chọn lại kết quả và không lưu danh sách vào NVS hay microSD.
 Nêu rõ từ 2 đến 16 lựa chọn khác nhau. Trợ lý gửi danh sách tới đúng robot; robot
 trình chiếu vòng quay trên TFT, còn kết quả được chọn ở backend.
 
+Vòng quay chọn một mục thắng cuộc. Nếu người dùng muốn xáo trộn và xem thứ tự của toàn bộ danh
+sách, dùng MCP `self.robot.random_list.shuffle`; hai tính năng có mục đích khác nhau.
+
 ## Luồng MCP và firmware
 
 1. MCP tool `random_choice(choices, device_id?)` nhận lựa chọn từ câu nói của người dùng, ví dụ

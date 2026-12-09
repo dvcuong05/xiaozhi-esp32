@@ -71,6 +71,7 @@ public:
     bool ShowLotteryResult(std::string outcome, std::string title, std::string detail);
     bool ShowLotteryDraw(kynangso::LotteryDraw draw);
     bool StartNameWheel(std::vector<std::string> names, std::string winner);
+    bool ShowRandomList(std::vector<std::string> items);
     bool PreviewEmotion(int preset);
     bool PreviewFace(int emotion);
     SdStorage& Storage() { return storage_; }

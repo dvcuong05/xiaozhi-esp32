@@ -893,6 +893,22 @@ bool RobotController::StartNameWheel(std::vector<std::string> names, std::string
     return true;
 }
 
+bool RobotController::ShowRandomList(std::vector<std::string> items) {
+    if (items.size() < 2 || items.size() > 16)
+        return false;
+    for (const auto& item : items) {
+        if (item.empty() || item.size() > 64 ||
+            std::any_of(item.begin(), item.end(),
+                        [](unsigned char value) { return value < 0x20 || value == 0x7F; }))
+            return false;
+    }
+    if (!display_.CanStartRandomList())
+        return false;
+    Application::GetInstance().Schedule(
+        [this, items = std::move(items)]() mutable { display_.ShowRandomList(std::move(items)); });
+    return true;
+}
+
 bool RobotController::PreviewFace(int emotion) {
     if (emotion < 0 || emotion >= kFaceEmotionCount)
         return false;

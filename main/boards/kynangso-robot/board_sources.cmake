@@ -19,6 +19,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_lottery_draw_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_market_bulletin_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_name_wheel_view.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_random_list_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_font.c"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_bold_20.c"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_bold_36.c"

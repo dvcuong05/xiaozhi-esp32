@@ -8,6 +8,7 @@
 #include "sdkconfig.h"
 
 #include <esp_log.h>
+#include <esp_random.h>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -33,6 +34,79 @@ static std::string EncodeResultJson(cJSON* response) {
         return "{\"ok\":false,\"error\":\"Không đủ bộ nhớ để mã hóa kết quả\"}";
     std::string result(encoded);
     cJSON_free(encoded);
+    return result;
+}
+
+static std::expected<std::vector<std::string>, std::string> ParseRandomList(
+    const std::string& input) {
+    if (input.empty() || input.size() > 1536)
+        return std::unexpected("Danh sách phải có nội dung và không vượt quá 1.536 byte.");
+
+    std::vector<std::string> items;
+    items.reserve(16);
+    size_t start = 0;
+    while (start <= input.size()) {
+        const size_t end = input.find('\n', start);
+        std::string item = input.substr(start, end == std::string::npos ? end : end - start);
+        if (!item.empty() && item.back() == '\r')
+            item.pop_back();
+        if (std::any_of(item.begin(), item.end(), [](unsigned char value) {
+                return (value < 0x20 && value != '\t') || value == 0x7F;
+            }))
+            return std::unexpected("Nhãn không được chứa ký tự điều khiển.");
+        const auto is_space = [](unsigned char value) { return std::isspace(value) != 0; };
+        item.erase(item.begin(), std::find_if_not(item.begin(), item.end(), is_space));
+        item.erase(std::find_if_not(item.rbegin(), item.rend(), is_space).base(), item.end());
+
+        if (!item.empty()) {
+            if (item.size() > 64)
+                return std::unexpected("Mỗi nhãn không được vượt quá 64 byte UTF-8.");
+            if (std::any_of(item.begin(), item.end(),
+                            [](unsigned char value) { return value < 0x20 || value == 0x7F; }))
+                return std::unexpected("Nhãn không được chứa ký tự điều khiển.");
+            if (items.size() == 16)
+                return std::unexpected("Chỉ hỗ trợ tối đa 16 nhãn trong một lần xáo trộn.");
+            items.push_back(std::move(item));
+        }
+
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+
+    if (items.size() < 2)
+        return std::unexpected("Hãy cung cấp ít nhất 2 nhãn, mỗi nhãn nằm trên một dòng.");
+    return items;
+}
+
+static uint32_t RandomBelow(uint32_t upper_bound) {
+    const uint32_t threshold = static_cast<uint32_t>(-upper_bound) % upper_bound;
+    uint32_t value = 0;
+    do {
+        value = esp_random();
+    } while (value < threshold);
+    return value % upper_bound;
+}
+
+static ToolResult ShuffleRandomList(kynangso::RobotController& controller,
+                                    const PropertyList& properties) {
+    auto parsed = ParseRandomList(properties["items"].value<std::string>());
+    if (!parsed)
+        return std::unexpected(parsed.error());
+
+    auto items = std::move(*parsed);
+    for (size_t remaining = items.size(); remaining > 1; --remaining) {
+        const size_t other = RandomBelow(static_cast<uint32_t>(remaining));
+        std::swap(items[remaining - 1], items[other]);
+    }
+
+    std::string result = "Đã xáo trộn " + std::to_string(items.size()) + " nhãn:";
+    for (size_t index = 0; index < items.size(); ++index)
+        result += "\n" + std::to_string(index + 1) + ". " + items[index];
+
+    if (!controller.ShowRandomList(std::move(items)))
+        return std::unexpected(
+            "TFT đang bận hoặc chưa sẵn sàng; hãy dừng tính năng đang chiếm màn hình rồi thử lại.");
     return result;
 }
 
@@ -1010,6 +1084,22 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "edge_margin_mm, state và message.",
         PropertyList(), [&controller](const PropertyList& properties) {
             return GetRobotStatus(controller, properties);
+        });
+
+    Property random_list_items("items", kPropertyTypeString);
+    random_list_items.SetMaxLength(1536);
+    mcp.AddTool(
+        "self.robot.random_list.shuffle",
+        "Chỉ gọi khi người dùng muốn xáo trộn toàn bộ thứ tự một danh sách; hỗ trợ yêu cầu "
+        "tiếng Việt và English. Chuyển các nhãn được đọc/nêu thành chuỗi `items`, mỗi nhãn một "
+        "dòng, giữ nguyên nội dung và cả mục trùng lặp, không thêm số thứ tự/gạch đầu dòng. "
+        "Robot xáo trộn đồng đều 2-16 nhãn rồi vẽ danh sách đánh số từ 1 trên TFT, mỗi nhãn có màu nổi bật "
+        "ngẫu nhiên; màn hình hiển thị 30 giây và tự cuộn nếu danh sách dài. Không dùng tool này "
+        "khi người dùng chỉ muốn chọn một mục thắng cuộc; trường hợp đó dùng random_choice. "
+        "Nếu radio/nhạc/TV/đồng hồ hoặc giao diện TFT ưu tiên đang chạy, robot giữ nguyên giao "
+        "diện đó; danh sách sẽ tạm ẩn và chỉ tiếp tục đếm thời gian khi TFT rảnh.",
+        PropertyList({random_list_items}), [&controller](const PropertyList& properties) {
+            return ShuffleRandomList(controller, properties);
         });
 
     mcp.AddTool(

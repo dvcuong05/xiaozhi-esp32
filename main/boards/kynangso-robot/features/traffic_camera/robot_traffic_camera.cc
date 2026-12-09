@@ -235,6 +235,7 @@ bool RobotTrafficCamera::HandleCommand(const std::string& payload, std::string* 
                         const std::string camera_name = title_;
                         application_.Schedule(
                             [this, display_title, camera_name, location, oled_status]() {
+                                display_.ClearTrafficCameraSelection();
                                 display_.SetTrafficCameraActive(true, display_title);
                                 secondary_.ShowInfo(camera_name.c_str(), location.c_str(),
                                                     oled_status.c_str(), "Ảnh đang hiện trên TFT",
@@ -462,27 +463,17 @@ bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t*
     int64_t content_length = -1;
     bool chunked_response = false;
     int response_status = 0;
-    char response_content_type[32] = "(missing)";
     if (error == ESP_OK) {
         content_length = esp_http_client_fetch_headers(client);
         response_status = esp_http_client_get_status_code(client);
         chunked_response = esp_http_client_is_chunked_response(client);
-        char* content_type = nullptr;
-        const esp_err_t content_type_error =
-            esp_http_client_get_header(client, "Content-Type", &content_type);
-        if (content_type_error == ESP_OK && content_type != nullptr) {
-            std::snprintf(response_content_type, sizeof(response_content_type), "%s", content_type);
-        }
         const bool valid_length =
             chunked_response
-                ? content_length >= 0 && content_length <= static_cast<int64_t>(capacity)
+                ? content_length <= static_cast<int64_t>(capacity)
                 : content_length >= 4 && content_length <= static_cast<int64_t>(capacity);
-        if (response_status != 200 || !valid_length || content_type_error != ESP_OK ||
-            content_type == nullptr || std::strncmp(content_type, "image/jpeg", 10) != 0) {
-            ESP_LOGW(TAG,
-                     "Camera HTTP response rejected: status=%d length=%" PRId64
-                     " chunked=%d content_type=%s",
-                     response_status, content_length, chunked_response, response_content_type);
+        if (response_status != 200 || !valid_length) {
+            ESP_LOGW(TAG, "Camera HTTP response rejected: status=%d length=%" PRId64 " chunked=%d",
+                     response_status, content_length, chunked_response);
             error = ESP_FAIL;
         }
     } else {

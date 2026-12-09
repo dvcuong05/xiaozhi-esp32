@@ -1,9 +1,9 @@
 # 🚦 Camera giao thông — nghiệm thu và kế hoạch mở rộng
 
 > **Tình trạng hiện tại**
-> Backend MCP/WSS đã deploy; firmware đã build cho `kynangso-robot`. Chưa flash
-> hoặc nghiệm thu trên robot thật. Phân tích ảnh và tổng quan tuyến đường vẫn là
-> các mốc kế hoạch, chưa phải khả năng đang có.
+> Backend MCP/WSS `c17d4616df87` đã deploy và health đã xác nhận. Firmware mới
+> cho `kynangso-robot` đã build; chưa flash hoặc nghiệm thu trên robot thật.
+> Phân tích ảnh và tổng quan tuyến đường vẫn là kế hoạch.
 
 Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
 **ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong
@@ -24,15 +24,21 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 ### 🔎 Tìm và chọn
 
 - [ ] Tìm theo tên camera, địa chỉ, tên đường, giao lộ và phường/xã.
+- [ ] Kết quả MCP chỉ gồm camera có trạng thái `UP`; không đưa camera offline hoặc
+      không rõ trạng thái từ catalog vị trí vào picker.
 - [ ] Một kết quả mở đúng camera ngay.
 - [ ] Nhiều kết quả hiện danh sách tối đa 10 mục; chạm đơn cuộn và chạm đôi chọn.
-- [ ] Danh sách chờ tối đa 30 giây, giữ trên TFT khi robot đang thoại và ẩn mặt/chữ hội thoại.
+- [ ] Robot thoại hướng dẫn ngay khi danh sách đang hiện; chạm đôi tự mở camera,
+      không cần gọi thêm MCP.
+- [ ] Danh sách chờ tối đa 30 giây và giữ trên TFT khi robot đang thoại.
 - [ ] Nhấn giữ hoặc hết 30 giây hủy chọn, không để lại overlay.
 - [ ] Kết quả rỗng, robot offline hoặc thiếu quyền được báo rõ; robot không bị treo.
 
 ### 🖼️ Hình ảnh và vòng đời
 
 - [ ] TFT hiện ảnh camera không phủ chữ; ảnh được cập nhật theo chu kỳ đã phân giải.
+- [ ] HTTP 200 với JPEG hợp lệ được hiển thị kể cả khi response không có
+      `Content-Type`; status, độ dài và dữ liệu JPEG sai vẫn bị loại.
 - [ ] OLED hiện tên/vị trí/chu kỳ/chất lượng, chạy ngang tên đường dài; trở về nội dung trước sau 15 giây.
 - [ ] Chạm đôi, wakeword, MCP stop và chuyển sang Live TV/media đều dừng camera.
 - [ ] WSS mất kết nối, backend restart, token hết hạn hoặc ảnh lỗi đều dọn phiên.

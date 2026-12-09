@@ -1,7 +1,8 @@
 # 📷 Xem camera giao thông trên robot
 
-> **Trạng thái:** Tích hợp backend và firmware; firmware đã build thành công.
-> Cần flash và nghiệm thu trên robot thật để xác nhận hình ảnh, cảm ứng và kết nối.
+> **Trạng thái:** Backend `c17d4616df87` đã deploy; firmware `kynangso-robot`
+> đã build thành công sau khi sửa kiểm tra JPEG. Cần flash và nghiệm thu trên
+> robot thật để xác nhận hình ảnh, cảm ứng và kết nối.
 
 Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
 và đọc thông tin camera trên OLED phụ. Đây là luồng **ảnh tĩnh JPEG làm mới theo
@@ -20,8 +21,9 @@ Hãy nêu địa điểm càng cụ thể càng tốt:
 
 Backend trả tối đa 10 kết quả phù hợp. Một kết quả sẽ được mở ngay; nếu có nhiều
 kết quả, danh sách chọn được giữ trên TFT tối đa **30 giây** để bạn kịp xem và
-điều hướng. Robot vẫn phát lời thoại; TFT giữ danh sách thay vì hiện mặt và chữ
-hội thoại trong lúc chờ.
+điều hướng. Robot hướng dẫn bằng giọng nói ngay trong lúc danh sách vẫn hiện trên
+TFT. Khi bạn chạm đôi để chọn, backend tự mở camera; không cần gọi thêm lệnh MCP.
+Robot chỉ đưa vào kết quả camera được nguồn dữ liệu xác nhận đang trực tuyến.
 
 ## 👆 Chọn camera trên TFT
 
@@ -32,7 +34,7 @@ chọn và cuộn danh sách theo camera đang chọn; chỉ số `k/N` giúp bi
 | Thao tác | Kết quả |
 | --- | --- |
 | Chạm một lần | Chuyển tới camera kế tiếp và cuộn danh sách. |
-| Chạm đôi | Mở camera đang được chọn. |
+| Chạm đôi | Xác nhận lựa chọn; backend tự mở ảnh camera. |
 | Nhấn giữ | Hủy việc chọn. |
 | Không thao tác trong 30 giây | Hủy danh sách và chờ yêu cầu mới. |
 
@@ -50,11 +52,12 @@ phường/xã cụ thể hơn.
 
 ### 🛠️ Nếu TFT đen hoặc chưa có ảnh
 
-Firmware ghi riêng nguyên nhân tải ảnh: HTTP status, `Content-Length`, kiểu
-truyền chunked, `Content-Type`, lỗi đọc body hoặc byte đầu/cuối JPEG. Hãy lấy log
-ngay sau khi mở camera; `Camera HTTP response rejected` thường cho biết backend/
-proxy trả mã hoặc kiểu nội dung nào, còn `Camera JPEG validation failed` cho biết
-ảnh đã tải về nhưng không đúng JPEG mà firmware hỗ trợ.
+Firmware kiểm tra HTTP status, kích thước body và cấu trúc JPEG thực tế. Không
+dựa vào `Content-Type` để chấp nhận ảnh, vì một số proxy không gửi header này và
+ESP-IDF API đọc nhầm request header nếu dùng `esp_http_client_get_header()`.
+Nếu TFT vẫn đen, lấy log ngay sau khi mở camera: `Camera HTTP response rejected`
+cho biết status/độ dài không hợp lệ; `Camera JPEG validation failed` cho biết body
+đã tải về nhưng không phải JPEG baseline trong giới hạn màn hình.
 
 ### Luồng từ câu hỏi đến ảnh
 
@@ -63,15 +66,18 @@ flowchart LR
     A[Lời nói] --> B[MCP tìm địa điểm]
     B --> C{Số kết quả}
     C -->|Một| D[Mở camera]
-    C -->|Nhiều| E[Chọn trên TFT]
-    E --> D
-    D --> F[Backend cấp phiên ảnh]
-    F --> G[Robot tải JPEG]
-    G --> H[Hiển thị trên TFT]
+    C -->|Nhiều| E[Robot thoại, TFT hiện danh sách]
+    E --> F[Chạm đôi xác nhận]
+    F --> D
+    D --> G[Backend cấp phiên ảnh]
+    G --> H[Robot tải JPEG]
+    H --> I[Hiển thị trên TFT]
 ```
 
-Nếu chỉ có một kết quả, bước chọn được tự động bỏ qua. Nếu có nhiều kết quả,
-người dùng chọn trước khi backend cấp phiên ảnh.
+Nếu chỉ có một kết quả, bước chọn được tự động bỏ qua. Khi có nhiều kết quả,
+MCP không chờ thao tác; robot tiếp tục thoại, còn backend tự mở phiên sau khi
+người dùng xác nhận camera trên TFT. Camera chưa xác nhận trực tuyến không được
+đưa vào danh sách của robot.
 
 ## 🧭 Điều khiển phiên camera
 

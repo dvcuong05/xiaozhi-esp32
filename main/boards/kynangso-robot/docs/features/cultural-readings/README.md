@@ -18,10 +18,11 @@ Backend MCP cultural_reading
 | Nhánh | Payload cần thiết | Hiển thị chính |
 | --- | --- | --- |
 | `numerology` | Số chủ đạo, ngày cá nhân và nội dung ngắn | Thẻ thần số học vui |
-| `feng_shui` | Kua, nhóm mệnh, bốn hướng và ghi chú tùy chọn | Thẻ phong thủy Bát Trạch |
+| `feng_shui` | Kua theo năm Lập Xuân, nhóm mệnh, bốn hướng và ghi chú bối cảnh | Thẻ phong thủy Bát Trạch |
 
 Firmware giữ event numerology cũ để tương thích. Cả hai đều dùng chung một view,
 timer 30 giây và luồng phục hồi giao diện. Thẻ không tạo task hoặc buffer lớn mới.
+V1.1 tính mốc năm ở backend; payload TFT vẫn gọn và không chứa ngày/giờ sinh.
 
 ## 🗣️ Hành vi hội thoại
 

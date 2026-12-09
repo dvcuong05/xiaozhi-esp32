@@ -31,14 +31,18 @@ dụng; không tạo task nền, ảnh nền bitmap hoặc buffer lớn riêng c
 ```
 
 Firmware chỉ nhận Kua 1–9 (trừ 5), từ chối trường rỗng/quá dài hoặc ký tự điều
-khiển. Tổng dữ liệu gửi xuống không chứa ngày/năm sinh. `numerology.reading` cũ
-vẫn được hỗ trợ và hiển thị qua cùng view.
+khiển. Backend V1.1 có thể gửi tiêu đề theo bối cảnh như “HƯỚNG BÀN LÀM VIỆC”;
+giới hạn payload hiện có vẫn được giữ. Tổng dữ liệu gửi xuống không chứa ngày,
+giờ sinh hay múi giờ. `numerology.reading` cũ vẫn được hỗ trợ và hiển thị qua cùng
+view. Không cần thay firmware cho phần nâng độ chính xác phép tính.
 
 ## 🛡️ Giới hạn hiển thị
 
 Thẻ là nội dung văn hóa/giải trí. Robot không suy luận chất lượng căn nhà, không
 đưa khuyến nghị về kết cấu/an toàn và không thay khảo sát thực tế. Firmware chỉ
-trình bày kết quả backend. Công thức và quy ước năm được ghi tại
+trình bày kết quả backend. Backend dùng ngày sinh đầy đủ để xác định năm Kua theo
+mốc Lập Xuân; chỉ năm sinh thì kết quả được đánh dấu tạm tính. Công thức và quy
+ước năm được ghi tại
 `xiaozhi-kynangso-services/docs/features/feng-shui/README.md`; cách định tuyến
 nằm trong [bộ MCP dùng chung](../cultural-readings/README.md).
 

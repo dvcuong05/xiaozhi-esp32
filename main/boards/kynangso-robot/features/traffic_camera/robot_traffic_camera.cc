@@ -438,16 +438,23 @@ void RobotTrafficCamera::Run() {
     unsigned failures = 0;
     while (active_.load() && jpeg != nullptr) {
         size_t jpeg_size = 0;
+        const TickType_t fetch_started_at = xTaskGetTickCount();
         if (FetchAndPresent(session, jpeg, kMaxJpegBytes, &jpeg_size)) {
             failures = 0;
+            const TickType_t period = pdMS_TO_TICKS(session.interval_seconds * 1000);
+            const TickType_t elapsed = xTaskGetTickCount() - fetch_started_at;
+            const TickType_t delay = elapsed < period ? period - elapsed : 0;
+            if (active_.load() && delay > 0)
+                ulTaskNotifyTake(pdTRUE, delay);
         } else if (++failures >= 3) {
             SetLastError("Không tải được ảnh camera sau 3 lần thử.");
             notify_backend_on_stop_.store(true);
             break;
+        } else if (active_.load()) {
+            // Failed snapshots retain a completion-based backoff to avoid hammering
+            // the endpoint while the device or camera source is unhealthy.
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1500));
         }
-        const TickType_t delay = pdMS_TO_TICKS(failures ? 1500 : session.interval_seconds * 1000);
-        if (active_.load())
-            ulTaskNotifyTake(pdTRUE, delay);
     }
     if (jpeg != nullptr)
         heap_caps_free(jpeg);

@@ -3,8 +3,9 @@
 > **Tình trạng hiện tại — 09/12/2026**
 > Backend MCP/WSS và phân tích ảnh một frame đã triển khai. OpenAI API hiện trả
 > 429 do tổ chức hết prepaid credit (đã xác nhận từ dashboard do chủ robot gửi).
-> Firmware được sửa để giữ camera trong lúc robot nghe/trả lời; cần build và thử
-> trên robot thật. Tổng quan tuyến A → B vẫn là kế hoạch.
+> Firmware giữ camera trong lúc robot nghe/trả lời và căn chu kỳ snapshot từ lúc
+> bắt đầu lấy ảnh để tránh cộng thêm trọn chu kỳ sau xử lý. Bản mới đã build;
+> còn cần flash và đo trên robot thật. Tổng quan tuyến A → B vẫn là kế hoạch.
 
 Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
 **ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong

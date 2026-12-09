@@ -1,9 +1,9 @@
 # 📷 Xem camera giao thông trên robot
 
 > **Trạng thái (09/12/2026):** Backend camera/MCP đã deploy; firmware 2.5.5 đã
-> build trước thay đổi giữ phiên thoại, nhưng chưa flash hoặc nghiệm thu trên robot
-> thật. Firmware đang được sửa để giữ ảnh camera khi robot nghe/trả lời; cần
-> build, flash và nghiệm thu thao tác này trên thiết bị. Phân tích ảnh do backend
+> build với thay đổi chu kỳ snapshot nhưng chưa flash hoặc đo trên robot thật.
+> Firmware giữ ảnh camera khi robot nghe/trả lời; cần nghiệm thu cả chu kỳ ảnh
+> trên thiết bị. Phân tích ảnh do backend
 > thực hiện khi được bật và tài khoản OpenAI API còn credit.
 
 Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
@@ -53,6 +53,10 @@ OpenAI API có credit.
 
 - **TFT:** chỉ hiện ảnh camera, không phủ tên/vị trí lên khung hình; ảnh được làm
   mới theo chu kỳ đã chọn.
+- **Chu kỳ:** mặc định MCP đã lưu áp dụng khi mở phiên camera mới; phiên đang mở
+  giữ thiết lập ban đầu. Firmware canh lần lấy ảnh kế tiếp theo thời điểm bắt đầu
+  lần trước, nên thời gian tải/giải mã không bị cộng thêm nguyên một chu kỳ nữa.
+  Nguồn camera và mạng vẫn có thể làm ảnh mới tới chậm hơn mức đã chọn.
 - **OLED phụ:** tên camera, tên đường/địa điểm, chu kỳ cập nhật và chất lượng ảnh
   trong 15 giây. Tên camera và địa điểm dài đều tự chạy ngang; nhịp cập nhật của
   phần này nhanh hơn để đọc đủ thông tin. Sau đó OLED trở về nội dung trước đó.

@@ -1,42 +1,39 @@
-# 🔮 Thẻ thần số học vui trên TFT
+# 🔢 Thần số học vui trên TFT
 
-Firmware nhận kết quả tính từ backend qua Device Bridge và trình bày thành một
-thẻ toàn màn hình ngắn. Việc tính ngày sinh nằm ở backend; robot không lưu dữ
-liệu cá nhân và không tự đưa ra dự đoán.
+Robot nhận diễn giải đã tính ở backend và hiển thị một thẻ toàn màn hình ngắn.
+Ngày sinh không đi qua Device Bridge và không được firmware lưu.
 
-## 👀 Nội dung trên màn hình
+## 👀 Nội dung và thời gian
 
-- **Số lớn:** con số chủ đạo; các số 11, 22 và 33 được giữ nguyên.
-- **Chủ đề hôm nay:** ngày cá nhân từ 1 đến 9 cùng một tiêu đề dễ đọc.
-- **Gợi ý nhẹ nhàng:** một hành động nhỏ, không phải lời khuyên chuyên môn.
-- **Màu gợi ý vui** và nhãn nói rõ đây là nội dung giải trí.
+- Số lớn: con số chủ đạo, giữ nguyên 11, 22 và 33.
+- Chủ đề ngày, diễn giải, gợi ý nhẹ và màu vui.
+- Thẻ giữ **30 giây**, kể cả khi robot đang nói/nghe; sau đó trở về giao diện
+  trước đó. Báo thức và các chế độ ưu tiên cao hơn vẫn có thể che thẻ.
+- Phần nội dung dài cuộn liên tục. Số vàng có bóng hồng; họa tiết và chữ dùng
+  LVGL cùng font tiếng Việt có sẵn.
 
-Thẻ hiện trong **30 giây**. Robot vẫn đọc kết quả trong lúc TFT giữ thẻ, kể cả
-khi hội thoại chuyển giữa nói và nghe. Các màn hình ưu tiên như báo thức vẫn
-có thể che thẻ. Khi hết giờ, TFT trở về giao diện hiện hành.
+## 🔌 Giao thức tương thích
 
-Số chủ đạo có màu vàng và bóng hồng trên nền chòm sao. Phần diễn giải xuống
-dòng theo chiều rộng màn hình và cuộn lên xuống liên tục nếu nội dung vượt
-chiều cao. Khi thẻ đóng, chuyển động cuộn dừng. Họa tiết được vẽ trực tiếp
-bằng LVGL, dùng chung font tiếng Việt hiện có.
+Backend gọi MCP dùng chung `cultural_reading(reading_type="numerology", ...)` rồi
+gửi event WSS/Device Bridge `numerology.reading`. Firmware chuyển event vào model
+`CulturalReading` để dùng chung view với phong thủy.
 
-## 🔌 Giao thức
-
-Robot nhận lệnh WSS `numerology.reading` với các trường giới hạn kích thước:
-
-| Trường | Nội dung |
+| Trường nhận | Nội dung và giới hạn |
 | --- | --- |
 | `life_path` | 1–9, 11, 22 hoặc 33. |
-| `personal_day` | Số từ 1–9. |
-| `headline`, `profile`, `suggestion` | Nội dung UTF-8 ngắn đã kiểm tra độ dài và ký tự điều khiển. |
-| `lucky_color`, `disclaimer` | Nhãn ngắn cho thẻ. |
+| `personal_day` | Số 1–9. |
+| `headline`, `profile`, `suggestion` | UTF-8 ngắn; tối đa lần lượt 64/96/160 byte. |
+| `lucky_color`, `disclaimer` | UTF-8 ngắn; tối đa 32/64 byte. |
 
-Ngày sinh không thuộc payload firmware. Lệnh chỉ được trình chiếu khi giao diện
-cơ sở đang ở trạng thái có thể hiển thị; khi timer hết hạn, robot áp dụng lại
-mode giao diện hiện hành.
+Robot tạo tiêu đề và nhãn ngày cá nhân cục bộ. Nội dung được giới hạn byte và
+từ chối ký tự điều khiển trước khi hiển thị.
 
-## 🧭 Phạm vi V1
+## ✅ Nghiệm thu
 
-V1 hỗ trợ con số chủ đạo và diễn giải theo ngày. Trình bày Tarot/tử vi chung,
-lưu hồ sơ ngày sinh, xem nhiều ngày hoặc tùy chỉnh nội dung là các ý tưởng riêng
-chưa được bật.
+Chủ robot xác nhận ở lượt gần nhất rằng trải nghiệm thần số học và các chức năng
+liên quan chạy ổn. Mốc đó là xác nhận thực tế do chủ robot báo lại. Firmware dùng
+chung với phong thủy đã build cho ESP32-S3; phần phong thủy vẫn cần flash và thử
+trên robot thật.
+
+Xem [bộ đọc hiểu văn hóa](../cultural-readings/README.md) để biết cách MCP chọn
+nhánh và [phong thủy Bát Trạch](../feng-shui/README.md) để biết payload mới.

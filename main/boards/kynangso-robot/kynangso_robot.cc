@@ -564,6 +564,8 @@ public:
                                       std::strcmp(type->valuestring, "calendar.lunar.events") == 0;
         const bool numerology_command = cJSON_IsString(type) && type->valuestring &&
                                         std::strcmp(type->valuestring, "numerology.reading") == 0;
+        const bool feng_shui_command = cJSON_IsString(type) && type->valuestring &&
+                                       std::strcmp(type->valuestring, "feng_shui.reading") == 0;
         if (tv_command) {
             cJSON_Delete(root);
             return tv_controller_ &&
@@ -576,21 +578,14 @@ public:
         }
         if (!cJSON_IsObject(root) ||
             (!sd_command && !tv_command && !camera_command && !display_command && !wheel_command &&
-             !calendar_command && !numerology_command)) {
+             !calendar_command && !numerology_command && !feng_shui_command)) {
             cJSON_Delete(root);
             return reject("unsupported board command");
         }
         const std::string command(type->valuestring);
         cJSON* response = cJSON_CreateObject();
         bool accepted = false;
-        if (command == "numerology.reading") {
-            const cJSON* life_path_json = cJSON_GetObjectItemCaseSensitive(root, "life_path");
-            const cJSON* personal_day_json = cJSON_GetObjectItemCaseSensitive(root, "personal_day");
-            const cJSON* headline_json = cJSON_GetObjectItemCaseSensitive(root, "headline");
-            const cJSON* profile_json = cJSON_GetObjectItemCaseSensitive(root, "profile");
-            const cJSON* suggestion_json = cJSON_GetObjectItemCaseSensitive(root, "suggestion");
-            const cJSON* color_json = cJSON_GetObjectItemCaseSensitive(root, "lucky_color");
-            const cJSON* disclaimer_json = cJSON_GetObjectItemCaseSensitive(root, "disclaimer");
+        if (numerology_command || feng_shui_command) {
             const auto is_integer = [](const cJSON* value) {
                 return cJSON_IsNumber(value) && value->valuedouble == value->valueint;
             };
@@ -603,34 +598,74 @@ public:
                     value->valuestring, value->valuestring + std::strlen(value->valuestring),
                     [](unsigned char character) { return character < 0x20 || character == 0x7f; });
             };
-            kynangso::NumerologyReading reading;
-            reading.life_path = is_integer(life_path_json) ? life_path_json->valueint : 0;
-            reading.personal_day = is_integer(personal_day_json) ? personal_day_json->valueint : 0;
-            const bool supported_life_path = (reading.life_path >= 1 && reading.life_path <= 9) ||
-                                             reading.life_path == 11 || reading.life_path == 22 ||
-                                             reading.life_path == 33;
-            const bool valid =
-                supported_life_path && reading.personal_day >= 1 && reading.personal_day <= 9 &&
-                is_bounded_text(headline_json, 64) && is_bounded_text(profile_json, 96) &&
-                is_bounded_text(suggestion_json, 160) && is_bounded_text(color_json, 32) &&
-                is_bounded_text(disclaimer_json, 64) && controller_;
-            if (!valid) {
-                cJSON_Delete(response);
-                cJSON_Delete(root);
-                return reject("numerology.reading contains invalid or oversized fields");
+            kynangso::CulturalReading reading;
+            if (numerology_command) {
+                const cJSON* life_path_json = cJSON_GetObjectItemCaseSensitive(root, "life_path");
+                const cJSON* personal_day_json =
+                    cJSON_GetObjectItemCaseSensitive(root, "personal_day");
+                const cJSON* headline_json = cJSON_GetObjectItemCaseSensitive(root, "headline");
+                const cJSON* profile_json = cJSON_GetObjectItemCaseSensitive(root, "profile");
+                const cJSON* suggestion_json = cJSON_GetObjectItemCaseSensitive(root, "suggestion");
+                const cJSON* color_json = cJSON_GetObjectItemCaseSensitive(root, "lucky_color");
+                const cJSON* disclaimer_json = cJSON_GetObjectItemCaseSensitive(root, "disclaimer");
+                reading.primary_number = is_integer(life_path_json) ? life_path_json->valueint : 0;
+                const int personal_day =
+                    is_integer(personal_day_json) ? personal_day_json->valueint : 0;
+                const bool supported_number =
+                    (reading.primary_number >= 1 && reading.primary_number <= 9) ||
+                    reading.primary_number == 11 || reading.primary_number == 22 ||
+                    reading.primary_number == 33;
+                const bool valid =
+                    supported_number && personal_day >= 1 && personal_day <= 9 &&
+                    is_bounded_text(headline_json, 64) && is_bounded_text(profile_json, 96) &&
+                    is_bounded_text(suggestion_json, 160) && is_bounded_text(color_json, 32) &&
+                    is_bounded_text(disclaimer_json, 64) && controller_;
+                if (!valid) {
+                    cJSON_Delete(response);
+                    cJSON_Delete(root);
+                    return reject("numerology.reading contains invalid or oversized fields");
+                }
+                reading.title = "THẦN SỐ HỌC VUI";
+                reading.profile = profile_json->valuestring;
+                reading.section_title = "CHỦ ĐỀ HÔM NAY · " + std::to_string(personal_day);
+                reading.headline = headline_json->valuestring;
+                reading.suggestion = suggestion_json->valuestring;
+                reading.accent = std::string("MÀU GỢI Ý VUI · ") + color_json->valuestring;
+                reading.disclaimer = disclaimer_json->valuestring;
+                cJSON_AddNumberToObject(response, "life_path", reading.primary_number);
+                cJSON_AddNumberToObject(response, "personal_day", personal_day);
+            } else {
+                const cJSON* kua_json = cJSON_GetObjectItemCaseSensitive(root, "kua");
+                const cJSON* profile_json = cJSON_GetObjectItemCaseSensitive(root, "profile");
+                const cJSON* section_json = cJSON_GetObjectItemCaseSensitive(root, "section_title");
+                const cJSON* headline_json = cJSON_GetObjectItemCaseSensitive(root, "headline");
+                const cJSON* suggestion_json = cJSON_GetObjectItemCaseSensitive(root, "suggestion");
+                const cJSON* accent_json = cJSON_GetObjectItemCaseSensitive(root, "accent");
+                const cJSON* disclaimer_json = cJSON_GetObjectItemCaseSensitive(root, "disclaimer");
+                reading.primary_number = is_integer(kua_json) ? kua_json->valueint : 0;
+                const bool valid =
+                    reading.primary_number >= 1 && reading.primary_number <= 9 &&
+                    reading.primary_number != 5 && is_bounded_text(profile_json, 96) &&
+                    is_bounded_text(section_json, 48) && is_bounded_text(headline_json, 80) &&
+                    is_bounded_text(suggestion_json, 160) && is_bounded_text(accent_json, 32) &&
+                    is_bounded_text(disclaimer_json, 64) && controller_;
+                if (!valid) {
+                    cJSON_Delete(response);
+                    cJSON_Delete(root);
+                    return reject("feng_shui.reading contains invalid or oversized fields");
+                }
+                reading.title = "PHONG THỦY BÁT TRẠCH";
+                reading.profile = profile_json->valuestring;
+                reading.section_title = section_json->valuestring;
+                reading.headline = headline_json->valuestring;
+                reading.suggestion = suggestion_json->valuestring;
+                reading.accent = accent_json->valuestring;
+                reading.disclaimer = disclaimer_json->valuestring;
+                cJSON_AddNumberToObject(response, "kua", reading.primary_number);
             }
-            reading.headline = headline_json->valuestring;
-            reading.profile = profile_json->valuestring;
-            reading.suggestion = suggestion_json->valuestring;
-            reading.lucky_color = color_json->valuestring;
-            reading.disclaimer = disclaimer_json->valuestring;
-            const int displayed_life_path = reading.life_path;
-            const int displayed_personal_day = reading.personal_day;
-            controller_->ShowNumerologyReading(std::move(reading));
+            controller_->ShowCulturalReading(std::move(reading));
             cJSON_AddStringToObject(response, "status", "queued");
-            cJSON_AddNumberToObject(response, "life_path", displayed_life_path);
-            cJSON_AddNumberToObject(response, "personal_day", displayed_personal_day);
-            cJSON_AddNumberToObject(response, "duration_ms", 12000);
+            cJSON_AddNumberToObject(response, "duration_ms", 30000);
             accepted = true;
         } else if (command == "calendar.lunar.events") {
             const cJSON* day_json = cJSON_GetObjectItemCaseSensitive(root, "day");

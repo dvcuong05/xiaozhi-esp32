@@ -3,13 +3,14 @@
 #include <string>
 
 namespace kynangso {
-struct NumerologyReading {
-    int life_path = 0;
-    int personal_day = 0;
-    std::string headline;
+struct CulturalReading {
+    int primary_number = 0;
+    std::string title;
     std::string profile;
+    std::string section_title;
+    std::string headline;
     std::string suggestion;
-    std::string lucky_color;
+    std::string accent;
     std::string disclaimer;
 };
 }  // namespace kynangso

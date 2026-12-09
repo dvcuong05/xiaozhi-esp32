@@ -1,4 +1,4 @@
-#include "display/tft/robot_numerology_view.h"
+#include "display/tft/robot_cultural_reading_view.h"
 
 #include <algorithm>
 
@@ -91,7 +91,7 @@ void ScrollDetails(void* object, int32_t y) {
 
 }  // namespace
 
-RobotNumerologyView::RobotNumerologyView(int width, int height, const lv_font_t* font) {
+RobotCulturalReadingView::RobotCulturalReadingView(int width, int height, const lv_font_t* font) {
     root_ = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(root_);
     // Keep the backdrop opaque all the way to the panel edges.
@@ -115,16 +115,16 @@ RobotNumerologyView::RobotNumerologyView(int width, int height, const lv_font_t*
     lv_obj_remove_flag(frame, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(frame, LV_OBJ_FLAG_CLICKABLE);
 
-    auto* title = CreateLabel(root_, "THẦN SỐ HỌC VUI", 0xF3D387, &robot_time_font_14);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 8);
+    title_ = CreateLabel(root_, "", 0xF3D387, &robot_time_font_14);
+    lv_obj_align(title_, LV_ALIGN_TOP_MID, 0, 8);
     for (auto*& shadow : number_shadows_) {
         shadow = CreateLabel(root_, "", 0xDE4D96, &robot_info_bold_48);
     }
     lv_obj_align(number_shadows_[0], LV_ALIGN_TOP_MID, 2, 29);
     lv_obj_align(number_shadows_[1], LV_ALIGN_TOP_MID, 2, 31);
     lv_obj_align(number_shadows_[2], LV_ALIGN_TOP_MID, 4, 31);
-    life_path_ = CreateLabel(root_, "", 0xFFCB4B, &robot_info_bold_48);
-    lv_obj_align(life_path_, LV_ALIGN_TOP_MID, 0, 27);
+    primary_number_ = CreateLabel(root_, "", 0xFFCB4B, &robot_info_bold_48);
+    lv_obj_align(primary_number_, LV_ALIGN_TOP_MID, 0, 27);
 
     constexpr int details_top = 94;
     details_ = lv_obj_create(root_);
@@ -139,37 +139,38 @@ RobotNumerologyView::RobotNumerologyView(int width, int height, const lv_font_t*
     lv_obj_remove_flag(details_, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
 
     profile_ = CreateLabel(details_, "", 0xE3B5FF, &text_font_);
-    personal_day_ = CreateLabel(details_, "", 0xF2C675, &text_font_);
+    section_title_ = CreateLabel(details_, "", 0xF2C675, &text_font_);
     headline_ = CreateLabel(details_, "", 0xFFF1E1, &text_font_);
     suggestion_ = CreateLabel(details_, "", 0xF0E4F8, &text_font_);
-    lucky_color_ = CreateLabel(details_, "", 0xF3D387, &text_font_);
+    accent_ = CreateLabel(details_, "", 0xF3D387, &text_font_);
     disclaimer_ = CreateLabel(details_, "", 0xD4BFD9, &text_font_);
     SetFont(font);
     SetVisible(false);
 }
 
-RobotNumerologyView::~RobotNumerologyView() {
+RobotCulturalReadingView::~RobotCulturalReadingView() {
     if (root_ != nullptr)
         lv_obj_delete(root_);
 }
 
-void RobotNumerologyView::Show(const NumerologyReading& reading) {
+void RobotCulturalReadingView::Show(const CulturalReading& reading) {
     lv_anim_delete(details_, ScrollDetails);
     lv_obj_scroll_to_y(details_, 0, LV_ANIM_OFF);
     for (auto* shadow : number_shadows_) {
-        lv_label_set_text_fmt(shadow, "%d", reading.life_path);
+        lv_label_set_text_fmt(shadow, "%d", reading.primary_number);
     }
-    lv_label_set_text_fmt(life_path_, "%d", reading.life_path);
+    lv_label_set_text_fmt(primary_number_, "%d", reading.primary_number);
+    lv_label_set_text(title_, reading.title.c_str());
     lv_label_set_text(profile_, reading.profile.c_str());
-    lv_label_set_text_fmt(personal_day_, "CHỦ ĐỀ HÔM NAY · %d", reading.personal_day);
+    lv_label_set_text(section_title_, reading.section_title.c_str());
     lv_label_set_text(headline_, reading.headline.c_str());
     lv_label_set_text(suggestion_, reading.suggestion.c_str());
-    lv_label_set_text_fmt(lucky_color_, "MÀU GỢI Ý VUI · %s", reading.lucky_color.c_str());
+    lv_label_set_text(accent_, reading.accent.c_str());
     lv_label_set_text(disclaimer_, reading.disclaimer.c_str());
     needs_scroll_layout_ = true;
 }
 
-void RobotNumerologyView::SetVisible(bool visible) {
+void RobotCulturalReadingView::SetVisible(bool visible) {
     if (!visible) {
         lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
         if (lv_anim_delete(details_, ScrollDetails))
@@ -206,11 +207,10 @@ void RobotNumerologyView::SetVisible(bool visible) {
     lv_anim_start(&scroll);
 }
 
-void RobotNumerologyView::SetFont(const lv_font_t* font) {
+void RobotCulturalReadingView::SetFont(const lv_font_t* font) {
     text_font_ = robot_time_font_14;
     text_font_.fallback = font;
-    for (auto* label :
-         {profile_, personal_day_, headline_, suggestion_, lucky_color_, disclaimer_}) {
+    for (auto* label : {profile_, section_title_, headline_, suggestion_, accent_, disclaimer_}) {
         lv_obj_set_style_text_font(label, &text_font_, 0);
         lv_obj_refresh_self_size(label);
     }

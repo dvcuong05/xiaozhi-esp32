@@ -2,25 +2,25 @@
 #define KYNANGSO_ROBOT_DISPLAY_H_
 
 #include <functional>
-#include "features/bluetooth/bluetooth_service.h"
 #include "core/robot_settings.h"
-#include "features/lottery/lottery_draw.h"
-#include "features/market/market_bulletin.h"
-#include "features/motion/exploration_cue.h"
-#include "features/time/robot_time_service.h"
 #include "display/lcd_display.h"
+#include "display/tft/robot_cultural_reading_view.h"
 #include "display/tft/robot_eyes.h"
 #include "display/tft/robot_info_shuttle_view.h"
-#include "display/tft/robot_lunar_calendar_view.h"
-#include "display/tft/robot_numerology_view.h"
 #include "display/tft/robot_lottery_draw_view.h"
-#include "display/tft/robot_name_wheel_view.h"
+#include "display/tft/robot_lunar_calendar_view.h"
 #include "display/tft/robot_market_bulletin_view.h"
+#include "display/tft/robot_name_wheel_view.h"
 #include "display/tft/robot_screen_layout.h"
 #include "display/tft/robot_spectrum.h"
 #include "display/tft/robot_time_view.h"
+#include "features/bluetooth/bluetooth_service.h"
+#include "features/lottery/lottery_draw.h"
+#include "features/market/market_bulletin.h"
 #include "features/media/robot_music_session.h"
+#include "features/motion/exploration_cue.h"
 #include "features/payment/robot_qr_code.h"
+#include "features/time/robot_time_service.h"
 
 #include <array>
 #include <atomic>
@@ -37,7 +37,8 @@ public:
     ~KyNangSoRobotDisplay() override;
 
     void SetupUI() override;
-    void ShowBluetooth(const kynangso::BluetoothStatus& status, size_t selected, const std::string& message);
+    void ShowBluetooth(const kynangso::BluetoothStatus& status, size_t selected,
+                       const std::string& message);
     void HideBluetooth();
     bool IsBluetoothVisible();
     void SetTimeView(const kynangso::TimeView& view);
@@ -103,7 +104,7 @@ public:
                                  const kynangso::VietnameseLunarDate& lunar,
                                  const kynangso::LunarCalendarEvents& events = {},
                                  size_t event_count = 0, bool events_loaded = false);
-    void ShowNumerologyReading(const kynangso::NumerologyReading& reading);
+    void ShowCulturalReading(const kynangso::CulturalReading& reading);
 
 protected:
     void OnThemeTextFontChanged(const lv_font_t* text_font) override;
@@ -118,7 +119,7 @@ private:
         MarketBulletin,
         LotteryDraw,
         LunarCalendar,
-        NumerologyReading,
+        CulturalReading,
         AudioVisualizer,
         NameWheel,
         SdImage,
@@ -161,9 +162,9 @@ private:
     lv_timer_t* lunar_calendar_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotLunarCalendarView> lunar_calendar_view_;
     bool lunar_calendar_active_ = false;
-    lv_timer_t* numerology_timer_ = nullptr;
-    std::unique_ptr<kynangso::RobotNumerologyView> numerology_view_;
-    bool numerology_active_ = false;
+    lv_timer_t* cultural_reading_timer_ = nullptr;
+    std::unique_ptr<kynangso::RobotCulturalReadingView> cultural_reading_view_;
+    bool cultural_reading_active_ = false;
     lv_obj_t* audio_visualizer_ = nullptr;
     lv_obj_t* sd_image_overlay_ = nullptr;
     lv_obj_t* sd_image_view_ = nullptr;
@@ -256,7 +257,7 @@ private:
     static void OnBootConsoleTimer(lv_timer_t* timer);
     static void OnPaymentQrTimer(lv_timer_t* timer);
     static void OnLunarCalendarTimer(lv_timer_t* timer);
-    static void OnNumerologyTimer(lv_timer_t* timer);
+    static void OnCulturalReadingTimer(lv_timer_t* timer);
     static void OnMarketBulletinTimer(lv_timer_t* timer);
     static void OnSdImageTimer(lv_timer_t* timer);
     static void OnInfoShuttleTimer(lv_timer_t* timer);
@@ -269,7 +270,7 @@ private:
     void ApplyUiMode();
     void HidePaymentQr();
     void HideLunarCalendar();
-    void HideNumerologyReading();
+    void HideCulturalReading();
     void AppendBootConsoleLine(const char* text);
     void HideLegacyEmoji();
     void RenderBootConsole();

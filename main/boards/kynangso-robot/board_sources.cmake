@@ -15,7 +15,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_eyes.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_info_shuttle_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_lunar_calendar_view.cc"
-    "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_numerology_view.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_cultural_reading_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_lottery_draw_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_market_bulletin_view.cc"
     "${CMAKE_CURRENT_LIST_DIR}/display/tft/robot_name_wheel_view.cc"

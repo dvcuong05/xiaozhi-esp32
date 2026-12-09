@@ -92,9 +92,9 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
         lv_timer_delete(lunar_calendar_timer_);
         lunar_calendar_timer_ = nullptr;
     }
-    if (numerology_timer_ != nullptr) {
-        lv_timer_delete(numerology_timer_);
-        numerology_timer_ = nullptr;
+    if (cultural_reading_timer_ != nullptr) {
+        lv_timer_delete(cultural_reading_timer_);
+        cultural_reading_timer_ = nullptr;
     }
     if (market_bulletin_timer_ != nullptr) {
         lv_timer_delete(market_bulletin_timer_);
@@ -103,7 +103,7 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     market_bulletin_view_.reset();
     lottery_draw_view_.reset();
     lunar_calendar_view_.reset();
-    numerology_view_.reset();
+    cultural_reading_view_.reset();
     if (sd_image_timer_ != nullptr) {
         lv_timer_delete(sd_image_timer_);
         sd_image_timer_ = nullptr;
@@ -389,7 +389,7 @@ void KyNangSoRobotDisplay::SetupUI() {
         width_, height_, text_font, [this]() { NameWheelFinished(); });
     lunar_calendar_view_ = std::make_unique<kynangso::RobotLunarCalendarView>(
         width_, height_, text_font);
-    numerology_view_ = std::make_unique<kynangso::RobotNumerologyView>(width_, height_, text_font);
+    cultural_reading_view_ = std::make_unique<kynangso::RobotCulturalReadingView>(width_, height_, text_font);
     market_bulletin_view_ = std::make_unique<kynangso::RobotMarketBulletinView>(width_, height_,
                                                                                 text_font);
     market_bulletin_timer_ = lv_timer_create(OnMarketBulletinTimer, 7000, this);
@@ -445,8 +445,8 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
         return UiMode::MarketBulletin;
     if (base_mode == UiMode::NormalFace && lunar_calendar_active_)
         return UiMode::LunarCalendar;
-    if (market_can_use_base_screen && numerology_active_)
-        return UiMode::NumerologyReading;
+    if (market_can_use_base_screen && cultural_reading_active_)
+        return UiMode::CulturalReading;
     if (CanPresentDailyBriefing(base_mode) && daily_briefing_rendered_stage_ != 0)
         return UiMode::InfoShuttle;
     if (base_mode == UiMode::NormalFace && info_shuttle_active_)
@@ -457,7 +457,7 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
 bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
     return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
            base_mode == UiMode::NormalFace && !market_bulletin_active_ && !lottery_draw_active_ &&
-           !lunar_calendar_active_ && !numerology_active_ && !conversation_active_ &&
+           !lunar_calendar_active_ && !cultural_reading_active_ && !conversation_active_ &&
            face_preview_timer_ == nullptr && !exploring_.load() && info_shuttle_view_ != nullptr &&
            screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
            (notification_label_ == nullptr ||
@@ -527,8 +527,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
     set_visible(audio_visualizer_, mode == UiMode::AudioVisualizer);
     if (lunar_calendar_view_ != nullptr)
         lunar_calendar_view_->SetVisible(mode == UiMode::LunarCalendar);
-    if (numerology_view_ != nullptr)
-        numerology_view_->SetVisible(mode == UiMode::NumerologyReading);
+    if (cultural_reading_view_ != nullptr)
+        cultural_reading_view_->SetVisible(mode == UiMode::CulturalReading);
     if (market_bulletin_view_ != nullptr)
         market_bulletin_view_->SetVisible(mode == UiMode::MarketBulletin);
     if (lottery_draw_view_ != nullptr)
@@ -786,7 +786,7 @@ void KyNangSoRobotDisplay::ShowLunarCalendarResult(
         GetBaseUiMode() != UiMode::NormalFace)
         return;
 
-    HideNumerologyReading();
+    HideCulturalReading();
     if (lunar_calendar_timer_ != nullptr) {
         lv_timer_delete(lunar_calendar_timer_);
         lunar_calendar_timer_ = nullptr;
@@ -804,9 +804,9 @@ void KyNangSoRobotDisplay::ShowLunarCalendarResult(
     lv_timer_set_repeat_count(lunar_calendar_timer_, 1);
 }
 
-void KyNangSoRobotDisplay::ShowNumerologyReading(const kynangso::NumerologyReading& reading) {
+void KyNangSoRobotDisplay::ShowCulturalReading(const kynangso::CulturalReading& reading) {
     DisplayLockGuard lock(this);
-    if (!lock || !setup_ui_called_ || numerology_view_ == nullptr ||
+    if (!lock || !setup_ui_called_ || cultural_reading_view_ == nullptr ||
         market_bulletin_active_ || lottery_draw_active_ || daily_briefing_stage_ != 0)
         return;
 
@@ -815,15 +815,15 @@ void KyNangSoRobotDisplay::ShowNumerologyReading(const kynangso::NumerologyReadi
         return;
 
     HideLunarCalendar();
-    HideNumerologyReading();
-    numerology_timer_ = lv_timer_create(OnNumerologyTimer, 30000, this);
-    if (numerology_timer_ == nullptr) {
+    HideCulturalReading();
+    cultural_reading_timer_ = lv_timer_create(OnCulturalReadingTimer, 30000, this);
+    if (cultural_reading_timer_ == nullptr) {
         ApplyUiMode();
         return;
     }
-    lv_timer_set_repeat_count(numerology_timer_, 1);
-    numerology_view_->Show(reading);
-    numerology_active_ = true;
+    lv_timer_set_repeat_count(cultural_reading_timer_, 1);
+    cultural_reading_view_->Show(reading);
+    cultural_reading_active_ = true;
     ApplyUiMode();
 }
 
@@ -895,20 +895,20 @@ void KyNangSoRobotDisplay::HideLunarCalendar() {
     }
 }
 
-void KyNangSoRobotDisplay::HideNumerologyReading() {
-    numerology_active_ = false;
-    if (numerology_timer_ != nullptr) {
-        lv_timer_delete(numerology_timer_);
-        numerology_timer_ = nullptr;
+void KyNangSoRobotDisplay::HideCulturalReading() {
+    cultural_reading_active_ = false;
+    if (cultural_reading_timer_ != nullptr) {
+        lv_timer_delete(cultural_reading_timer_);
+        cultural_reading_timer_ = nullptr;
     }
 }
 
-void KyNangSoRobotDisplay::OnNumerologyTimer(lv_timer_t* timer) {
+void KyNangSoRobotDisplay::OnCulturalReadingTimer(lv_timer_t* timer) {
     auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
-    if (display == nullptr || display->numerology_timer_ != timer)
+    if (display == nullptr || display->cultural_reading_timer_ != timer)
         return;
-    display->numerology_timer_ = nullptr;
-    display->numerology_active_ = false;
+    display->cultural_reading_timer_ = nullptr;
+    display->cultural_reading_active_ = false;
     if (display->info_shuttle_timer_ != nullptr && display->info_shuttle_timer_paused_) {
         lv_timer_set_period(display->info_shuttle_timer_,
                             display->info_shuttle_config_.interval_seconds * 1000);
@@ -1878,8 +1878,8 @@ void KyNangSoRobotDisplay::OnThemeTextFontChanged(const lv_font_t* text_font) {
         info_shuttle_view_->SetFont(text_font);
     if (lunar_calendar_view_ != nullptr)
         lunar_calendar_view_->SetFont(text_font);
-    if (numerology_view_ != nullptr)
-        numerology_view_->SetFont(text_font);
+    if (cultural_reading_view_ != nullptr)
+        cultural_reading_view_->SetFont(text_font);
     if (name_wheel_view_ != nullptr)
         name_wheel_view_->SetFont(text_font);
     if (lottery_draw_view_ != nullptr)

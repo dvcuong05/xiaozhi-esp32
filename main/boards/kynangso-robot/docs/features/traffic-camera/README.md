@@ -1,10 +1,10 @@
 # 📷 Xem camera giao thông trên robot
 
-> **Trạng thái (09/12/2026):** Backend `be8a65f51d71` đã deploy và báo healthy.
-> Firmware 2.5.5 đã build thành công, nhưng chưa flash hoặc nghiệm thu trên robot
-> thật. Việc mở lại camera và chạy chữ OLED đã được sửa trong mã; cần kiểm tra
-> chạm đôi, đổi camera liên tiếp và chất lượng hiển thị trên thiết bị. Backend và
-> firmware hiện chưa có MCP phân tích mật độ giao thông từ ảnh.
+> **Trạng thái (09/12/2026):** Backend camera/MCP đã deploy; firmware 2.5.5 đã
+> build trước thay đổi giữ phiên thoại, nhưng chưa flash hoặc nghiệm thu trên robot
+> thật. Firmware đang được sửa để giữ ảnh camera khi robot nghe/trả lời; cần
+> build, flash và nghiệm thu thao tác này trên thiết bị. Phân tích ảnh do backend
+> thực hiện khi được bật và tài khoản OpenAI API còn credit.
 
 Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
 và đọc thông tin camera trên OLED phụ. Đây là luồng **ảnh tĩnh JPEG làm mới theo
@@ -43,10 +43,11 @@ chọn và cuộn danh sách theo camera đang chọn; chỉ số `k/N` giúp bi
 Nếu hết giờ hoặc kết quả chưa đúng, hãy hỏi lại bằng tên đường, giao lộ hoặc
 phường/xã cụ thể hơn.
 
-Hiện tại robot hiển thị ảnh camera nhưng **chưa có MCP phân tích mật độ giao
-thông từ ảnh**. Sau khi chọn, robot dừng lời đọc danh sách và chuyển sang ảnh;
-phần nhận định “thông thoáng/đông/ùn ứ” sẽ được nối sau khi backend có API phân
-tích được duyệt và triển khai.
+Sau khi chọn, robot dừng lời đọc danh sách và chuyển sang ảnh. Khi hỏi về mật độ,
+MCP phân tích một ảnh mới ở backend; ảnh camera vẫn được giữ trên TFT trong lúc
+robot nghe câu hỏi và đọc kết quả. Đây là ước lượng từ một ảnh tĩnh, không phải
+video hay kết luận cho cả tuyến đường. Phân tích cần backend được bật và tài khoản
+OpenAI API có credit.
 
 ## 🖥️ Robot hiển thị gì?
 
@@ -97,9 +98,10 @@ Các MCP dùng cho luồng này:
 | `traffic_camera_status` | Kiểm tra phiên camera hiện tại. |
 | `traffic_camera_stop` | Dừng tải ảnh và đóng phiên. |
 
-Chạm đôi khi đang xem, gọi wakeword, yêu cầu dừng qua MCP, mở Live TV hoặc mở
-media khác sẽ kết thúc phiên camera để nhường TFT. Có thể yêu cầu mở camera mới
-ngay sau khi dừng: firmware xếp phiên mới chờ tác vụ tải ảnh cũ dọn xong, backend
+Chạm đôi, yêu cầu dừng qua MCP, mở Live TV hoặc mở media khác sẽ kết thúc phiên
+camera để nhường TFT. Gọi wakeword và trao đổi thoại không tự dừng camera; nhờ vậy
+bạn có thể hỏi về ảnh đang xem và robot vẫn giữ hình trên màn hình. Có thể yêu cầu
+mở camera mới ngay sau khi dừng: firmware xếp phiên mới chờ tác vụ tải ảnh cũ dọn xong, backend
 thay capability cũ bằng session mới; lệnh dừng cũ chỉ tác động đúng session ID cũ.
 Nếu WSS bị ngắt, ảnh tải lỗi lặp lại hoặc phiên hết hạn, robot cũng dọn ảnh và
 quay về giao diện robot.
@@ -124,7 +126,8 @@ robot thật**. Khi nghiệm thu, kiểm tra lần lượt:
 1. Tìm đúng camera bằng địa chỉ, tên đường, giao lộ và phường/xã.
 2. Mở được kết quả đơn; chọn đúng kết quả trong danh sách nhiều camera.
 3. Xác nhận ảnh/TFT, tên/vị trí, chu kỳ ảnh và OLED tự phục hồi sau 15 giây.
-4. Dừng bằng chạm đôi, wakeword, MCP; xác nhận Live TV/media tiếp quản được TFT.
+4. Xác nhận wakeword/trao đổi thoại giữ ảnh và session; dừng bằng chạm đôi hoặc
+   MCP, rồi xác nhận Live TV/media tiếp quản được TFT.
 5. Thử Wi-Fi/WSS ngắt, ảnh lỗi và phiên hết hạn; robot phải dọn phiên an toàn.
 
 Build thành công xác nhận mã nguồn biên dịch được, không thay thế thử nghiệm trên

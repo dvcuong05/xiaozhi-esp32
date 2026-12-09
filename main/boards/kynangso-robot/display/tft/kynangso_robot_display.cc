@@ -1306,7 +1306,6 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
     }
 
     bool music = false;
-    std::function<void()> stop_camera_callback;
     {
         DisplayLockGuard lock(this);
         if (!lock) {
@@ -1319,15 +1318,6 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
                    std::strcmp(status, Lang::Strings::ERROR) == 0) {
             conversation_active_ = false;
-        }
-        if (std::strcmp(status, Lang::Strings::LISTENING) == 0 && traffic_camera_active_) {
-            traffic_camera_active_ = false;
-            live_tv_active_ = false;
-            live_tv_title_text_.clear();
-            if (live_tv_image_view_ != nullptr)
-                lv_image_set_src(live_tv_image_view_, nullptr);
-            live_tv_frame_.reset();
-            stop_camera_callback = traffic_camera_interrupted_callback_;
         }
         if (screen_layout_ != nullptr && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
             // Status changes dismiss only the transient hint. Speaking text
@@ -1347,8 +1337,6 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
         if (speaking_callback_)
             speaking_callback_(std::strcmp(status, Lang::Strings::SPEAKING) == 0 && !music);
     }
-    if (stop_camera_callback)
-        stop_camera_callback();
     // The wire-level state remains speaking for tenclass music. Only the
     // presentation changes; do not break the transport's TTS lifecycle.
     SpiLcdDisplay::SetStatus(music ? "Music" : status);

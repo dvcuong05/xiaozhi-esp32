@@ -1,9 +1,10 @@
 # 🚦 Camera giao thông — nghiệm thu và kế hoạch mở rộng
 
-> **Tình trạng hiện tại**
-> Backend MCP/WSS `c17d4616df87` đã deploy và health đã xác nhận. Firmware mới
-> cho `kynangso-robot` đã build; chưa flash hoặc nghiệm thu trên robot thật.
-> Phân tích ảnh và tổng quan tuyến đường vẫn là kế hoạch.
+> **Tình trạng hiện tại — 09/12/2026**
+> Backend MCP/WSS và phân tích ảnh một frame đã triển khai. OpenAI API hiện trả
+> 429 do tổ chức hết prepaid credit (đã xác nhận từ dashboard do chủ robot gửi).
+> Firmware được sửa để giữ camera trong lúc robot nghe/trả lời; cần build và thử
+> trên robot thật. Tổng quan tuyến A → B vẫn là kế hoạch.
 
 Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
 **ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong
@@ -17,7 +18,8 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 | Backend cấp ảnh | ✅ Đã deploy | Cấp phiên ảnh HTTPS có giới hạn và tự hết hạn. |
 | Firmware TFT/OLED | ✅ Đã build | TFT hiện JPEG; OLED hiện metadata rồi tự phục hồi. |
 | Nghiệm thu thiết bị | ⏳ Còn chờ | Cần flash và kiểm tra cảm ứng, WSS, ảnh, PSRAM, handoff. |
-| Phân tích ảnh và tuyến A → B | 🗺️ Lên kế hoạch | Chạy tại backend; không đưa mô hình vào ESP32. |
+| Phân tích ảnh một camera | ✅ Backend đã tích hợp | Chỉ gọi theo yêu cầu; cần credit API để nhận kết quả. Firmware giữ ảnh trong hội thoại. |
+| Tổng hợp tuyến A → B | 🗺️ Lên kế hoạch | Chạy tại backend; không đưa mô hình vào ESP32. |
 
 ## ✅ Checklist nghiệm thu trên robot
 
@@ -40,7 +42,7 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 - [ ] HTTP 200 với JPEG hợp lệ được hiển thị kể cả khi response không có
       `Content-Type`; status, độ dài và dữ liệu JPEG sai vẫn bị loại.
 - [ ] OLED hiện tên/vị trí/chu kỳ/chất lượng, chạy ngang tên đường dài; trở về nội dung trước sau 15 giây.
-- [ ] Chạm đôi, wakeword, MCP stop và chuyển sang Live TV/media đều dừng camera.
+- [ ] Chạm đôi, MCP stop và chuyển sang Live TV/media dừng camera; wakeword/thoại giữ ảnh để hỏi về camera đang mở.
 - [ ] WSS mất kết nối, backend restart, token hết hạn hoặc ảnh lỗi đều dọn phiên.
 - [ ] Không để camera worker xóa nội dung do Live TV, hội thoại hoặc lớp ưu tiên cao.
 

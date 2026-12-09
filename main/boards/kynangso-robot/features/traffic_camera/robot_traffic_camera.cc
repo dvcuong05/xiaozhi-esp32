@@ -6,14 +6,15 @@
 #include "display/oled/secondary_display.h"
 #include "display/tft/kynangso_robot_display.h"
 
-#include <cJSON.h>
 #include <esp_crt_bundle.h>
 #include <esp_heap_caps.h>
 #include <esp_http_client.h>
 #include <esp_log.h>
 #include <esp_timer.h>
+#include <cJSON.h>
 #include <freertos/idf_additions.h>
 
+#include <inttypes.h>
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -26,7 +27,7 @@ constexpr size_t kMaxJpegBytes = 120 * 1024;
 constexpr size_t kHttpReadBytes = 2048;
 constexpr uint32_t kHttpTimeoutMs = 8000;
 constexpr uint32_t kMaxChoices = 10;
-constexpr int64_t kSelectionDefaultUs = 7000000;
+constexpr int kSelectionDefaultSeconds = 30;
 constexpr char kSnapshotPrefix[] = "https://robot.kynangso.com/traffic-camera/sessions/";
 constexpr char kSnapshotSuffix[] = "/snapshot.jpg";
 
@@ -161,8 +162,9 @@ bool RobotTrafficCamera::HandleCommand(const std::string& payload, std::string* 
                     selected_choice_ = 0;
                     selection_active_ = true;
                 }
-                int seconds = cJSON_IsNumber(timeout) ? timeout->valueint : 7;
-                seconds = std::clamp(seconds, 5, 7);
+                int seconds =
+                    cJSON_IsNumber(timeout) ? timeout->valueint : kSelectionDefaultSeconds;
+                seconds = std::clamp(seconds, 5, kSelectionDefaultSeconds);
                 esp_timer_stop(selection_timer_);
                 esp_timer_start_once(selection_timer_, static_cast<int64_t>(seconds) * 1000000);
                 std::vector<std::pair<std::string, std::string>> rows;
@@ -176,8 +178,8 @@ bool RobotTrafficCamera::HandleCommand(const std::string& payload, std::string* 
                 });
                 accepted = true;
             } else if (error) {
-                *error = valid ? "Robot đang bận hiển thị nội dung khác." :
-                                 "Danh sách camera không hợp lệ.";
+                *error = valid ? "Robot đang bận hiển thị nội dung khác."
+                               : "Danh sách camera không hợp lệ.";
             }
         } else if (error) {
             *error = "Lệnh chọn camera thiếu dữ liệu hoặc vượt giới hạn.";
@@ -228,16 +230,16 @@ bool RobotTrafficCamera::HandleCommand(const std::string& payload, std::string* 
                         task_.store(task);
                         const std::string display_title = title_ + " · " + location_;
                         const std::string location = location_;
-                        const std::string oled_status =
-                            std::to_string(interval_seconds_) + "s | " +
-                            (quality_high_ ? "HD" : "Tiêu chuẩn");
+                        const std::string oled_status = std::to_string(interval_seconds_) + "s | " +
+                                                        (quality_high_ ? "HD" : "Tiêu chuẩn");
                         const std::string camera_name = title_;
-                        application_.Schedule([this, display_title, camera_name, location,
-                                               oled_status]() {
-                            display_.SetTrafficCameraActive(true, display_title);
-                            secondary_.ShowInfo(camera_name.c_str(), location.c_str(),
-                                                oled_status.c_str(), "Ảnh đang hiện trên TFT", 15000);
-                        });
+                        application_.Schedule(
+                            [this, display_title, camera_name, location, oled_status]() {
+                                display_.SetTrafficCameraActive(true, display_title);
+                                secondary_.ShowInfo(camera_name.c_str(), location.c_str(),
+                                                    oled_status.c_str(), "Ảnh đang hiện trên TFT",
+                                                    15000, 6);
+                            });
                         xTaskNotifyGive(task);
                         accepted = true;
                     }
@@ -458,34 +460,78 @@ bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t*
     esp_http_client_set_header(client, "Accept", "image/jpeg");
     esp_err_t error = esp_http_client_open(client, 0);
     int64_t content_length = -1;
+    bool chunked_response = false;
+    int response_status = 0;
+    char response_content_type[32] = "(missing)";
     if (error == ESP_OK) {
         content_length = esp_http_client_fetch_headers(client);
-        const int status = esp_http_client_get_status_code(client);
+        response_status = esp_http_client_get_status_code(client);
+        chunked_response = esp_http_client_is_chunked_response(client);
         char* content_type = nullptr;
         const esp_err_t content_type_error =
             esp_http_client_get_header(client, "Content-Type", &content_type);
-        if (status != 200 || content_length < 4 || content_length > static_cast<int64_t>(capacity) ||
-            content_type_error != ESP_OK || content_type == nullptr ||
-            std::strncmp(content_type, "image/jpeg", 10) != 0) {
+        if (content_type_error == ESP_OK && content_type != nullptr) {
+            std::snprintf(response_content_type, sizeof(response_content_type), "%s", content_type);
+        }
+        const bool valid_length =
+            chunked_response
+                ? content_length >= 0 && content_length <= static_cast<int64_t>(capacity)
+                : content_length >= 4 && content_length <= static_cast<int64_t>(capacity);
+        if (response_status != 200 || !valid_length || content_type_error != ESP_OK ||
+            content_type == nullptr || std::strncmp(content_type, "image/jpeg", 10) != 0) {
+            ESP_LOGW(TAG,
+                     "Camera HTTP response rejected: status=%d length=%" PRId64
+                     " chunked=%d content_type=%s",
+                     response_status, content_length, chunked_response, response_content_type);
             error = ESP_FAIL;
         }
+    } else {
+        ESP_LOGW(TAG, "Camera HTTP open failed: %s", esp_err_to_name(error));
     }
     size_t received = 0;
-    while (error == ESP_OK && active_.load() && received < static_cast<size_t>(content_length)) {
-        const size_t remaining = static_cast<size_t>(content_length) - received;
-        const int count = esp_http_client_read(
-            client, reinterpret_cast<char*>(jpeg + received),
-            static_cast<int>(std::min(remaining, kHttpReadBytes)));
+    while (error == ESP_OK && active_.load()) {
+        if (chunked_response) {
+            if (esp_http_client_is_complete_data_received(client))
+                break;
+        } else if (received >= static_cast<size_t>(content_length)) {
+            break;
+        }
+        if (received >= capacity) {
+            ESP_LOGW(TAG, "Camera JPEG exceeds the %u-byte firmware limit",
+                     static_cast<unsigned>(capacity));
+            error = ESP_ERR_INVALID_SIZE;
+            break;
+        }
+        const size_t remaining = capacity - received;
+        const int count =
+            esp_http_client_read(client, reinterpret_cast<char*>(jpeg + received),
+                                 static_cast<int>(std::min(remaining, kHttpReadBytes)));
         if (count <= 0) {
+            ESP_LOGW(TAG,
+                     "Camera HTTP body read failed: count=%d received=%u length=%" PRId64
+                     " chunked=%d",
+                     count, static_cast<unsigned>(received), content_length, chunked_response);
             error = ESP_FAIL;
             break;
         }
         received += static_cast<size_t>(count);
     }
+    if (error == ESP_OK && !chunked_response && received != static_cast<size_t>(content_length)) {
+        ESP_LOGW(TAG, "Camera HTTP body was incomplete: received=%u expected=%" PRId64,
+                 static_cast<unsigned>(received), content_length);
+        error = ESP_FAIL;
+    }
     esp_http_client_close(client);
     esp_http_client_cleanup(client);
-    if (error != ESP_OK || !active_.load() || !IsBoundedJpeg(jpeg, received)) {
-        ESP_LOGW(TAG, "Camera snapshot download or JPEG validation failed");
+    if (error != ESP_OK || !active_.load())
+        return false;
+    if (!IsBoundedJpeg(jpeg, received)) {
+        const unsigned first = received > 0 ? jpeg[0] : 0;
+        const unsigned second = received > 1 ? jpeg[1] : 0;
+        const unsigned penultimate = received > 1 ? jpeg[received - 2] : 0;
+        const unsigned last = received > 0 ? jpeg[received - 1] : 0;
+        ESP_LOGW(TAG, "Camera JPEG validation failed: bytes=%u start=%02x%02x end=%02x%02x",
+                 static_cast<unsigned>(received), first, second, penultimate, last);
         return false;
     }
 

@@ -586,13 +586,13 @@ bool OledDisplayController::RenderBoot(const char* title, const char* network_li
 }
 
 bool OledDisplayController::RenderInfo(const char* title, const char* value, const char* status,
-                                       const char* detail) {
+                                       const char* detail, int scroll_step) {
     if (framebuffer_ == nullptr || framebuffer_size_ == 0 || width_ <= 0 || height_ <= 0) {
         return false;
     }
 
     char normalized_title[48] = {};
-    char normalized_value[32] = {};
+    char normalized_value[160] = {};
     char normalized_status[48] = {};
     char normalized_detail[48] = {};
     NormalizeText(title, normalized_title, sizeof(normalized_title));
@@ -606,7 +606,7 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     DrawCenteredFontText(normalized_title, 0, font);
 
     if (height_ < 45) {
-        char summary[96] = {};
+        char summary[224] = {};
         std::snprintf(summary, sizeof(summary), "%s | %s", normalized_value, normalized_status);
         if (std::strcmp(last_info_scroll_text_, summary) != 0) {
             std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s", summary);
@@ -617,18 +617,26 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
         const int x = summary_width <= width_ ? (width_ - summary_width) / 2
                                               : width_ - info_scroll_offset_ % std::max(cycle, 1);
         DrawFontText(summary, x, height_ - kFontLineHeight, font);
-        info_scroll_offset_ += 2;
-    } else if (height_ < 60) {
-        for (int x = 2; x < width_ - 2; x += 2)
-            SetPixel(x, kFontLineHeight);
-        DrawCenteredFontText(normalized_value, 16, font);
-        DrawCenteredFontText(normalized_status, 32, font);
+        info_scroll_offset_ += std::clamp(scroll_step, 1, 12);
     } else {
+        if (std::strcmp(last_info_scroll_text_, normalized_value) != 0) {
+            std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s",
+                          normalized_value);
+            info_scroll_offset_ = 0;
+        }
+        const int value_width = FontTextWidth(normalized_value, font);
+        if (value_width <= width_) {
+            DrawCenteredFontText(normalized_value, 16, font);
+        } else {
+            const int cycle = value_width + width_;
+            const int x = width_ - info_scroll_offset_ % std::max(cycle, 1);
+            DrawFontText(normalized_value, x, 16, font);
+            info_scroll_offset_ += std::clamp(scroll_step, 1, 12);
+        }
         for (int x = 2; x < width_ - 2; x += 2)
             SetPixel(x, kFontLineHeight);
-        DrawCenteredFontText(normalized_value, 16, font);
         DrawCenteredFontText(normalized_status, 32, font);
-        if (normalized_detail[0] != '\0')
+        if (height_ >= 60 && normalized_detail[0] != '\0')
             DrawCenteredFontText(normalized_detail, 48, font);
     }
     return true;

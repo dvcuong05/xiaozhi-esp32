@@ -26,13 +26,14 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 - [ ] Tìm theo tên camera, địa chỉ, tên đường, giao lộ và phường/xã.
 - [ ] Một kết quả mở đúng camera ngay.
 - [ ] Nhiều kết quả hiện danh sách tối đa 10 mục; chạm đơn cuộn và chạm đôi chọn.
-- [ ] Nhấn giữ hoặc hết 7 giây hủy chọn, không để lại overlay.
+- [ ] Danh sách chờ tối đa 30 giây, giữ trên TFT khi robot đang thoại và ẩn mặt/chữ hội thoại.
+- [ ] Nhấn giữ hoặc hết 30 giây hủy chọn, không để lại overlay.
 - [ ] Kết quả rỗng, robot offline hoặc thiếu quyền được báo rõ; robot không bị treo.
 
 ### 🖼️ Hình ảnh và vòng đời
 
-- [ ] TFT hiện đúng camera, vị trí và ảnh được cập nhật theo chu kỳ đã phân giải.
-- [ ] OLED hiện tên/vị trí/chu kỳ/chất lượng; trở về nội dung trước sau 15 giây.
+- [ ] TFT hiện ảnh camera không phủ chữ; ảnh được cập nhật theo chu kỳ đã phân giải.
+- [ ] OLED hiện tên/vị trí/chu kỳ/chất lượng, chạy ngang tên đường dài; trở về nội dung trước sau 15 giây.
 - [ ] Chạm đôi, wakeword, MCP stop và chuyển sang Live TV/media đều dừng camera.
 - [ ] WSS mất kết nối, backend restart, token hết hạn hoặc ảnh lỗi đều dọn phiên.
 - [ ] Không để camera worker xóa nội dung do Live TV, hội thoại hoặc lớp ưu tiên cao.

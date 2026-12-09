@@ -191,6 +191,7 @@ private:
     std::array<lv_obj_t*, 5> traffic_camera_selection_rows_ = {};
     std::array<lv_obj_t*, 5> traffic_camera_selection_names_ = {};
     std::array<lv_obj_t*, 5> traffic_camera_selection_locations_ = {};
+    size_t traffic_camera_visible_rows_ = 4;
     std::vector<std::pair<std::string, std::string>> traffic_camera_choices_;
     size_t traffic_camera_selected_ = 0;
     bool traffic_camera_selection_active_ = false;

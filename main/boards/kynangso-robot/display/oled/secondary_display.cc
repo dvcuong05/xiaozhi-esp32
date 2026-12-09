@@ -219,7 +219,8 @@ bool SecondaryDisplay::RenderSecondOledLocked() {
             return false;
     } else if (info_display_active) {
         if (!oled_display_controller_.RenderInfo(oled_info_title_, oled_info_value_,
-                                                oled_info_status_, oled_info_detail_))
+                                                 oled_info_status_, oled_info_detail_,
+                                                 oled_info_scroll_step_))
             return false;
     } else if (!bluetooth_text_.empty()) {
         if (!oled_display_controller_.RenderBluetooth(bluetooth_text_.c_str(), bluetooth_phase_))
@@ -510,7 +511,7 @@ void SecondaryDisplay::ShowText(const std::string& text, int duration_ms, int sp
 }
 
 void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char* status,
-                                const char* detail, int duration_ms) {
+                                const char* detail, int duration_ms, int scroll_step) {
     if (!enabled_ || second_display_mutex_ == nullptr || duration_ms < 1000 ||
         duration_ms > 30000) {
         return;
@@ -520,6 +521,7 @@ void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char
     OledDisplayController::NormalizeText(value, oled_info_value_, sizeof(oled_info_value_));
     OledDisplayController::NormalizeText(status, oled_info_status_, sizeof(oled_info_status_));
     OledDisplayController::NormalizeText(detail, oled_info_detail_, sizeof(oled_info_detail_));
+    oled_info_scroll_step_ = std::clamp(scroll_step, 1, 12);
     oled_info_display_active_ = true;
     oled_info_display_until_us_ = esp_timer_get_time() + static_cast<int64_t>(duration_ms) * 1000;
     RenderSecondOledLocked();

@@ -19,29 +19,42 @@ Hãy nêu địa điểm càng cụ thể càng tốt:
 | “Tìm camera ở địa chỉ 28 Phạm Hồng Thái.” | So khớp địa chỉ và các bí danh trong danh mục. |
 
 Backend trả tối đa 10 kết quả phù hợp. Một kết quả sẽ được mở ngay; nếu có nhiều
-kết quả, robot cho bạn chọn trên TFT trong **7 giây**.
+kết quả, danh sách chọn được giữ trên TFT tối đa **30 giây** để bạn kịp xem và
+điều hướng. Robot vẫn phát lời thoại; TFT giữ danh sách thay vì hiện mặt và chữ
+hội thoại trong lúc chờ.
 
 ## 👆 Chọn camera trên TFT
 
-Danh sách hiển thị tối đa 5 dòng mỗi trang. Chạm đơn chuyển qua các lựa chọn;
-danh sách tự cuộn khi cần.
+Trên màn hình 240 px, danh sách hiển thị 4 camera cùng lúc với tên và địa điểm
+được dành đủ chiều cao. Màn hình lớn có thể hiện thêm dòng. Chạm đơn chuyển lựa
+chọn và cuộn danh sách theo camera đang chọn; chỉ số `k/N` giúp biết vị trí.
 
 | Thao tác | Kết quả |
 | --- | --- |
-| Chạm một lần | Chuyển tới camera kế tiếp. |
+| Chạm một lần | Chuyển tới camera kế tiếp và cuộn danh sách. |
 | Chạm đôi | Mở camera đang được chọn. |
 | Nhấn giữ | Hủy việc chọn. |
-| Không thao tác trong 7 giây | Hủy danh sách và chờ yêu cầu mới. |
+| Không thao tác trong 30 giây | Hủy danh sách và chờ yêu cầu mới. |
 
 Nếu hết giờ hoặc kết quả chưa đúng, hãy hỏi lại bằng tên đường, giao lộ hoặc
 phường/xã cụ thể hơn.
 
 ## 🖥️ Robot hiển thị gì?
 
-- **TFT:** ảnh camera và tên/vị trí camera; ảnh được làm mới theo chu kỳ đã chọn.
-- **OLED phụ:** tên địa điểm, chu kỳ cập nhật và chất lượng ảnh trong 15 giây,
-  sau đó OLED trở về nội dung đang hiển thị trước đó.
+- **TFT:** chỉ hiện ảnh camera, không phủ tên/vị trí lên khung hình; ảnh được làm
+  mới theo chu kỳ đã chọn.
+- **OLED phụ:** tên camera, tên đường/địa điểm, chu kỳ cập nhật và chất lượng ảnh
+  trong 15 giây. Tên đường dài tự chạy ngang nhanh hơn; sau đó OLED trở về nội
+  dung đang hiển thị trước đó.
 - **Âm thanh:** không phát âm thanh từ camera.
+
+### 🛠️ Nếu TFT đen hoặc chưa có ảnh
+
+Firmware ghi riêng nguyên nhân tải ảnh: HTTP status, `Content-Length`, kiểu
+truyền chunked, `Content-Type`, lỗi đọc body hoặc byte đầu/cuối JPEG. Hãy lấy log
+ngay sau khi mở camera; `Camera HTTP response rejected` thường cho biết backend/
+proxy trả mã hoặc kiểu nội dung nào, còn `Camera JPEG validation failed` cho biết
+ảnh đã tải về nhưng không đúng JPEG mà firmware hỗ trợ.
 
 ### Luồng từ câu hỏi đến ảnh
 

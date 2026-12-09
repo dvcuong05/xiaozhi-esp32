@@ -319,11 +319,26 @@ void KyNangSoRobotDisplay::SetupUI() {
     lv_obj_set_pos(traffic_camera_selection_count_, width_ - 52, 2);
     lv_obj_set_size(traffic_camera_selection_count_, 37, 20);
 
+    constexpr int kSelectionListTop = 26;
+    constexpr int kSelectionHintReserve = 27;
+    constexpr int kSelectionRowGap = 3;
+    const int selection_list_height =
+        std::max(0, height_ - kSelectionListTop - kSelectionHintReserve);
+    traffic_camera_visible_rows_ = std::clamp<size_t>(
+        static_cast<size_t>((selection_list_height + kSelectionRowGap) / (40 + kSelectionRowGap)),
+        1, traffic_camera_selection_rows_.size());
+    const int selection_row_height =
+        std::max(24, (selection_list_height -
+                      static_cast<int>(traffic_camera_visible_rows_ - 1) * kSelectionRowGap) /
+                         static_cast<int>(traffic_camera_visible_rows_));
+    const int selection_name_height = selection_row_height / 2;
     for (size_t index = 0; index < traffic_camera_selection_rows_.size(); ++index) {
         auto* row = lv_obj_create(traffic_camera_selection_overlay_);
         traffic_camera_selection_rows_[index] = row;
-        lv_obj_set_size(row, width_ - 14, 31);
-        lv_obj_set_pos(row, 0, 25 + static_cast<int>(index) * 33);
+        lv_obj_set_size(row, width_ - 14, selection_row_height);
+        lv_obj_set_pos(row, 0,
+                       kSelectionListTop +
+                           static_cast<int>(index) * (selection_row_height + kSelectionRowGap));
         lv_obj_set_style_radius(row, 5, 0);
         lv_obj_set_style_border_width(row, 1, 0);
         lv_obj_set_style_border_color(row, lv_color_hex(0x263B57), 0);
@@ -336,14 +351,14 @@ void KyNangSoRobotDisplay::SetupUI() {
         lv_obj_set_style_text_font(name, text_font, 0);
         lv_obj_set_style_text_color(name, lv_color_hex(0xF4F7FF), 0);
         lv_obj_set_pos(name, 2, 0);
-        lv_obj_set_size(name, width_ - 28, 16);
+        lv_obj_set_size(name, width_ - 28, selection_name_height);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
         auto* location = lv_label_create(row);
         traffic_camera_selection_locations_[index] = location;
         lv_obj_set_style_text_font(location, text_font, 0);
         lv_obj_set_style_text_color(location, lv_color_hex(0x9CB1CC), 0);
-        lv_obj_set_pos(location, 2, 15);
-        lv_obj_set_size(location, width_ - 28, 14);
+        lv_obj_set_pos(location, 2, selection_name_height - 1);
+        lv_obj_set_size(location, width_ - 28, selection_row_height - selection_name_height);
         lv_label_set_long_mode(location, LV_LABEL_LONG_DOT);
         lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
     }
@@ -352,7 +367,7 @@ void KyNangSoRobotDisplay::SetupUI() {
     lv_obj_set_style_text_font(traffic_camera_selection_hint_, text_font, 0);
     lv_obj_set_style_text_color(traffic_camera_selection_hint_, lv_color_hex(0x36D6C3), 0);
     lv_obj_set_style_text_align(traffic_camera_selection_hint_, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text(traffic_camera_selection_hint_, "Chạm: kế  ·  đôi: chọn  ·  giữ: hủy");
+    lv_label_set_text(traffic_camera_selection_hint_, "Chạm: cuộn  ·  đôi: chọn  ·  giữ: hủy");
     lv_obj_set_pos(traffic_camera_selection_hint_, 3, height_ - 24);
     lv_obj_set_size(traffic_camera_selection_hint_, width_ - 14, 18);
     lv_label_set_long_mode(traffic_camera_selection_hint_, LV_LABEL_LONG_DOT);
@@ -520,7 +535,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
     if (info_shuttle_view_ != nullptr)
         info_shuttle_view_->SetVisible(mode == UiMode::InfoShuttle);
     HideLegacyEmoji();
-    if (ota_overlay_ && !lv_obj_has_flag(ota_overlay_, LV_OBJ_FLAG_HIDDEN)) lv_obj_move_foreground(ota_overlay_);
+    if (ota_overlay_ && !lv_obj_has_flag(ota_overlay_, LV_OBJ_FLAG_HIDDEN))
+        lv_obj_move_foreground(ota_overlay_);
 }
 
 void KyNangSoRobotDisplay::SetLiveTvActive(bool active, const std::string& title) {
@@ -537,11 +553,13 @@ void KyNangSoRobotDisplay::SetLiveTvActive(bool active, const std::string& title
         lv_image_set_src(live_tv_image_view_, nullptr);
         live_tv_title_text_ = title;
         lv_label_set_text(live_tv_title_, title.c_str());
+        lv_obj_remove_flag(live_tv_title_, LV_OBJ_FLAG_HIDDEN);
     } else {
         live_tv_title_text_.clear();
         lv_image_set_src(live_tv_image_view_, nullptr);
         live_tv_frame_.reset();
         lv_label_set_text(live_tv_title_, "");
+        lv_obj_add_flag(live_tv_title_, LV_OBJ_FLAG_HIDDEN);
     }
     ApplyUiMode();
 }
@@ -560,11 +578,13 @@ void KyNangSoRobotDisplay::SetTrafficCameraActive(bool active, const std::string
         lv_image_set_src(live_tv_image_view_, nullptr);
         live_tv_title_text_ = title;
         lv_label_set_text(live_tv_title_, title.c_str());
+        lv_obj_add_flag(live_tv_title_, LV_OBJ_FLAG_HIDDEN);
     } else {
         live_tv_title_text_.clear();
         lv_image_set_src(live_tv_image_view_, nullptr);
         live_tv_frame_.reset();
         lv_label_set_text(live_tv_title_, "");
+        lv_obj_add_flag(live_tv_title_, LV_OBJ_FLAG_HIDDEN);
     }
     ApplyUiMode();
 }
@@ -623,7 +643,7 @@ void KyNangSoRobotDisplay::RenderTrafficCameraSelection() {
     if (traffic_camera_choices_.empty() || traffic_camera_selection_title_ == nullptr)
         return;
     const size_t count = traffic_camera_choices_.size();
-    const size_t visible = std::min(traffic_camera_selection_rows_.size(), count);
+    const size_t visible = std::min(traffic_camera_visible_rows_, count);
     size_t first = traffic_camera_selected_ >= visible ? traffic_camera_selected_ - visible + 1 : 0;
     first = std::min(first, count - visible);
     lv_label_set_text_fmt(traffic_camera_selection_count_, "%u/%u",
@@ -638,9 +658,8 @@ void KyNangSoRobotDisplay::RenderTrafficCameraSelection() {
         }
         lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_bg_color(row,
-                                  item_index == traffic_camera_selected_
-                                      ? lv_color_hex(0x164C5B)
-                                      : lv_color_hex(0x101F33),
+                                  item_index == traffic_camera_selected_ ? lv_color_hex(0x164C5B)
+                                                                         : lv_color_hex(0x101F33),
                                   0);
         lv_obj_set_style_border_color(row,
                                       item_index == traffic_camera_selected_

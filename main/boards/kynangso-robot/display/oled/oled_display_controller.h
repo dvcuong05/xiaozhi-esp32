@@ -34,7 +34,8 @@ public:
 
     bool RenderBluetooth(const char* text, int phase);
     bool RenderBoot(const char* title, const char* network_line);
-    bool RenderInfo(const char* title, const char* value, const char* status, const char* detail);
+    bool RenderInfo(const char* title, const char* value, const char* status, const char* detail,
+                    int scroll_step = 2);
     bool RenderSafetyAlert(const char* reason, const char* detail, bool warning_visible);
     bool Render(const OledDisplaySettings& settings, const char* status_line_1,
                 const char* status_line_2, time_t now, int wifi_rssi = 0);
@@ -54,7 +55,7 @@ private:
     int info_scroll_offset_ = 0;
     OledDisplayMode last_mode_ = OledDisplayMode::Clock;
     char last_text_[sizeof(OledDisplaySettings::text)] = {};
-    char last_info_scroll_text_[96] = {};
+    char last_info_scroll_text_[224] = {};
 
     void Clear();
     void SetPixel(int x, int y);

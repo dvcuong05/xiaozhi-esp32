@@ -36,6 +36,17 @@ public:
     void StopFromDisplay();
 
 private:
+    struct Session {
+        std::string title;
+        std::string location;
+        std::string session_id;
+        std::string camera_id;
+        std::string snapshot_url;
+        std::string snapshot_token;
+        uint32_t interval_seconds = 15;
+        bool quality_high = false;
+    };
+
     struct Choice {
         std::string id;
         std::string name;
@@ -45,7 +56,9 @@ private:
     static void TaskEntry(void* context);
     static void SelectionTimeout(void* context);
     void Run();
-    bool FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t* jpeg_size);
+    bool FetchAndPresent(const Session& session, uint8_t* jpeg, size_t capacity,
+                         size_t* jpeg_size);
+    void ShowSession(const Session& session);
     bool PresentSelection(const std::vector<Choice>& choices, size_t selected);
     void ClearSelection();
     bool ReportSelection(const std::string& selection_id, const std::string& camera_id,
@@ -57,19 +70,14 @@ private:
     KyNangSoRobotDisplay& display_;
     SecondaryDisplay& secondary_;
     mutable std::mutex mutex_;
-    std::string title_;
-    std::string location_;
-    std::string session_id_;
-    std::string camera_id_;
-    std::string snapshot_url_;
-    std::string snapshot_token_;
+    Session session_;
+    Session pending_session_;
     std::string last_error_;
     std::vector<Choice> choices_;
     std::string selection_id_;
     size_t selected_choice_ = 0;
-    uint32_t interval_seconds_ = 15;
-    bool quality_high_ = false;
     bool selection_active_ = false;
+    bool pending_session_valid_ = false;
     std::atomic<bool> active_{false};
     std::atomic<bool> notify_backend_on_stop_{false};
     std::atomic<TaskHandle_t> task_{nullptr};

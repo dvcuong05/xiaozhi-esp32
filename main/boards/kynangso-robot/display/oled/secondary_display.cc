@@ -451,7 +451,7 @@ void SecondaryDisplay::TimeDisplayTask(void* pvParameters) {
             if (robot->oled_safety_alert_active_) {
                 delay_ms = 250;
             } else if (temporary_info_active) {
-                delay_ms = 1000;
+                delay_ms = std::clamp(robot->oled_info_scroll_interval_ms_, 60, 1000);
             } else if (!robot->bluetooth_text_.empty()) {
                 delay_ms = 100;
             } else if (temporary_text_active ||
@@ -511,7 +511,8 @@ void SecondaryDisplay::ShowText(const std::string& text, int duration_ms, int sp
 }
 
 void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char* status,
-                                const char* detail, int duration_ms, int scroll_step) {
+                                const char* detail, int duration_ms, int scroll_step,
+                                int scroll_interval_ms) {
     if (!enabled_ || second_display_mutex_ == nullptr || duration_ms < 1000 ||
         duration_ms > 30000) {
         return;
@@ -522,6 +523,7 @@ void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char
     OledDisplayController::NormalizeText(status, oled_info_status_, sizeof(oled_info_status_));
     OledDisplayController::NormalizeText(detail, oled_info_detail_, sizeof(oled_info_detail_));
     oled_info_scroll_step_ = std::clamp(scroll_step, 1, 12);
+    oled_info_scroll_interval_ms_ = std::clamp(scroll_interval_ms, 60, 1000);
     oled_info_display_active_ = true;
     oled_info_display_until_us_ = esp_timer_get_time() + static_cast<int64_t>(duration_ms) * 1000;
     RenderSecondOledLocked();

@@ -198,52 +198,61 @@ bool RobotTrafficCamera::HandleCommand(const std::string& payload, std::string* 
                                     interval->valueint >= 3 && interval->valueint <= 30;
         if (title && location_value && session && camera && url && token && valid_interval &&
             cJSON_IsBool(quality) && IsCameraSnapshotUrl(url, session)) {
-            if (!display_.CanStartTrafficCamera()) {
+            if (!display_.CanStartTrafficCamera() && !active_.load() && task_.load() == nullptr) {
                 if (error)
                     *error = "Robot đang hiển thị nội dung khác; hãy dừng nội dung đó trước.";
             } else {
-                std::lock_guard<std::mutex> lock(mutex_);
-                if (active_.load() || task_.load() != nullptr) {
-                    if (error)
-                        *error = "Một phiên camera đang chạy.";
-                } else {
-                    title_ = title;
-                    location_ = location_value;
-                    session_id_ = session;
-                    camera_id_ = camera;
-                    snapshot_url_ = url;
-                    snapshot_token_ = token;
-                    interval_seconds_ = interval->valueint;
-                    quality_high_ = cJSON_IsTrue(quality);
-                    last_error_.clear();
-                    notify_backend_on_stop_.store(false);
-                    active_.store(true);
-                    TaskHandle_t task = nullptr;
-                    const BaseType_t created = xTaskCreateWithCaps(
-                        &TaskEntry, "traffic_camera", 6144, this, 2, &task,
-                        MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-                    if (created != pdPASS) {
+                Session requested;
+                requested.title = title;
+                requested.location = location_value;
+                requested.session_id = session;
+                requested.camera_id = camera;
+                requested.snapshot_url = url;
+                requested.snapshot_token = token;
+                requested.interval_seconds = static_cast<uint32_t>(interval->valueint);
+                requested.quality_high = cJSON_IsTrue(quality);
+                bool queued = false;
+                bool started = false;
+                Session started_session;
+                TaskHandle_t task = nullptr;
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    task = task_.load();
+                    if (task != nullptr) {
+                        pending_session_ = std::move(requested);
+                        pending_session_valid_ = true;
                         active_.store(false);
-                        if (error)
-                            *error = "Không đủ bộ nhớ để mở camera.";
+                        notify_backend_on_stop_.store(true);
+                        queued = true;
                     } else {
-                        task_.store(task);
-                        const std::string display_title = title_ + " · " + location_;
-                        const std::string location = location_;
-                        const std::string oled_status = std::to_string(interval_seconds_) + "s | " +
-                                                        (quality_high_ ? "HD" : "Tiêu chuẩn");
-                        const std::string camera_name = title_;
-                        application_.Schedule(
-                            [this, display_title, camera_name, location, oled_status]() {
-                                display_.ClearTrafficCameraSelection();
-                                display_.SetTrafficCameraActive(true, display_title);
-                                secondary_.ShowInfo(camera_name.c_str(), location.c_str(),
-                                                    oled_status.c_str(), "Ảnh đang hiện trên TFT",
-                                                    15000, 6);
-                            });
-                        xTaskNotifyGive(task);
-                        accepted = true;
+                        session_ = std::move(requested);
+                        last_error_.clear();
+                        notify_backend_on_stop_.store(false);
+                        active_.store(true);
+                        const BaseType_t created =
+                            xTaskCreateWithCaps(&TaskEntry, "traffic_camera", 6144, this, 2, &task,
+                                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                        if (created != pdPASS) {
+                            active_.store(false);
+                            if (error)
+                                *error = "Không đủ bộ nhớ để mở camera.";
+                        } else {
+                            task_.store(task);
+                            started_session = session_;
+                            started = true;
+                        }
                     }
+                }
+                if (queued) {
+                    ESP_LOGI(TAG, "Camera switch queued until the previous session stops");
+                    if (task != nullptr)
+                        xTaskNotifyGive(task);
+                    application_.Schedule([this]() { display_.SetTrafficCameraActive(false, {}); });
+                    accepted = true;
+                } else if (started) {
+                    ShowSession(started_session);
+                    xTaskNotifyGive(task);
+                    accepted = true;
                 }
             }
         } else if (error) {
@@ -292,6 +301,10 @@ bool RobotTrafficCamera::HandleSelectionConfirm() {
     }
     esp_timer_stop(selection_timer_);
     application_.Schedule([this]() { display_.ClearTrafficCameraSelection(); });
+    application_.Schedule([this]() {
+        if (application_.GetDeviceState() == kDeviceStateSpeaking)
+            application_.AbortSpeaking(kAbortReasonNone);
+    });
     if (!ReportSelection(selection_id, camera_id, false))
         ESP_LOGW(TAG, "Could not report the selected camera before the picker expired");
     return true;
@@ -358,18 +371,23 @@ void RobotTrafficCamera::ClearSelection() {
 }
 
 void RobotTrafficCamera::Stop(bool notify_backend) {
-    const bool was_active = active_.exchange(false);
-    if (notify_backend)
-        notify_backend_on_stop_.store(true);
-    if (const auto task = task_.load(); task != nullptr)
-        xTaskNotifyGive(task);
+    bool was_active = false;
+    TaskHandle_t task = nullptr;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        was_active = active_.exchange(false);
+        pending_session_ = Session{};
+        pending_session_valid_ = false;
+        if (notify_backend)
+            notify_backend_on_stop_.store(true);
+        task = task_.load();
         if (selection_active_)
             ClearSelection();
         if (was_active)
             ESP_LOGI(TAG, "Camera stop requested locally");
     }
+    if (task != nullptr)
+        xTaskNotifyGive(task);
     if (was_active)
         application_.Schedule([this]() { display_.SetTrafficCameraActive(false, {}); });
 }
@@ -379,25 +397,40 @@ void RobotTrafficCamera::StopFromDisplay() { Stop(true); }
 void RobotTrafficCamera::TaskEntry(void* context) {
     auto* self = static_cast<RobotTrafficCamera*>(context);
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    self->Run();
-    self->task_.store(nullptr);
+    while (true) {
+        self->Run();
+        Session next_session;
+        bool has_next_session = false;
+        {
+            std::lock_guard<std::mutex> lock(self->mutex_);
+            if (self->pending_session_valid_) {
+                self->session_ = std::move(self->pending_session_);
+                self->pending_session_ = Session{};
+                self->pending_session_valid_ = false;
+                self->last_error_.clear();
+                self->notify_backend_on_stop_.store(false);
+                self->active_.store(true);
+                next_session = self->session_;
+                has_next_session = true;
+            } else {
+                self->task_.store(nullptr);
+            }
+        }
+        if (!has_next_session)
+            break;
+        self->ShowSession(next_session);
+    }
     vTaskDelete(nullptr);
 }
 
 void RobotTrafficCamera::Run() {
-    std::string url;
-    std::string token;
-    std::string session_id;
-    uint32_t interval = 15;
+    Session session;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        url = snapshot_url_;
-        token = snapshot_token_;
-        session_id = session_id_;
-        interval = interval_seconds_;
+        session = session_;
     }
-    auto* jpeg = static_cast<uint8_t*>(
-        heap_caps_malloc(kMaxJpegBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    auto* jpeg =
+        static_cast<uint8_t*>(heap_caps_malloc(kMaxJpegBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (jpeg == nullptr) {
         SetLastError("Không đủ PSRAM cho bộ đệm ảnh camera.");
     }
@@ -405,14 +438,14 @@ void RobotTrafficCamera::Run() {
     unsigned failures = 0;
     while (active_.load() && jpeg != nullptr) {
         size_t jpeg_size = 0;
-        if (FetchAndPresent(jpeg, kMaxJpegBytes, &jpeg_size)) {
+        if (FetchAndPresent(session, jpeg, kMaxJpegBytes, &jpeg_size)) {
             failures = 0;
         } else if (++failures >= 3) {
             SetLastError("Không tải được ảnh camera sau 3 lần thử.");
             notify_backend_on_stop_.store(true);
             break;
         }
-        const TickType_t delay = pdMS_TO_TICKS(failures ? 1500 : interval * 1000);
+        const TickType_t delay = pdMS_TO_TICKS(failures ? 1500 : session.interval_seconds * 1000);
         if (active_.load())
             ulTaskNotifyTake(pdTRUE, delay);
     }
@@ -420,11 +453,11 @@ void RobotTrafficCamera::Run() {
         heap_caps_free(jpeg);
     if (active_.exchange(false))
         application_.Schedule([this]() { display_.SetTrafficCameraActive(false, {}); });
-    if (notify_backend_on_stop_.exchange(false) && !session_id.empty()) {
+    if (notify_backend_on_stop_.exchange(false) && !session.session_id.empty()) {
         cJSON* request = cJSON_CreateObject();
         if (request != nullptr) {
             cJSON_AddStringToObject(request, "op", "traffic_camera.session.stop");
-            cJSON_AddStringToObject(request, "session_id", session_id.c_str());
+            cJSON_AddStringToObject(request, "session_id", session.session_id.c_str());
             char* encoded = cJSON_PrintUnformatted(request);
             cJSON_Delete(request);
             if (encoded != nullptr) {
@@ -436,18 +469,12 @@ void RobotTrafficCamera::Run() {
     }
 }
 
-bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t* jpeg_size) {
-    std::string url;
-    std::string token;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        url = snapshot_url_;
-        token = snapshot_token_;
-    }
+bool RobotTrafficCamera::FetchAndPresent(const Session& session, uint8_t* jpeg, size_t capacity,
+                                         size_t* jpeg_size) {
     if (jpeg == nullptr || jpeg_size == nullptr || capacity < kMaxJpegBytes)
         return false;
     esp_http_client_config_t config = {};
-    config.url = url.c_str();
+    config.url = session.snapshot_url.c_str();
     config.timeout_ms = kHttpTimeoutMs;
     config.buffer_size = kHttpReadBytes;
     config.buffer_size_tx = 512;
@@ -456,7 +483,7 @@ bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t*
     esp_http_client_handle_t client = esp_http_client_init(&config);
     if (client == nullptr)
         return false;
-    const std::string authorization = "Bearer " + token;
+    const std::string authorization = "Bearer " + session.snapshot_token;
     esp_http_client_set_header(client, "Authorization", authorization.c_str());
     esp_http_client_set_header(client, "Accept", "image/jpeg");
     esp_err_t error = esp_http_client_open(client, 0);
@@ -507,7 +534,8 @@ bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t*
         }
         received += static_cast<size_t>(count);
     }
-    if (error == ESP_OK && !chunked_response && received != static_cast<size_t>(content_length)) {
+    if (error == ESP_OK && active_.load() && !chunked_response &&
+        received != static_cast<size_t>(content_length)) {
         ESP_LOGW(TAG, "Camera HTTP body was incomplete: received=%u expected=%" PRId64,
                  static_cast<unsigned>(received), content_length);
         error = ESP_FAIL;
@@ -531,20 +559,35 @@ bool RobotTrafficCamera::FetchAndPresent(uint8_t* jpeg, size_t capacity, size_t*
     size_t width = 0;
     size_t height = 0;
     size_t stride = 0;
-    const esp_err_t decode = jpeg_to_image(jpeg, received, &pixels, &pixel_bytes,
-                                           &width, &height, &stride);
-    if (decode != ESP_OK || pixels == nullptr || width > 240 || height > 240 || pixel_bytes == 0) {
+    const esp_err_t decode =
+        jpeg_to_image(jpeg, received, &pixels, &pixel_bytes, &width, &height, &stride);
+    if (decode != ESP_OK || pixels == nullptr || width > 240 || height > 240 || pixel_bytes == 0 ||
+        !active_.load()) {
         if (pixels != nullptr)
             heap_caps_free(pixels);
         ESP_LOGW(TAG, "Camera snapshot JPEG decode failed");
         return false;
     }
     auto image = std::make_unique<LvglAllocatedImage>(pixels, pixel_bytes, width, height, stride,
-                                                       LV_COLOR_FORMAT_RGB565);
+                                                      LV_COLOR_FORMAT_RGB565);
     if (!display_.SetLiveTvFrame(std::move(image)))
         return false;
     *jpeg_size = received;
     return true;
+}
+
+void RobotTrafficCamera::ShowSession(const Session& session) {
+    const std::string display_title = session.title + " · " + session.location;
+    const std::string camera_name = session.title;
+    const std::string location = session.location;
+    const std::string oled_status = std::to_string(session.interval_seconds) + "s | " +
+                                    (session.quality_high ? "HD" : "Tiêu chuẩn");
+    application_.Schedule([this, display_title, camera_name, location, oled_status]() {
+        display_.ClearTrafficCameraSelection();
+        display_.SetTrafficCameraActive(true, display_title);
+        secondary_.ShowInfo(camera_name.c_str(), location.c_str(), oled_status.c_str(),
+                            "Ảnh đang hiện trên TFT", 15000, 6, 120);
+    });
 }
 
 void RobotTrafficCamera::SetLastError(const char* message) {
@@ -567,13 +610,13 @@ std::string RobotTrafficCamera::StatusJson() {
         std::lock_guard<std::mutex> lock(mutex_);
         active = active_.load();
         worker_running = task_.load() != nullptr;
-        camera_id = camera_id_;
-        session_id = session_id_;
-        title = title_;
-        location = location_;
+        camera_id = session_.camera_id;
+        session_id = session_.session_id;
+        title = session_.title;
+        location = session_.location;
         last_error = last_error_;
-        interval = interval_seconds_;
-        quality_high = quality_high_;
+        interval = session_.interval_seconds;
+        quality_high = session_.quality_high;
     }
     cJSON* value = cJSON_CreateObject();
     if (value == nullptr)
@@ -582,8 +625,8 @@ std::string RobotTrafficCamera::StatusJson() {
     cJSON_AddBoolToObject(value, "worker_running", worker_running);
     cJSON_AddBoolToObject(value, "visible", active && display_.IsLiveTvVisible());
     cJSON_AddBoolToObject(value, "audio_enabled", false);
-    cJSON_AddStringToObject(value, "state", active ? "playing" :
-                             (last_error.empty() ? "stopped" : "error"));
+    cJSON_AddStringToObject(value, "state",
+                            active ? "playing" : (last_error.empty() ? "stopped" : "error"));
     cJSON_AddStringToObject(value, "camera_id", camera_id.c_str());
     cJSON_AddStringToObject(value, "session_id", session_id.c_str());
     cJSON_AddStringToObject(value, "title", title.c_str());

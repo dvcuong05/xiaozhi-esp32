@@ -1,8 +1,10 @@
 # 📷 Xem camera giao thông trên robot
 
-> **Trạng thái:** Backend `c17d4616df87` đã deploy; firmware `kynangso-robot`
-> đã build thành công sau khi sửa kiểm tra JPEG. Cần flash và nghiệm thu trên
-> robot thật để xác nhận hình ảnh, cảm ứng và kết nối.
+> **Trạng thái (09/12/2026):** Backend `be8a65f51d71` đã deploy và báo healthy.
+> Firmware 2.5.5 đã build thành công, nhưng chưa flash hoặc nghiệm thu trên robot
+> thật. Việc mở lại camera và chạy chữ OLED đã được sửa trong mã; cần kiểm tra
+> chạm đôi, đổi camera liên tiếp và chất lượng hiển thị trên thiết bị. Backend và
+> firmware hiện chưa có MCP phân tích mật độ giao thông từ ảnh.
 
 Robot có thể tìm camera giao thông theo địa điểm, mở ảnh cập nhật định kỳ trên TFT
 và đọc thông tin camera trên OLED phụ. Đây là luồng **ảnh tĩnh JPEG làm mới theo
@@ -34,20 +36,25 @@ chọn và cuộn danh sách theo camera đang chọn; chỉ số `k/N` giúp bi
 | Thao tác | Kết quả |
 | --- | --- |
 | Chạm một lần | Chuyển tới camera kế tiếp và cuộn danh sách. |
-| Chạm đôi | Xác nhận lựa chọn; backend tự mở ảnh camera. |
+| Chạm đôi | Ngắt phần robot đang đọc danh sách, xác nhận lựa chọn và mở ảnh camera. |
 | Nhấn giữ | Hủy việc chọn. |
 | Không thao tác trong 30 giây | Hủy danh sách và chờ yêu cầu mới. |
 
 Nếu hết giờ hoặc kết quả chưa đúng, hãy hỏi lại bằng tên đường, giao lộ hoặc
 phường/xã cụ thể hơn.
 
+Hiện tại robot hiển thị ảnh camera nhưng **chưa có MCP phân tích mật độ giao
+thông từ ảnh**. Sau khi chọn, robot dừng lời đọc danh sách và chuyển sang ảnh;
+phần nhận định “thông thoáng/đông/ùn ứ” sẽ được nối sau khi backend có API phân
+tích được duyệt và triển khai.
+
 ## 🖥️ Robot hiển thị gì?
 
 - **TFT:** chỉ hiện ảnh camera, không phủ tên/vị trí lên khung hình; ảnh được làm
   mới theo chu kỳ đã chọn.
 - **OLED phụ:** tên camera, tên đường/địa điểm, chu kỳ cập nhật và chất lượng ảnh
-  trong 15 giây. Tên đường dài tự chạy ngang nhanh hơn; sau đó OLED trở về nội
-  dung đang hiển thị trước đó.
+  trong 15 giây. Tên camera và địa điểm dài đều tự chạy ngang; nhịp cập nhật của
+  phần này nhanh hơn để đọc đủ thông tin. Sau đó OLED trở về nội dung trước đó.
 - **Âm thanh:** không phát âm thanh từ camera.
 
 ### 🛠️ Nếu TFT đen hoặc chưa có ảnh
@@ -91,8 +98,11 @@ Các MCP dùng cho luồng này:
 | `traffic_camera_stop` | Dừng tải ảnh và đóng phiên. |
 
 Chạm đôi khi đang xem, gọi wakeword, yêu cầu dừng qua MCP, mở Live TV hoặc mở
-media khác sẽ kết thúc phiên camera để nhường TFT. Nếu WSS bị ngắt, ảnh tải lỗi
-lặp lại hoặc phiên hết hạn, robot cũng dọn ảnh và quay về giao diện robot.
+media khác sẽ kết thúc phiên camera để nhường TFT. Có thể yêu cầu mở camera mới
+ngay sau khi dừng: firmware xếp phiên mới chờ tác vụ tải ảnh cũ dọn xong, backend
+thay capability cũ bằng session mới; lệnh dừng cũ chỉ tác động đúng session ID cũ.
+Nếu WSS bị ngắt, ảnh tải lỗi lặp lại hoặc phiên hết hạn, robot cũng dọn ảnh và
+quay về giao diện robot.
 
 ## 🪶 Giới hạn tài nguyên và quyền riêng tư
 

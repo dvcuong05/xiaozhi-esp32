@@ -603,14 +603,27 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     Clear();
     const lv_font_t* font = &robot_oled_font_10;
     constexpr int kFontLineHeight = 15;
-    DrawCenteredFontText(normalized_title, 0, font);
+    const int title_width = FontTextWidth(normalized_title, font);
+    if (std::strcmp(last_info_title_scroll_text_, normalized_title) != 0) {
+        std::snprintf(last_info_title_scroll_text_, sizeof(last_info_title_scroll_text_), "%s",
+                      normalized_title);
+        info_title_scroll_offset_ = width_;
+    }
+    if (title_width <= width_) {
+        DrawCenteredFontText(normalized_title, 0, font);
+    } else {
+        const int cycle = title_width + width_;
+        const int x = width_ - info_title_scroll_offset_ % std::max(cycle, 1);
+        DrawFontText(normalized_title, x, 0, font);
+        info_title_scroll_offset_ += std::clamp(scroll_step, 1, 12);
+    }
 
     if (height_ < 45) {
         char summary[224] = {};
         std::snprintf(summary, sizeof(summary), "%s | %s", normalized_value, normalized_status);
         if (std::strcmp(last_info_scroll_text_, summary) != 0) {
             std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s", summary);
-            info_scroll_offset_ = 0;
+            info_scroll_offset_ = width_;
         }
         const int summary_width = FontTextWidth(summary, font);
         const int cycle = summary_width + width_;
@@ -622,7 +635,7 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
         if (std::strcmp(last_info_scroll_text_, normalized_value) != 0) {
             std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s",
                           normalized_value);
-            info_scroll_offset_ = 0;
+            info_scroll_offset_ = width_;
         }
         const int value_width = FontTextWidth(normalized_value, font);
         if (value_width <= width_) {

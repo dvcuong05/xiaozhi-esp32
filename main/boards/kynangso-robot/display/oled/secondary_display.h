@@ -37,7 +37,7 @@ public:
     void ShowIp(const std::string& address);
     void ShowText(const std::string& text, int duration_ms, int speed);
     void ShowInfo(const char* title, const char* value, const char* status, const char* detail,
-                  int duration_ms, int scroll_step = 2);
+                  int duration_ms, int scroll_step = 2, int scroll_interval_ms = 1000);
     void ShowSafetyAlert(const char* reason, const char* detail);
     void ClearSafetyAlert();
     void SetBluetoothStatus(const std::string& text, int phase);
@@ -79,6 +79,7 @@ private:
     char oled_info_status_[48] = {};
     char oled_info_detail_[48] = {};
     int oled_info_scroll_step_ = 2;
+    int oled_info_scroll_interval_ms_ = 1000;
     bool oled_safety_alert_active_ = false;
     char oled_safety_reason_[48] = {};
     char oled_safety_detail_[48] = {};

@@ -53,9 +53,11 @@ private:
     int rotation_ = 0;
     int marquee_offset_ = 0;
     int info_scroll_offset_ = 0;
+    int info_title_scroll_offset_ = 0;
     OledDisplayMode last_mode_ = OledDisplayMode::Clock;
     char last_text_[sizeof(OledDisplaySettings::text)] = {};
     char last_info_scroll_text_[224] = {};
+    char last_info_title_scroll_text_[48] = {};
 
     void Clear();
     void SetPixel(int x, int y);

@@ -16,8 +16,9 @@ khi hội thoại chuyển giữa nói và nghe. Các màn hình ưu tiên như 
 có thể che thẻ. Khi hết giờ, TFT trở về giao diện hiện hành.
 
 Số chủ đạo có màu vàng và bóng hồng trên nền chòm sao. Phần diễn giải xuống
-dòng theo chiều rộng màn hình và tự cuộn một lượt nếu nội dung vượt chiều cao.
-Họa tiết được vẽ trực tiếp bằng LVGL, dùng chung font tiếng Việt hiện có.
+dòng theo chiều rộng màn hình và cuộn lên xuống liên tục nếu nội dung vượt
+chiều cao. Khi thẻ đóng, chuyển động cuộn dừng. Họa tiết được vẽ trực tiếp
+bằng LVGL, dùng chung font tiếng Việt hiện có.
 
 ## 🔌 Giao thức
 

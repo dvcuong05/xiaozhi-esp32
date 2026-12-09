@@ -196,8 +196,13 @@ void RobotNumerologyView::SetVisible(bool visible) {
     lv_anim_set_var(&scroll, details_);
     lv_anim_set_exec_cb(&scroll, ScrollDetails);
     lv_anim_set_values(&scroll, start, start + remaining);
-    lv_anim_set_delay(&scroll, 3500);
-    lv_anim_set_duration(&scroll, std::clamp<int32_t>(remaining * 60, 2000, 15000));
+    const auto duration = static_cast<uint32_t>(std::clamp<int32_t>(remaining * 60, 2000, 15000));
+    lv_anim_set_delay(&scroll, 1500);
+    lv_anim_set_duration(&scroll, duration);
+    lv_anim_set_reverse_duration(&scroll, duration);
+    lv_anim_set_reverse_delay(&scroll, 0);
+    lv_anim_set_repeat_delay(&scroll, 0);
+    lv_anim_set_repeat_count(&scroll, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&scroll);
 }
 

@@ -5,6 +5,7 @@
 #include "features/bluetooth/bluetooth_service.h"
 #include "features/cultural_reading/cultural_reading.h"
 #include "features/face/face_theme_service.h"
+#include "features/football/football_bulletin.h"
 #include "features/lighting/robot_edison.h"
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
@@ -68,6 +69,7 @@ public:
     bool ConfigureOfflineDiagnostics(bool enabled);
     bool ShowNews(std::string headline, std::string source);
     bool ShowMarketBulletin(kynangso::MarketBulletin bulletin);
+    bool ShowFootballBulletin(kynangso::FootballBulletin bulletin);
     bool ShowLotteryResult(std::string outcome, std::string title, std::string detail);
     bool ShowLotteryDraw(kynangso::LotteryDraw draw);
     bool StartNameWheel(std::vector<std::string> names, std::string winner);

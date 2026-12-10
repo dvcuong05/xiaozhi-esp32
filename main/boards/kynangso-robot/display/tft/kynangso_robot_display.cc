@@ -937,6 +937,8 @@ void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin)
         return;
 
     market_bulletin_ = std::move(bulletin);
+    football_bulletin_active_ = false;
+    football_bulletin_ = {};
     market_bulletin_index_ = 0;
     market_bulletin_remaining_ms_ = 7000;
     market_bulletin_started_at_ = 0;
@@ -944,6 +946,25 @@ void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin)
     market_bulletin_active_ = true;
     market_bulletin_view_->SetTile(market_bulletin_.tiles[0], 0,
                                    market_bulletin_.tile_count);
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::ShowFootballBulletin(kynangso::FootballBulletin bulletin) {
+    DisplayLockGuard lock(this);
+    if (!lock || !setup_ui_called_ || market_bulletin_view_ == nullptr ||
+        market_bulletin_timer_ == nullptr || bulletin.row_count == 0 ||
+        bulletin.row_count > bulletin.rows.size())
+        return;
+
+    market_bulletin_ = {};
+    football_bulletin_ = std::move(bulletin);
+    football_bulletin_active_ = true;
+    market_bulletin_index_ = 0;
+    market_bulletin_remaining_ms_ = 30000;
+    market_bulletin_started_at_ = 0;
+    market_bulletin_timer_paused_ = true;
+    market_bulletin_active_ = true;
+    market_bulletin_view_->SetFootball(football_bulletin_);
     ApplyUiMode();
 }
 
@@ -967,6 +988,17 @@ void KyNangSoRobotDisplay::OnMarketBulletinTimer(lv_timer_t* timer) {
     if (display == nullptr || display->market_bulletin_timer_ != timer ||
         !display->market_bulletin_active_)
         return;
+
+    if (display->football_bulletin_active_) {
+        display->football_bulletin_active_ = false;
+        display->market_bulletin_active_ = false;
+        display->market_bulletin_remaining_ms_ = 0;
+        display->market_bulletin_timer_paused_ = true;
+        lv_timer_pause(timer);
+        display->football_bulletin_ = {};
+        display->ApplyUiMode();
+        return;
+    }
 
     if (display->market_bulletin_index_ + 1 < display->market_bulletin_.tile_count) {
         ++display->market_bulletin_index_;

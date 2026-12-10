@@ -3,6 +3,7 @@
 
 #include <lvgl.h>
 
+#include "features/football/football_bulletin.h"
 #include "features/market/market_bulletin.h"
 
 namespace kynangso {
@@ -16,6 +17,7 @@ public:
     RobotMarketBulletinView& operator=(const RobotMarketBulletinView&) = delete;
 
     void SetTile(const MarketBulletinTile& tile, size_t index, size_t total);
+    void SetFootball(const FootballBulletin& bulletin);
     void SetVisible(bool visible);
 
 private:
@@ -38,6 +40,10 @@ private:
 
     void Build();
     void BuildCategoryIcon(const std::string& category, uint32_t accent);
+    void SetContent(const std::string& category, const std::string& title,
+                    const std::string& updated_at, bool stale, bool available,
+                    const DisplayBulletinRow* rows, size_t row_count, size_t index,
+                    size_t total);
     void StopScroll();
     void StartScroll();
     static void OnScrollTimer(lv_timer_t* timer);

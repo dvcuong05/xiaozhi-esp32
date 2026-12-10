@@ -784,6 +784,28 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
     return true;
 }
 
+bool RobotController::ShowFootballBulletin(kynangso::FootballBulletin bulletin) {
+    const auto valid_text = [](const std::string& value, size_t max_bytes) {
+        return value.size() <= max_bytes &&
+               std::none_of(value.begin(), value.end(),
+                            [](unsigned char byte) { return byte < 0x20 || byte == 0x7f; });
+    };
+    if (bulletin.title.empty() || !valid_text(bulletin.title, 48) ||
+        !valid_text(bulletin.subtitle, 32) || bulletin.row_count == 0 ||
+        bulletin.row_count > bulletin.rows.size())
+        return false;
+    for (size_t i = 0; i < bulletin.row_count; ++i) {
+        if (bulletin.rows[i].label.empty() || bulletin.rows[i].value.empty() ||
+            !valid_text(bulletin.rows[i].label, 48) || !valid_text(bulletin.rows[i].value, 40))
+            return false;
+    }
+
+    Application::GetInstance().Schedule([this, bulletin = std::move(bulletin)]() mutable {
+        display_.ShowFootballBulletin(std::move(bulletin));
+    });
+    return true;
+}
+
 bool RobotController::ShowLotteryResult(std::string outcome, std::string title,
                                         std::string detail) {
     const auto has_control = [](const std::string& text) {

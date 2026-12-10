@@ -16,6 +16,7 @@
 #include "display/tft/robot_spectrum.h"
 #include "display/tft/robot_time_view.h"
 #include "features/bluetooth/bluetooth_service.h"
+#include "features/football/football_bulletin.h"
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
 #include "features/media/robot_music_session.h"
@@ -99,6 +100,7 @@ public:
     bool CanStartRandomList();
     bool ShowRandomList(std::vector<std::string> items);
     void ShowMarketBulletin(kynangso::MarketBulletin bulletin);
+    void ShowFootballBulletin(kynangso::FootballBulletin bulletin);
     bool ShowLotteryDraw(kynangso::LotteryDraw draw);
     void ShowPaymentQr(int duration_ms = 30000,
                        std::shared_ptr<const kynangso::RobotQrCode> code = nullptr,
@@ -182,8 +184,10 @@ private:
     std::unique_ptr<LvglImage> sd_image_;
     bool sd_image_active_ = false;
     bool market_bulletin_active_ = false;
+    bool football_bulletin_active_ = false;
     bool market_bulletin_timer_paused_ = true;
     kynangso::MarketBulletin market_bulletin_{};
+    kynangso::FootballBulletin football_bulletin_{};
     size_t market_bulletin_index_ = 0;
     uint32_t market_bulletin_remaining_ms_ = 0;
     uint32_t market_bulletin_started_at_ = 0;

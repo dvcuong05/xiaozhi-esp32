@@ -8,7 +8,7 @@
 > Robot chỉ nhận một tiêu đề ngắn từ server khi người dùng hỏi tin. Robot không tự kết nối báo, tải RSS hay chạy vòng polling.
 
 > [!NOTE]
-> Kết quả thị trường dùng lại `display.news` hiện có. Firmware không gọi API giá, không tự làm mới dữ liệu và không cần thêm polling hoặc task nền. Nếu robot không hiện tóm tắt, hãy kiểm tra firmware trên board có hỗ trợ lệnh `display.news` hay chưa.
+> Tin báo chí, bảng giá và dữ liệu bóng đá có payload riêng: `display.news`, `display.market_bulletin` và `display.football_bulletin`. Firmware không gọi provider, không tự làm mới dữ liệu và không thêm task mạng nền.
 
 ## 🔄 Luồng hiển thị
 
@@ -45,6 +45,21 @@ Giá, tỷ giá, lãi suất hoặc cổ phiếu chỉ xuất hiện khi ngườ
 
 TFT hiển thị notification ngắn; OLED phụ chạy marquee nếu phần cứng/driver đã bật. Việc gửi màn hình là tùy chọn: robot offline hoặc đang bận không làm hỏng kết quả MCP trả về cho người dùng.
 
+## ⚽ Kết quả và lịch bóng đá trên TFT
+
+MCP dùng `news_headlines` với `football_action=results`, `fixtures` hoặc `standings`; robot vẫn có đúng số tool MCP cũ. Server lấy dữ liệu theo yêu cầu, chuẩn hóa tên đội/mã đội và gửi tối đa **20 dòng ngắn** qua Device Bridge bằng lệnh `display.football_bulletin`.
+
+| Thành phần | Hành vi |
+| --- | --- |
+| TFT | Bảng tông xanh lá đậm, icon bóng đá vector, tiêu đề giải và tối đa 20 dòng. |
+| Danh sách dài | Tự cuộn liên tục trong thời gian hiển thị, không dừng ở đáy. |
+| Thời lượng | 30 giây foreground; nếu màn ưu tiên cao chiếm TFT thì đồng hồ tạm dừng. Hết giờ robot trở về nội dung trước đó. |
+| OLED phụ | Không có payload riêng; firmware không thêm cập nhật marquee. |
+| Logo | Backend giữ cache PNG theo ID/tên đội; firmware chỉ nhận tên/mã rút gọn để không tải ảnh hoặc dùng RAM cho JPEG/PNG. |
+| Bộ nhớ robot | Không ghi NVS, microSD hay flash; không có polling, task mạng, thư viện ảnh hoặc kết nối provider mới. |
+
+Hợp đồng WSS giới hạn title 48 byte, subtitle 32 byte, tối đa 20 dòng, mỗi nhãn 48 byte và giá trị 40 byte. Firmware xác thực trường và chuỗi trước khi xếp lệnh vào main dispatcher. Logo và dữ liệu đầy đủ được giữ ở backend cho API thể thao; xem [backend bóng đá](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
+
 ## 📡 Hợp đồng WSS
 
 ```json
@@ -76,7 +91,7 @@ Lệnh chỉ được chấp nhận qua Device Bridge đã xác thực. Server g
 
 ## ⚡ Giới hạn tài nguyên
 
-- ✅ Không thêm task, timer, polling hay kết nối mạng mới trên robot.
+- ✅ Không thêm task, polling hay kết nối mạng mới trên robot; TFT dùng view và timer cuộn bản tin thị trường sẵn có.
 - ✅ Không ghi NVS, microSD, flash hoặc lưu nội dung tin.
 - ✅ Dùng `Application::Schedule()` để cập nhật UI ngoài luồng nhận lệnh WSS.
 - ✅ Chỉ truyền tiêu đề và tên nguồn; không truyền toàn bài, ảnh hoặc nội dung dài.

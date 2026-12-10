@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 09/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 10/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -187,6 +187,13 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
   tiên LED chỉ điểm an toàn và rà soát phần cứng trước.
 
 ## ✅ Hoàn thành
+
+- **Kết quả, lịch thi đấu và bảng xếp hạng bóng đá** — WSS `display.football_bulletin`
+  dùng cùng view TFT và bộ cuộn liên tục của bản tin giá; tối đa 20 dòng, giữ 30 giây
+  foreground rồi trả UI về trạng thái trước. Firmware không tải logo hay truy cập
+  mạng ngoài. Backend giữ dữ liệu/logo trong DB bóng đá riêng để dùng tiếp cho
+  `sport.kynangso.com`. Build/deploy và thử provider/robot thật còn ghi riêng ở
+  [tài liệu backend](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
 
 Các mục đã rời backlog implementation. Trạng thái kiểm chứng cụ thể được ghi
 trong feature doc hoặc README; dấu hoàn thành không có nghĩa mọi tổ hợp phần

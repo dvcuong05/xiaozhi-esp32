@@ -818,6 +818,50 @@ public:
                                     static_cast<double>(cJSON_GetArraySize(tiles_json)));
             cJSON_AddNumberToObject(response, "tile_duration_ms", 7000);
             accepted = true;
+        } else if (command == "display.football_bulletin") {
+            const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");
+            const cJSON* subtitle_json = cJSON_GetObjectItemCaseSensitive(root, "subtitle");
+            const cJSON* rows_json = cJSON_GetObjectItemCaseSensitive(root, "rows");
+            kynangso::FootballBulletin bulletin{};
+            bool valid = cJSON_IsString(title_json) && title_json->valuestring &&
+                         std::strlen(title_json->valuestring) <= 48 &&
+                         cJSON_IsString(subtitle_json) && subtitle_json->valuestring &&
+                         std::strlen(subtitle_json->valuestring) <= 32 &&
+                         cJSON_IsArray(rows_json) && cJSON_GetArraySize(rows_json) >= 1 &&
+                         cJSON_GetArraySize(rows_json) <= kynangso::kFootballBulletinMaxRows;
+            if (valid) {
+                bulletin.title = title_json->valuestring;
+                bulletin.subtitle = subtitle_json->valuestring;
+                const cJSON* row_json = nullptr;
+                cJSON_ArrayForEach(row_json, rows_json) {
+                    if (!cJSON_IsObject(row_json)) {
+                        valid = false;
+                        break;
+                    }
+                    const cJSON* label_json = cJSON_GetObjectItemCaseSensitive(row_json, "label");
+                    const cJSON* value_json = cJSON_GetObjectItemCaseSensitive(row_json, "value");
+                    if (!cJSON_IsString(label_json) || !label_json->valuestring ||
+                        !cJSON_IsString(value_json) || !value_json->valuestring ||
+                        std::strlen(label_json->valuestring) > 48 ||
+                        std::strlen(value_json->valuestring) > 40) {
+                        valid = false;
+                        break;
+                    }
+                    auto& row = bulletin.rows[bulletin.row_count++];
+                    row.label = label_json->valuestring;
+                    row.value = value_json->valuestring;
+                }
+            }
+            const size_t accepted_rows = bulletin.row_count;
+            if (!valid || !controller_ || !controller_->ShowFootballBulletin(std::move(bulletin))) {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("display.football_bulletin requires bounded title, subtitle and rows");
+            }
+            cJSON_AddStringToObject(response, "status", "queued");
+            cJSON_AddNumberToObject(response, "row_count", static_cast<double>(accepted_rows));
+            cJSON_AddNumberToObject(response, "duration_ms", 30000);
+            accepted = true;
         } else if (command == "display.lottery_result") {
             const cJSON* outcome_json = cJSON_GetObjectItemCaseSensitive(root, "outcome");
             const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");

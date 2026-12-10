@@ -21,6 +21,9 @@ struct CategoryStyle {
 };
 
 CategoryStyle StyleFor(const std::string& category) {
+    if (category == "football")
+        return {"BÓNG ĐÁ", 0x6EE7B7, 0x12382C, 0x245441, 0x10231D,
+                0x0A1712, 0x173027, 0x11241D, false};
     if (category == "agriculture")
         return {"GIÁ NÔNG SẢN", 0x4ADE80, 0x123022, 0x244A36, 0x111D17,
                 0x0B1410,       0x17271D, 0x121E17, true};
@@ -173,6 +176,17 @@ void RobotMarketBulletinView::BuildCategoryIcon(const std::string& category, uin
         CreateShape(pump, 4, 15, 6, 2, accent, 1);
         static constexpr lv_point_precise_t hose[] = {{18, 7}, {21, 9}, {21, 16}, {19, 18}};
         AddIconLine(icon_badge_, 0, 0, hose, accent);
+    } else if (category == "football") {
+        CreateOutlineShape(icon_badge_, 5, 5, 16, 16, accent, 8);
+        static constexpr lv_point_precise_t center[] = {{10, 8}, {14, 6}, {18, 9}, {17, 14},
+                                                         {12, 17}, {8, 13}, {10, 8}};
+        static constexpr lv_point_precise_t seam_left[] = {{10, 8}, {6, 7}};
+        static constexpr lv_point_precise_t seam_right[] = {{18, 9}, {21, 7}};
+        static constexpr lv_point_precise_t seam_bottom[] = {{12, 17}, {12, 21}};
+        AddIconLine(icon_badge_, 0, 0, center, accent, 1);
+        AddIconLine(icon_badge_, 0, 0, seam_left, accent, 1);
+        AddIconLine(icon_badge_, 0, 0, seam_right, accent, 1);
+        AddIconLine(icon_badge_, 0, 0, seam_bottom, accent, 1);
     } else {
         static constexpr lv_point_precise_t forward[] = {{5, 8}, {20, 8}};
         static constexpr lv_point_precise_t forward_head[] = {{16, 4}, {20, 8}, {16, 12}};
@@ -186,29 +200,47 @@ void RobotMarketBulletinView::BuildCategoryIcon(const std::string& category, uin
 }
 
 void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t index, size_t total) {
+    const size_t row_count = std::min(tile.row_count, tile.rows.size());
+    SetContent(tile.category, {}, tile.updated_at, tile.stale, tile.available,
+               tile.rows.data(), row_count, index, total);
+}
+
+void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
+    SetContent("football", bulletin.title, bulletin.subtitle, false,
+               bulletin.row_count > 0, bulletin.rows.data(), bulletin.row_count, 0, 1);
+}
+
+void RobotMarketBulletinView::SetContent(const std::string& category, const std::string& title,
+                                         const std::string& updated_at, bool stale,
+                                         bool available, const DisplayBulletinRow* rows,
+                                         size_t row_count, size_t index, size_t total) {
     StopScroll();
-    const CategoryStyle style = StyleFor(tile.category);
+    const CategoryStyle style = StyleFor(category);
     lv_obj_set_style_bg_color(card_, lv_color_hex(style.surface_top), 0);
     lv_obj_set_style_bg_grad_color(card_, lv_color_hex(style.surface_bottom), 0);
     lv_obj_set_style_border_color(card_, lv_color_hex(style.border), 0);
     lv_obj_set_style_bg_color(icon_badge_, lv_color_hex(style.tint), 0);
     lv_obj_set_style_bg_color(divider_, lv_color_hex(style.border), 0);
-    BuildCategoryIcon(tile.category, style.accent);
-    lv_label_set_text(title_, style.title);
+    BuildCategoryIcon(category, style.accent);
+    lv_label_set_text(title_, title.empty() ? style.title : title.c_str());
     lv_label_set_text_fmt(sequence_, "%u/%u", static_cast<unsigned>(index + 1),
                           static_cast<unsigned>(total));
     std::string update_text;
-    if (!tile.updated_at.empty())
-        update_text = tile.stale ? "C\u0168 \u00b7 " + tile.updated_at
-                                 : "C\u1EACP NH\u1EACT " + tile.updated_at;
+    if (!updated_at.empty()) {
+        if (category == "football")
+            update_text = updated_at;
+        else
+            update_text = stale ? "C\u0168 \u00b7 " + updated_at
+                                : "C\u1EACP NH\u1EACT " + updated_at;
+    }
     lv_label_set_text(updated_at_, update_text.c_str());
-    lv_obj_set_style_text_color(updated_at_, lv_color_hex(tile.stale ? 0xFCD34D : 0x91A9BE), 0);
+    lv_obj_set_style_text_color(updated_at_, lv_color_hex(stale ? 0xFCD34D : 0x91A9BE), 0);
     lv_label_set_text(currency_, style.show_vnd_header ? "VND" : "");
     lv_obj_set_style_text_color(currency_, lv_color_hex(style.accent), 0);
 
     lv_obj_clean(rows_);
     lv_obj_scroll_to_y(rows_, 0, LV_ANIM_OFF);
-    if (!tile.available || tile.row_count == 0) {
+    if (!available || row_count == 0 || rows == nullptr) {
         auto* empty = lv_label_create(rows_);
         lv_obj_set_width(empty, LV_PCT(100));
         lv_obj_set_style_text_font(empty, &text_font_, 0);
@@ -218,7 +250,6 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
         return;
     }
 
-    const size_t row_count = std::min(tile.row_count, tile.rows.size());
     for (size_t i = 0; i < row_count; ++i) {
         auto* row = lv_obj_create(rows_);
         lv_obj_remove_style_all(row);
@@ -235,7 +266,7 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
         lv_obj_set_size(label, row_content_width * 44 / 100, 14);
         lv_obj_align(label, LV_ALIGN_LEFT_MID, 3, 0);
         lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-        lv_label_set_text(label, tile.rows[i].label.c_str());
+        lv_label_set_text(label, rows[i].label.c_str());
         lv_obj_set_style_text_font(label, &compact_font_, 0);
         lv_obj_set_style_text_color(label, lv_color_hex(0xD5E2EE), 0);
 
@@ -243,7 +274,7 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
         lv_obj_set_size(value, row_content_width * 52 / 100, 14);
         lv_obj_align(value, LV_ALIGN_RIGHT_MID, -3, 0);
         lv_label_set_long_mode(value, LV_LABEL_LONG_DOT);
-        std::string display_value = tile.rows[i].value;
+        std::string display_value = rows[i].value;
         if (style.show_vnd_header) {
             const size_t currency = display_value.find(" VND");
             if (currency != std::string::npos)

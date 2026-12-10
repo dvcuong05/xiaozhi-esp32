@@ -5,15 +5,14 @@
 #include <cstddef>
 #include <string>
 
+#include "features/display/display_bulletin.h"
+
 namespace kynangso {
 
 inline constexpr size_t kMarketBulletinMaxTiles = 4;
 inline constexpr size_t kMarketBulletinMaxRows = 8;
 
-struct MarketBulletinRow {
-    std::string label;
-    std::string value;
-};
+using MarketBulletinRow = DisplayBulletinRow;
 
 struct MarketBulletinTile {
     std::string category;

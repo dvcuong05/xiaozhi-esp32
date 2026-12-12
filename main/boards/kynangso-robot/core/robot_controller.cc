@@ -785,19 +785,30 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
 }
 
 bool RobotController::ShowFootballBulletin(kynangso::FootballBulletin bulletin) {
-    const auto valid_text = [](const std::string& value, size_t max_bytes) {
+    const auto valid_text = [](const std::string& value, size_t max_bytes,
+                               bool allow_newline = false) {
         return value.size() <= max_bytes &&
-               std::none_of(value.begin(), value.end(),
-                            [](unsigned char byte) { return byte < 0x20 || byte == 0x7f; });
+               std::none_of(value.begin(), value.end(), [allow_newline](unsigned char byte) {
+                   return (byte < 0x20 && !(allow_newline && byte == '\n')) || byte == 0x7f;
+               });
     };
     if (bulletin.title.empty() || !valid_text(bulletin.title, 48) ||
         !valid_text(bulletin.subtitle, 32) || bulletin.row_count == 0 ||
         bulletin.row_count > bulletin.rows.size())
         return false;
     for (size_t i = 0; i < bulletin.row_count; ++i) {
-        if (bulletin.rows[i].label.empty() || bulletin.rows[i].value.empty() ||
-            !valid_text(bulletin.rows[i].label, 48) || !valid_text(bulletin.rows[i].value, 40))
+        const auto& row = bulletin.rows[i];
+        if (row.left.empty() || !valid_text(row.left, 72))
             return false;
+        if (bulletin.layout == kynangso::FootballBulletinLayout::Legacy) {
+            if (row.right.empty() || !valid_text(row.right, 40))
+                return false;
+        } else if (row.center.empty() || row.right.empty() ||
+                   !valid_text(row.center, 32,
+                               bulletin.layout == kynangso::FootballBulletinLayout::Fixtures) ||
+                   !valid_text(row.right, 72)) {
+            return false;
+        }
     }
 
     Application::GetInstance().Schedule([this, bulletin = std::move(bulletin)]() mutable {

@@ -22,8 +22,8 @@ struct CategoryStyle {
 
 CategoryStyle StyleFor(const std::string& category) {
     if (category == "football")
-        return {"BÓNG ĐÁ", 0x6EE7B7, 0x12382C, 0x245441, 0x10231D,
-                0x0A1712, 0x173027, 0x11241D, false};
+        return {"BÓNG ĐÁ", 0xFF2882, 0x541E5D, 0x853A8D, 0x37003C,
+                0x37003C,  0x541E5D, 0x45134A, false};
     if (category == "agriculture")
         return {"GIÁ NÔNG SẢN", 0x4ADE80, 0x123022, 0x244A36, 0x111D17,
                 0x0B1410,       0x17271D, 0x121E17, true};
@@ -206,8 +206,99 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
 }
 
 void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
-    SetContent("football", bulletin.title, bulletin.subtitle, false,
-               bulletin.row_count > 0, bulletin.rows.data(), bulletin.row_count, 0, 1);
+    SetContent("football", bulletin.title, bulletin.subtitle, false, false, nullptr, 0, 0, 1);
+    lv_obj_clean(rows_);
+
+    const bool standings = bulletin.layout == FootballBulletinLayout::Standings;
+    lv_obj_set_style_text_font(updated_at_, &text_font_, 0);
+    if (standings) {
+        lv_obj_set_size(updated_at_, width_ - 112, 20);
+        lv_obj_set_pos(currency_, width_ - 69, 22);
+        lv_obj_set_size(currency_, 59, 20);
+        lv_obj_set_style_text_font(currency_, &text_font_, 0);
+        lv_obj_set_style_text_color(currency_, lv_color_hex(0xF7E8F8), 0);
+        lv_label_set_text(currency_, "P   PTS");
+    } else {
+        lv_obj_set_size(updated_at_, width_ - 55, 20);
+        lv_obj_set_pos(currency_, width_ - 48, 22);
+        lv_obj_set_size(currency_, 38, 20);
+        lv_label_set_text(currency_, "");
+    }
+
+    const uint32_t row_primary = 0x541E5D;
+    const uint32_t row_secondary = 0x45134A;
+    const uint32_t primary_text = 0xFFF7FF;
+    const uint32_t winner_text = 0xFF2882;
+    const int row_width = width_ - 16;
+    const int row_height = standings                                             ? 42
+                           : bulletin.layout == FootballBulletinLayout::Fixtures ? 42
+                                                                                 : 34;
+
+    auto create_label = [this](lv_obj_t* row, const std::string& text, int x, int y, int width,
+                               int height, uint32_t color, lv_text_align_t align,
+                               lv_label_long_mode_t mode) {
+        auto* label = lv_label_create(row);
+        lv_obj_set_pos(label, x, y);
+        lv_obj_set_size(label, width, height);
+        lv_label_set_long_mode(label, mode);
+        lv_label_set_text(label, text.c_str());
+        lv_obj_set_style_text_font(label, &text_font_, 0);
+        lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+        lv_obj_set_style_text_align(label, align, 0);
+        lv_obj_set_style_text_line_space(label, 0, 0);
+        return label;
+    };
+
+    for (size_t i = 0; i < bulletin.row_count; ++i) {
+        const auto& item = bulletin.rows[i];
+        auto* row = lv_obj_create(rows_);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, LV_PCT(100), row_height);
+        lv_obj_set_style_bg_color(row, lv_color_hex(i % 2 == 0 ? row_primary : row_secondary), 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(row, 4, 0);
+        lv_obj_set_style_pad_all(row, 0, 0);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+        if (standings) {
+            const int stats_width = 62;
+            const int team_width = row_width - stats_width;
+            create_label(row, item.left, 2, 1, team_width - 4, row_height - 2, primary_text,
+                         LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_WRAP);
+            create_label(row, item.center, team_width, 0, 25, row_height, primary_text,
+                         LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
+            create_label(row, item.right, row_width - 34, 0, 30, row_height, primary_text,
+                         LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
+        } else if (bulletin.layout == FootballBulletinLayout::Results) {
+            const int center_width = 44;
+            const int team_width = (row_width - center_width) / 2;
+            create_label(row, item.left, 2, 0, team_width - 4, row_height,
+                         item.left_winner ? winner_text : primary_text, LV_TEXT_ALIGN_RIGHT,
+                         LV_LABEL_LONG_DOT);
+            create_label(row, item.center, team_width, 0, center_width, row_height,
+                         (item.left_winner || item.right_winner) ? winner_text : primary_text,
+                         LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_DOT);
+            create_label(row, item.right, team_width + center_width + 2, 0, team_width - 4,
+                         row_height, item.right_winner ? winner_text : primary_text,
+                         LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
+        } else if (bulletin.layout == FootballBulletinLayout::Fixtures) {
+            const int center_width = 56;
+            const int team_width = (row_width - center_width) / 2;
+            create_label(row, item.left, 2, 0, team_width - 4, row_height, primary_text,
+                         LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
+            create_label(row, item.center, team_width, 1, center_width, row_height - 2, 0xF2D9F5,
+                         LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_DOT);
+            create_label(row, item.right, team_width + center_width + 2, 0, team_width - 4,
+                         row_height, primary_text, LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
+        } else {
+            const int value_width = 76;
+            create_label(row, item.left, 3, 0, row_width - value_width - 8, row_height,
+                         primary_text, LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
+            create_label(row, item.right, row_width - value_width - 3, 0, value_width, row_height,
+                         primary_text, LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
+        }
+    }
+    StartScroll();
 }
 
 void RobotMarketBulletinView::SetContent(const std::string& category, const std::string& title,
@@ -216,6 +307,23 @@ void RobotMarketBulletinView::SetContent(const std::string& category, const std:
                                          size_t row_count, size_t index, size_t total) {
     StopScroll();
     const CategoryStyle style = StyleFor(category);
+    const bool football = category == "football";
+    lv_obj_set_style_bg_color(root_, lv_color_hex(football ? 0x37003C : 0x080B12), 0);
+    if (football) {
+        lv_obj_set_pos(title_, 38, 2);
+        lv_obj_set_pos(updated_at_, 38, 22);
+        lv_obj_set_style_text_font(updated_at_, &text_font_, 0);
+        lv_obj_set_pos(divider_, 5, 44);
+        lv_obj_set_pos(rows_, 4, 47);
+        lv_obj_set_size(rows_, width_ - 8, height_ - 52);
+    } else {
+        lv_obj_set_pos(title_, 38, 5);
+        lv_obj_set_pos(updated_at_, 38, 23);
+        lv_obj_set_style_text_font(updated_at_, &compact_font_, 0);
+        lv_obj_set_pos(divider_, 5, 38);
+        lv_obj_set_pos(rows_, 4, 41);
+        lv_obj_set_size(rows_, width_ - 8, height_ - 46);
+    }
     lv_obj_set_style_bg_color(card_, lv_color_hex(style.surface_top), 0);
     lv_obj_set_style_bg_grad_color(card_, lv_color_hex(style.surface_bottom), 0);
     lv_obj_set_style_border_color(card_, lv_color_hex(style.border), 0);

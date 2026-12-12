@@ -190,7 +190,8 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
 
 - **Kết quả, lịch thi đấu và bảng xếp hạng bóng đá** — WSS `display.football_bulletin`
   dùng cùng view TFT và bộ cuộn liên tục của bản tin giá; tối đa 20 dòng, giữ 30 giây
-  foreground rồi trả UI về trạng thái trước. Firmware không tải logo hay truy cập
+  foreground rồi trả UI về trạng thái trước. Bố cục BXH/kết quả/lịch được tối ưu riêng,
+  dùng nền tím thể thao và chữ lớn dễ đọc. Firmware không tải logo hay truy cập
   mạng ngoài. Backend giữ dữ liệu/logo trong DB bóng đá riêng để dùng tiếp cho
   `sport.kynangso.com`. Build/deploy và thử provider/robot thật còn ghi riêng ở
   [tài liệu backend](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).

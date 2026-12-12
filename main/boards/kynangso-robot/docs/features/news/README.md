@@ -52,16 +52,19 @@ MCP dùng `news_headlines` với `football_action=results`, `fixtures` hoặc `s
 | Thành phần | Hành vi |
 | --- | --- |
 | TFT | Nền tím `#37003C`, hàng sáng `#541E5D`, icon vector và tối đa 20 dòng. |
-| BXH | Tên đội đầy đủ; cột **P** (đã đấu) và **PTS** (điểm) canh thẳng bên phải. Tên dài tự xuống tối đa theo chiều cao hàng. |
-| Kết quả | Một dòng cân giữa: đội nhà · tỷ số · đội khách. Bỏ giờ; đội thắng và tỷ số dùng màu `#FF2882`. Subtitle ghi vòng đấu và ngày. |
-| Lịch thi đấu | Khi không nêu ngày, backend lấy tối đa 7 ngày tới. Header hiện các ngày có trận theo `dd/mm`, mỗi ngày có màu cố định riêng; cột giữa mỗi hàng chỉ hiện giờ với màu trùng ngày. Hỏi ngày cụ thể thì chỉ hiện ngày đó. |
+| BXH | Tên đội trên một dòng; nếu dài thì rút gọn bằng `…`. Cột **P** (đã đấu) và **PTS** (điểm) canh thẳng bên phải. |
+| Kết quả | Một dòng cân giữa: đội nhà · tỷ số · đội khách; tên dài rút gọn bằng `…`, không xuống dòng. Bỏ giờ; tên đội và tỷ số dùng chung màu. Header phụ ghi rõ số vòng đấu và ngày. |
+| Lịch thi đấu | Khi không nêu ngày, backend lấy tối đa 7 ngày tới. Header hiện ngày có trận theo `dd/mm` kèm số vòng đấu; mỗi ngày có màu cố định riêng. Mỗi hàng chỉ hiện giờ ở giữa với màu trùng ngày, tên hai đội không xuống dòng. Hỏi ngày cụ thể thì chỉ hiện ngày đó. |
 | Danh sách dài | Tự cuộn liên tục trong thời gian hiển thị, không dừng ở đáy. |
 | Thời lượng | 30 giây foreground; nếu màn ưu tiên cao chiếm TFT thì đồng hồ tạm dừng. Hết giờ robot trở về nội dung trước đó. |
 | OLED phụ | Không có payload riêng; firmware không thêm cập nhật marquee. |
 | Logo | Backend giữ cache PNG theo ID/tên đội; firmware chỉ nhận tên và số liệu dạng text, không tải ảnh hoặc dùng RAM cho JPEG/PNG. |
 | Bộ nhớ robot | Không ghi NVS, microSD hay flash; không có polling, task mạng, thư viện ảnh hoặc kết nối provider mới. |
 
-Hợp đồng WSS giới hạn title 48 byte, subtitle 32 byte, tối đa 20 dòng, tên đội hai cột chính tối đa 72 byte và trường giữa 32 byte. Payload có `layout=standings|results|fixtures`; `left/center/right` tạo ba cột, còn `left_winner/right_winner` dùng cho màu đội thắng. Lịch có thể gửi thêm tối đa 7 chuỗi ngày qua `dates` và mỗi hàng có `date_index` để ghép màu giờ với nhãn ngày. `label/value` vẫn được gửi dưới dạng hai cột ngắn tương thích firmware cũ; firmware mới ưu tiên tên đầy đủ trong `left`. Firmware kiểm tra kiểu và giới hạn byte trước khi xếp lệnh vào main dispatcher. Logo và dữ liệu đầy đủ được giữ ở backend cho API thể thao; xem [backend bóng đá](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
+> [!TIP]
+> **Nghiệm thu 12/12/2026:** chủ robot đã kiểm thử đầy đủ tính năng bóng đá và xác nhận hoạt động tốt. Không còn bước xác nhận bóng đá đang mở.
+
+Hợp đồng WSS giới hạn title 48 byte, subtitle 32 byte, tối đa 20 dòng, tên đội hai cột chính tối đa 72 byte và trường giữa 32 byte. Payload có `layout=standings|results|fixtures`; `left/center/right` tạo ba cột. Payload có thể giữ `left_winner/right_winner` để tương thích, nhưng TFT hiện dùng chung màu cho hai đội và tỷ số. Lịch có thể gửi thêm tối đa 7 chuỗi ngày qua `dates` và mỗi hàng có `date_index` để ghép màu giờ với nhãn ngày. `label/value` vẫn được gửi dưới dạng hai cột ngắn tương thích firmware cũ; firmware mới ưu tiên tên đầy đủ trong `left`. Firmware kiểm tra kiểu và giới hạn byte trước khi xếp lệnh vào main dispatcher. Logo và dữ liệu đầy đủ được giữ ở backend cho API thể thao; xem [backend bóng đá](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
 
 Ví dụ một hàng kết quả:
 

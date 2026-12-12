@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 10/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 12/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -49,9 +49,11 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
 - [ ] **Smoke test sau các thay đổi gần đây**: xác nhận OLED theo pin SDA1/SCL2,
   TFT đúng chiều, motor/Stop, mic/loa, touch, Wi-Fi reconnect, QR và chuyển giao
   diện giữa mắt robot, nhạc/radio, TV và lịch.
-- [ ] **Camera giao thông**: sau build, kiểm tra query đơn/nhiều, chọn/timeout,
-  cập nhật snapshot, OLED hồi phục sau 15 giây, dừng bằng chạm đôi/wakeword/MCP,
-  lỗi ảnh, mất WSS và mức PSRAM. [Checklist](features/traffic-camera/PLAN.md).
+
+> [!NOTE]
+> Camera giao thông ngoài Vision đã được chủ robot xác nhận hoạt động tốt và
+> khép đợt nghiệm thu. Còn một xác nhận riêng cho cấu hình tần suất mặc định 3
+> giây trên trang admin; xem [roadmap backend](../../../../../../../xiaozhi-kynangso-services/docs/ROADMAP.md).
 
 ### 📺 Live TV — nghiệm thu mở rộng tùy chọn
 
@@ -73,8 +75,9 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã nghiệm thu đầy đủ trên robot thật (05/12/2026) | Chủ robot xác nhận tính năng ổn định. XSKT hiển thị bảng theo hàng với nhãn `GIẢI I`, `GIẢI 2`–`GIẢI 8` và `ĐẶC BIỆT`; Vietlott và số may mắn dùng animation gold. Backend chỉ truy vấn khi được hỏi; không polling hoặc lưu số/vé. |
-| [Camera giao thông](features/traffic-camera/README.md) | Đã tích hợp source backend/firmware; build và nghiệm thu robot còn mở | MCP hỗ trợ tìm theo địa chỉ/đường/giao lộ/phường, chọn trên TFT, tải snapshot giới hạn, OLED metadata và dừng bằng chạm đôi/wakeword. Phân tích mật độ và tóm tắt tuyến A→B là giai đoạn sau. |
-| [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Chủ robot đã thử lệnh “xem phong thủy” và xác nhận kết quả hiện trên TFT; thần số học cũ vẫn ổn | `cultural_reading` định tuyến thần số học/phong thủy theo câu thoại. TFT dùng chung thẻ, timer 30 giây và continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
+| [Bóng đá và Sport](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md) | Chủ robot xác nhận kiểm thử đầy đủ hoạt động tốt (12/12/2026) | Kết quả, BXH, lịch thi đấu; TFT tối ưu riêng từng bố cục, tên đội một dòng có dấu ba chấm, cuộn liên tục. |
+| [Camera giao thông](features/traffic-camera/README.md) | Các luồng ngoài Vision đã được chủ robot xác nhận; nghiệm thu camera khép lại | Vision vẫn tắt theo quyết định. Xác nhận tải lại trang admin để kiểm tra cấu hình mặc định 3 giây là đầu việc riêng phía backend. |
+| [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và phong thủy Bát Trạch V1 đã chạy; V1.1 đang chờ thử lại trên robot | `cultural_reading` định tuyến theo câu thoại. TFT dùng chung thẻ, timer 30 giây và continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
@@ -190,11 +193,18 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
 
 - **Kết quả, lịch thi đấu và bảng xếp hạng bóng đá** — WSS `display.football_bulletin`
   dùng cùng view TFT và bộ cuộn liên tục của bản tin giá; tối đa 20 dòng, giữ 30 giây
-  foreground rồi trả UI về trạng thái trước. Bố cục BXH/kết quả/lịch được tối ưu riêng,
-  dùng nền tím thể thao và chữ lớn dễ đọc. Firmware không tải logo hay truy cập
+  foreground rồi trả UI về trạng thái trước. Bố cục BXH/kết quả/lịch dùng nền tím
+  thể thao; tên đội luôn một dòng và rút gọn bằng dấu ba chấm. BXH canh cột P/PTS;
+  kết quả nêu số vòng và không tô hồng riêng đội thắng; lịch ghi ngày/vòng ở header,
+  mỗi hàng chỉ có giờ đấu ở giữa với màu ngày tương ứng. Firmware không tải logo hay truy cập
   mạng ngoài. Backend giữ dữ liệu/logo trong DB bóng đá riêng để dùng tiếp cho
-  `sport.kynangso.com`. Build/deploy và thử provider/robot thật còn ghi riêng ở
-  [tài liệu backend](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
+  `sport.kynangso.com`. Chủ robot xác nhận kiểm thử toàn bộ tính năng hoạt động tốt
+  ngày 12/12/2026. Chi tiết backend ở
+  [tài liệu bóng đá](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md).
+- **Camera giao thông** — MCP tìm/chọn camera, WSS cấp ảnh và TFT/OLED hiển thị.
+  Chủ robot xác nhận các luồng ngoài Vision hoạt động tốt và khép nghiệm thu;
+  Vision hiện tắt ở production. Cấu hình mặc định 3 giây trên trang admin đang
+  chờ xác nhận sau khi tải lại trang, theo dõi tại roadmap backend.
 
 Các mục đã rời backlog implementation. Trạng thái kiểm chứng cụ thể được ghi
 trong feature doc hoặc README; dấu hoàn thành không có nghĩa mọi tổ hợp phần

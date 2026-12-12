@@ -1,10 +1,11 @@
 # 🚦 Camera giao thông — nghiệm thu và kế hoạch mở rộng
 
-> **Tình trạng hiện tại — 09/12/2026**
+> **Tình trạng hiện tại — 12/12/2026**
 > Chủ robot xác nhận các chức năng camera khác Vision hoạt động tốt và khép đợt
 > hiện tại. Vision đã tắt tại backend production (`TRAFFIC_CAMERA_VISION_ENABLED=false`),
-> không gọi OpenAI API. Firmware tối ưu chu kỳ snapshot đã build nhưng chưa flash
-> để đo thực tế. Tổng hợp tuyến A → B vẫn là ý tưởng riêng.
+> không gọi OpenAI API. Còn chờ xác nhận riêng rằng trang admin tải lại đúng mặc
+> định 3 giây đã lưu; nếu cần, kiểm tra thêm chu kỳ ảnh trên robot. Tổng hợp tuyến
+> A → B vẫn là ý tưởng riêng.
 
 Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử trên robot** và
 **ý tưởng cần thiết kế tiếp**. Hướng dẫn sử dụng nhanh nằm trong
@@ -17,16 +18,17 @@ Tài liệu này tách rõ ba việc: **đã tích hợp**, **còn phải thử 
 | MCP tìm kiếm và điều khiển | ✅ Đã tích hợp | Tìm địa chỉ/đường/giao lộ/phường; mở, xem trạng thái, dừng. |
 | Backend cấp ảnh | ✅ Đã deploy | Cấp phiên ảnh HTTPS có giới hạn và tự hết hạn. |
 | Firmware TFT/OLED | ✅ Đã build | TFT hiện JPEG; OLED hiện metadata rồi tự phục hồi. |
-| Nghiệm thu camera | ✅ Chủ robot xác nhận | Các chức năng camera khác Vision hoạt động tốt; bản build mới về chu kỳ chưa flash. |
+| Nghiệm thu camera thường | ✅ Chủ robot xác nhận | Các luồng ngoài Vision hoạt động tốt; đợt kiểm thử camera đã khép lại. |
+| Cấu hình chu kỳ ảnh mặc định | 🧪 Chờ xác nhận | Trang admin đã có bản sửa loader; tải lại trang để xác nhận giá trị đã lưu 3 giây được hiện đúng và dùng cho preview mới. |
 | Phân tích ảnh một camera | ⏸️ Tạm ngưng | Vision đã tích hợp nhưng cờ production tắt; không lấy ảnh và không gọi OpenAI API. |
 | Tổng hợp tuyến A → B | 🗺️ Lên kế hoạch | Chạy tại backend; không đưa mô hình vào ESP32. |
 
 ## ✅ Checklist regression cho lần cập nhật sau
 
-Chủ robot xác nhận các chức năng camera ngoài Vision hoạt động tốt; đợt hiện tại
-đã khép lại. Các mục dưới đây là checklist kỹ thuật cho lần sửa đổi hoặc mở rộng
-tiếp theo, không phải công việc còn mở. Riêng bản build mới về chu kỳ snapshot
-chưa được flash để đo thực tế.
+Chủ robot xác nhận các chức năng camera ngoài Vision hoạt động tốt; đợt kiểm thử
+camera đã khép lại. Các mục dưới đây là checklist hồi quy cho lần sửa đổi hoặc
+mở rộng tiếp theo, không phải yêu cầu nghiệm thu hiện tại. Riêng cấu hình mặc
+định 3 giây trên trang admin đang chờ xác nhận sau khi tải lại trang.
 
 ### 🔎 Tìm và chọn
 

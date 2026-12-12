@@ -121,8 +121,10 @@ quay về giao diện robot.
 
 ## ✅ Kiểm tra và nghiệm thu
 
-Firmware đã build cho board `kynangso-robot`; **chưa flash hoặc xác nhận trên
-robot thật**. Khi nghiệm thu, kiểm tra lần lượt:
+Chủ robot đã xác nhận các luồng camera ngoài Vision hoạt động tốt và khép đợt
+nghiệm thu hiện tại. Vision vẫn tắt ở production. Bản sửa loader cấu hình mặc
+định 3 giây trên trang admin đang chờ xác nhận sau khi tải lại trang. Danh sách
+dưới đây dùng làm checklist hồi quy nếu sửa camera về sau:
 
 1. Tìm đúng camera bằng địa chỉ, tên đường, giao lộ và phường/xã.
 2. Mở được kết quả đơn; chọn đúng kết quả trong danh sách nhiều camera.

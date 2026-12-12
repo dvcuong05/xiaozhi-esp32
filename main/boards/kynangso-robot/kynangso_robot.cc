@@ -10,10 +10,10 @@
 #include "features/firmware/robot_ota.h"
 #include "features/live_tv/robot_live_tv.h"
 #include "features/live_tv/robot_tv_controller.h"
-#include "features/traffic_camera/robot_traffic_camera.h"
 #include "features/motion/robot_drive.h"
 #include "features/storage/sd_storage.h"
 #include "features/time/vietnamese_lunar_calendar.h"
+#include "features/traffic_camera/robot_traffic_camera.h"
 #include "integration/robot_bridge_provisioning.h"
 #include "integration/robot_mcp_tools.h"
 #include "led/single_led.h"
@@ -31,8 +31,8 @@
 #include <cJSON.h>
 
 #include <algorithm>
-#include <cstring>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -242,7 +242,8 @@ private:
 
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
-            if (controller_ && controller_->HandleBluetoothButton(0)) return;
+            if (controller_ && controller_->HandleBluetoothButton(0))
+                return;
             auto& app = Application::GetInstance();
             if (app.GetDeviceState() == kDeviceStateStarting) {
                 EnterWifiConfigMode();
@@ -252,7 +253,8 @@ private:
         });
 
         volume_up_button_.OnClick([this]() {
-            if (controller_ && controller_->HandleBluetoothButton(-1)) return;
+            if (controller_ && controller_->HandleBluetoothButton(-1))
+                return;
             auto codec = GetAudioCodec();
             auto volume = codec->output_volume() + 10;
             if (volume > 100) {
@@ -263,13 +265,15 @@ private:
         });
 
         volume_up_button_.OnLongPress([this]() {
-            if (controller_ && controller_->HandleBluetoothButton(-1)) return;
+            if (controller_ && controller_->HandleBluetoothButton(-1))
+                return;
             GetAudioCodec()->SetOutputVolume(100);
             GetDisplay()->ShowNotification(Lang::Strings::MAX_VOLUME);
         });
 
         volume_down_button_.OnClick([this]() {
-            if (controller_ && controller_->HandleBluetoothButton(1)) return;
+            if (controller_ && controller_->HandleBluetoothButton(1))
+                return;
             auto codec = GetAudioCodec();
             auto volume = codec->output_volume() - 10;
             if (volume < 0) {
@@ -280,7 +284,8 @@ private:
         });
 
         volume_down_button_.OnLongPress([this]() {
-            if (controller_ && controller_->HandleBluetoothButton(2)) return;
+            if (controller_ && controller_->HandleBluetoothButton(2))
+                return;
             GetAudioCodec()->SetOutputVolume(0);
             GetDisplay()->ShowNotification(Lang::Strings::MUTED);
         });
@@ -331,7 +336,8 @@ private:
             }
             auto config = controller_->GetFaceConfig();
             const char* expression;
-            if (config.idle_emotion == kynangso::kFaceEmotionCount - 1 && !touch_speaking_preview_) {
+            if (config.idle_emotion == kynangso::kFaceEmotionCount - 1 &&
+                !touch_speaking_preview_) {
                 touch_speaking_preview_ = true;
                 expression = "speaking";
                 display_->PreviewFaceEmotion(expression, 5000);
@@ -378,8 +384,7 @@ private:
                     // toggle then opens listening using the existing audio path.
                     app.ToggleChatState();
                 });
-                ESP_LOGI(TAG,
-                         "Touch double-tap stopped motion, restored OLED, then started chat");
+                ESP_LOGI(TAG, "Touch double-tap stopped motion, restored OLED, then started chat");
                 return;
             }
             if (motion_stop == kynangso::TouchMotionStopResult::AlreadyStopping)
@@ -536,7 +541,8 @@ public:
     void SetPowerSaveLevel(PowerSaveLevel level) override {
         std::lock_guard<std::mutex> lock(wifi_power_mutex_);
         // Keep discovery and the first joystick handshake responsive at idle.
-        requested_wifi_power_ = level == PowerSaveLevel::LOW_POWER ? PowerSaveLevel::BALANCED : level;
+        requested_wifi_power_ =
+            level == PowerSaveLevel::LOW_POWER ? PowerSaveLevel::BALANCED : level;
         if (joystick_wifi_sessions_ == 0)
             WifiBoard::SetPowerSaveLevel(requested_wifi_power_);
     }
@@ -683,7 +689,7 @@ public:
             if (cJSON_IsArray(events_json) &&
                 cJSON_GetArraySize(events_json) <= kynangso::kMaxLunarCalendarEvents) {
                 const cJSON* item = nullptr;
-                cJSON_ArrayForEach(item, events_json) {
+                cJSON_ArrayForEach (item, events_json) {
                     if (!cJSON_IsObject(item)) {
                         event_count = kynangso::kMaxLunarCalendarEvents + 1;
                         break;
@@ -716,7 +722,7 @@ public:
                 return reject("calendar.lunar.events requires a valid date and event list");
             }
             controller_->ShowLunarCalendarResult(day, month, year, lunar, events, event_count,
-                                                  true);
+                                                 true);
             cJSON_AddStringToObject(response, "status", "queued");
             cJSON_AddNumberToObject(response, "lunar_day", lunar.day);
             cJSON_AddNumberToObject(response, "lunar_month", lunar.month);
@@ -754,7 +760,7 @@ public:
                          cJSON_GetArraySize(tiles_json) <= kynangso::kMarketBulletinMaxTiles;
             if (valid) {
                 const cJSON* tile_json = nullptr;
-                cJSON_ArrayForEach(tile_json, tiles_json) {
+                cJSON_ArrayForEach (tile_json, tiles_json) {
                     if (!cJSON_IsObject(tile_json)) {
                         valid = false;
                         break;
@@ -784,7 +790,7 @@ public:
                     tile.available = cJSON_IsTrue(available_json);
                     tile.stale = cJSON_IsTrue(stale_json);
                     const cJSON* row_json = nullptr;
-                    cJSON_ArrayForEach(row_json, rows_json) {
+                    cJSON_ArrayForEach (row_json, rows_json) {
                         if (!cJSON_IsObject(row_json)) {
                             valid = false;
                             break;
@@ -823,6 +829,7 @@ public:
             const cJSON* subtitle_json = cJSON_GetObjectItemCaseSensitive(root, "subtitle");
             const cJSON* layout_json = cJSON_GetObjectItemCaseSensitive(root, "layout");
             const cJSON* rows_json = cJSON_GetObjectItemCaseSensitive(root, "rows");
+            const cJSON* dates_json = cJSON_GetObjectItemCaseSensitive(root, "dates");
             kynangso::FootballBulletin bulletin{};
             bool valid_layout = true;
             if (layout_json != nullptr) {
@@ -838,18 +845,33 @@ public:
                     valid_layout = false;
                 }
             }
-            bool valid = cJSON_IsString(title_json) && title_json->valuestring &&
-                         std::strlen(title_json->valuestring) <= 48 &&
-                         cJSON_IsString(subtitle_json) && subtitle_json->valuestring &&
-                         std::strlen(subtitle_json->valuestring) <= 32 &&
-                         cJSON_IsArray(rows_json) && cJSON_GetArraySize(rows_json) >= 1 &&
-                         cJSON_GetArraySize(rows_json) <= kynangso::kFootballBulletinMaxRows &&
-                         valid_layout;
+            bool valid =
+                cJSON_IsString(title_json) && title_json->valuestring &&
+                std::strlen(title_json->valuestring) <= 48 && cJSON_IsString(subtitle_json) &&
+                subtitle_json->valuestring && std::strlen(subtitle_json->valuestring) <= 32 &&
+                cJSON_IsArray(rows_json) && cJSON_GetArraySize(rows_json) >= 1 &&
+                cJSON_GetArraySize(rows_json) <= kynangso::kFootballBulletinMaxRows && valid_layout;
+            if (dates_json != nullptr) {
+                if (!cJSON_IsArray(dates_json) ||
+                    cJSON_GetArraySize(dates_json) > kynangso::kFootballBulletinMaxDates) {
+                    valid = false;
+                } else {
+                    const cJSON* date_json = nullptr;
+                    cJSON_ArrayForEach (date_json, dates_json) {
+                        if (!cJSON_IsString(date_json) || !date_json->valuestring ||
+                            std::strlen(date_json->valuestring) > 5) {
+                            valid = false;
+                            break;
+                        }
+                        bulletin.dates[bulletin.date_count++] = date_json->valuestring;
+                    }
+                }
+            }
             if (valid) {
                 bulletin.title = title_json->valuestring;
                 bulletin.subtitle = subtitle_json->valuestring;
                 const cJSON* row_json = nullptr;
-                cJSON_ArrayForEach(row_json, rows_json) {
+                cJSON_ArrayForEach (row_json, rows_json) {
                     if (!cJSON_IsObject(row_json)) {
                         valid = false;
                         break;
@@ -869,13 +891,16 @@ public:
                         row.right = value_json->valuestring;
                         continue;
                     }
-                    const cJSON* full_left_json = cJSON_GetObjectItemCaseSensitive(row_json, "left");
+                    const cJSON* full_left_json =
+                        cJSON_GetObjectItemCaseSensitive(row_json, "left");
                     const cJSON* center_json = cJSON_GetObjectItemCaseSensitive(row_json, "center");
                     const cJSON* right_json = cJSON_GetObjectItemCaseSensitive(row_json, "right");
                     const cJSON* left_winner_json =
                         cJSON_GetObjectItemCaseSensitive(row_json, "left_winner");
                     const cJSON* right_winner_json =
                         cJSON_GetObjectItemCaseSensitive(row_json, "right_winner");
+                    const cJSON* date_index_json =
+                        cJSON_GetObjectItemCaseSensitive(row_json, "date_index");
                     if ((full_left_json != nullptr &&
                          (!cJSON_IsString(full_left_json) || !full_left_json->valuestring ||
                           std::strlen(full_left_json->valuestring) > 72)) ||
@@ -884,7 +909,13 @@ public:
                         std::strlen(center_json->valuestring) > 32 ||
                         std::strlen(right_json->valuestring) > 72 ||
                         (left_winner_json != nullptr && !cJSON_IsBool(left_winner_json)) ||
-                        (right_winner_json != nullptr && !cJSON_IsBool(right_winner_json))) {
+                        (right_winner_json != nullptr && !cJSON_IsBool(right_winner_json)) ||
+                        (date_index_json != nullptr &&
+                         (!cJSON_IsNumber(date_index_json) || date_index_json->valueint < 0 ||
+                          date_index_json->valueint >= kynangso::kFootballBulletinMaxDates ||
+                          (bulletin.date_count > 0 &&
+                           static_cast<size_t>(date_index_json->valueint) >=
+                               bulletin.date_count)))) {
                         valid = false;
                         break;
                     }
@@ -894,6 +925,8 @@ public:
                     row.right = right_json->valuestring;
                     row.left_winner = cJSON_IsTrue(left_winner_json);
                     row.right_winner = cJSON_IsTrue(right_winner_json);
+                    if (cJSON_IsNumber(date_index_json))
+                        row.date_index = static_cast<size_t>(date_index_json->valueint);
                 }
             }
             const size_t accepted_rows = bulletin.row_count;
@@ -912,16 +945,16 @@ public:
             const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");
             const cJSON* detail_json = cJSON_GetObjectItemCaseSensitive(root, "detail");
             if (!cJSON_IsString(outcome_json) || !outcome_json->valuestring ||
-                std::strlen(outcome_json->valuestring) > 12 ||
-                !cJSON_IsString(title_json) || !title_json->valuestring ||
-                std::strlen(title_json->valuestring) > 72 ||
+                std::strlen(outcome_json->valuestring) > 12 || !cJSON_IsString(title_json) ||
+                !title_json->valuestring || std::strlen(title_json->valuestring) > 72 ||
                 !cJSON_IsString(detail_json) || !detail_json->valuestring ||
                 std::strlen(detail_json->valuestring) > 128 || !controller_ ||
                 !controller_->ShowLotteryResult(outcome_json->valuestring, title_json->valuestring,
                                                 detail_json->valuestring)) {
                 cJSON_Delete(response);
                 cJSON_Delete(root);
-                return reject("display.lottery_result requires a bounded outcome, title and detail");
+                return reject(
+                    "display.lottery_result requires a bounded outcome, title and detail");
             }
             cJSON_AddStringToObject(response, "status", "queued");
             cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
@@ -998,18 +1031,16 @@ public:
             const cJSON* numbers_json = cJSON_GetObjectItemCaseSensitive(root, "numbers");
             const cJSON* special_json = cJSON_GetObjectItemCaseSensitive(root, "special_number");
             kynangso::LotteryDraw draw{};
-            bool valid = cJSON_IsString(mode_json) && mode_json->valuestring &&
-                         cJSON_IsString(game_json) && game_json->valuestring &&
-                         cJSON_IsString(outcome_json) && outcome_json->valuestring &&
-                         cJSON_IsString(title_json) && title_json->valuestring &&
-                         std::strlen(title_json->valuestring) > 0 &&
-                         std::strlen(title_json->valuestring) <= 48 &&
-                         cJSON_IsString(subtitle_json) && subtitle_json->valuestring &&
-                         std::strlen(subtitle_json->valuestring) <= 40 &&
-                         cJSON_IsString(status_json) && status_json->valuestring &&
-                         std::strlen(status_json->valuestring) <= 48 &&
-                         cJSON_IsArray(numbers_json) && cJSON_GetArraySize(numbers_json) >= 1 &&
-                         cJSON_GetArraySize(numbers_json) <= 6;
+            bool valid =
+                cJSON_IsString(mode_json) && mode_json->valuestring && cJSON_IsString(game_json) &&
+                game_json->valuestring && cJSON_IsString(outcome_json) &&
+                outcome_json->valuestring && cJSON_IsString(title_json) &&
+                title_json->valuestring && std::strlen(title_json->valuestring) > 0 &&
+                std::strlen(title_json->valuestring) <= 48 && cJSON_IsString(subtitle_json) &&
+                subtitle_json->valuestring && std::strlen(subtitle_json->valuestring) <= 40 &&
+                cJSON_IsString(status_json) && status_json->valuestring &&
+                std::strlen(status_json->valuestring) <= 48 && cJSON_IsArray(numbers_json) &&
+                cJSON_GetArraySize(numbers_json) >= 1 && cJSON_GetArraySize(numbers_json) <= 6;
             if (valid) {
                 if (std::strcmp(mode_json->valuestring, "result") == 0) {
                     draw.mode = kynangso::LotteryDrawMode::Result;
@@ -1040,17 +1071,17 @@ public:
                 draw.subtitle = subtitle_json->valuestring;
                 draw.status_text = status_json->valuestring;
                 const int expected_count = draw.game == kynangso::LotteryDrawGame::Province ? 1 : 6;
-                const int max_number = draw.game == kynangso::LotteryDrawGame::Mega645
-                                           ? 45
-                                           : draw.game == kynangso::LotteryDrawGame::Power655 ? 55 : 99;
+                const int max_number = draw.game == kynangso::LotteryDrawGame::Mega645    ? 45
+                                       : draw.game == kynangso::LotteryDrawGame::Power655 ? 55
+                                                                                          : 99;
                 if (cJSON_GetArraySize(numbers_json) != expected_count ||
                     (draw.mode == kynangso::LotteryDrawMode::Result &&
                      draw.game == kynangso::LotteryDrawGame::Province))
                     valid = false;
                 draw.number_count = static_cast<size_t>(cJSON_GetArraySize(numbers_json));
                 for (size_t index = 0; valid && index < draw.number_count; ++index) {
-                    const cJSON* number_json = cJSON_GetArrayItem(numbers_json,
-                                                                  static_cast<int>(index));
+                    const cJSON* number_json =
+                        cJSON_GetArrayItem(numbers_json, static_cast<int>(index));
                     if (!cJSON_IsNumber(number_json) || number_json->valuedouble < 0 ||
                         number_json->valuedouble > max_number ||
                         number_json->valuedouble != number_json->valueint ||
@@ -1092,7 +1123,7 @@ public:
             if (cJSON_IsArray(names_json) && cJSON_GetArraySize(names_json) >= 2 &&
                 cJSON_GetArraySize(names_json) <= 16 && winner != nullptr) {
                 const cJSON* item = nullptr;
-                cJSON_ArrayForEach(item, names_json) {
+                cJSON_ArrayForEach (item, names_json) {
                     if (!cJSON_IsString(item) || !item->valuestring ||
                         std::strlen(item->valuestring) > 48) {
                         names.clear();
@@ -1462,8 +1493,9 @@ public:
 
         // Create web server (start it when WiFi connects)
         ESP_LOGI(TAG, "Dang tao web server");
-        web_server_ =
-            new WebServer(*controller_, *tv_controller_, [this](WebServer::TouchGesture gesture) {
+        web_server_ = new WebServer(
+            *controller_, *tv_controller_,
+            [this](WebServer::TouchGesture gesture) {
                 switch (gesture) {
                     case WebServer::TouchGesture::Tap:
                         HandleTouchTap();
@@ -1475,7 +1507,8 @@ public:
                         HandleTouchHold();
                         break;
                 }
-            }, [this](bool active) { SetJoystickWifiActive(active); });
+            },
+            [this](bool active) { SetJoystickWifiActive(active); });
         tv_controller_->SetBeforePlay([this]() {
             web_server_->StopSdSlideshow();
             ClearSdPlaylist();

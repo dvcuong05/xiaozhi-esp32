@@ -8,6 +8,9 @@ LV_FONT_DECLARE(robot_oled_font_10);
 namespace kynangso {
 namespace {
 
+constexpr std::array<uint32_t, kFootballBulletinMaxDates> kFixtureDateColors = {
+    0xFFD166, 0x55D6FF, 0x8BE0A0, 0xFF8CB4, 0xFF9D6E, 0xB6A0FF, 0xF0E36D};
+
 struct CategoryStyle {
     const char* title;
     uint32_t accent;
@@ -126,6 +129,8 @@ void RobotMarketBulletinView::SetFont(const lv_font_t* fallback_font) {
     rebind_label(sequence_, &compact_font_);
     rebind_label(updated_at_, football_mode_ ? &text_font_ : &compact_font_);
     rebind_label(currency_, football_standings_ ? &text_font_ : &compact_font_);
+    for (auto* label : fixture_date_labels_)
+        rebind_label(label, &compact_font_);
 
     if (rows_ != nullptr) {
         for (int32_t row_index = 0; row_index < lv_obj_get_child_count(rows_); ++row_index) {
@@ -175,6 +180,13 @@ void RobotMarketBulletinView::Build() {
     lv_obj_set_style_text_align(sequence_, LV_TEXT_ALIGN_RIGHT, 0);
     updated_at_ =
         CreateLabel(card_, 38, 23, width_ - 91, 13, &compact_font_, 0x91A9BE, LV_LABEL_LONG_DOT);
+    for (auto& label : fixture_date_labels_) {
+        label = CreateLabel(card_, 38, 22, width_ - 46, 16, &compact_font_, 0xFFF7FF,
+                            LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(label, "");
+        lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+    }
     currency_ =
         CreateLabel(card_, width_ - 48, 23, 38, 13, &compact_font_, 0x38BDF8, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_align(currency_, LV_TEXT_ALIGN_RIGHT, 0);
@@ -253,6 +265,21 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
     SetContent("football", bulletin.title, bulletin.subtitle, false, false, nullptr, 0, 0, 1);
     lv_obj_clean(rows_);
 
+    if (bulletin.layout == FootballBulletinLayout::Fixtures && bulletin.date_count > 0) {
+        lv_obj_add_flag(updated_at_, LV_OBJ_FLAG_HIDDEN);
+        const size_t date_count = std::min(bulletin.date_count, fixture_date_labels_.size());
+        const int dates_width = width_ - 46;
+        const int date_slot_width = dates_width / static_cast<int>(date_count);
+        for (size_t i = 0; i < date_count; ++i) {
+            auto* label = fixture_date_labels_[i];
+            lv_obj_set_pos(label, 38 + static_cast<int>(i) * date_slot_width, 22);
+            lv_obj_set_size(label, date_slot_width, 16);
+            lv_label_set_text(label, bulletin.dates[i].c_str());
+            lv_obj_set_style_text_color(label, lv_color_hex(kFixtureDateColors[i]), 0);
+            lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+
     const bool standings = bulletin.layout == FootballBulletinLayout::Standings;
     lv_obj_set_style_text_font(updated_at_, &text_font_, 0);
     if (standings) {
@@ -325,9 +352,13 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
         } else if (bulletin.layout == FootballBulletinLayout::Fixtures) {
             const int center_width = 56;
             const int team_width = (row_width - center_width) / 2;
+            const uint32_t time_color =
+                bulletin.date_count > 0 && item.date_index < kFixtureDateColors.size()
+                    ? kFixtureDateColors[item.date_index]
+                    : primary_text;
             create_label(row, item.left, 2, 0, team_width - 4, row_height, primary_text,
                          LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
-            create_label(row, item.center, team_width, 1, center_width, row_height - 2, 0xF2D9F5,
+            create_label(row, item.center, team_width, 1, center_width, row_height - 2, time_color,
                          LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_DOT);
             create_label(row, item.right, team_width + center_width + 2, 0, team_width - 4,
                          row_height, primary_text, LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
@@ -349,6 +380,9 @@ void RobotMarketBulletinView::SetContent(const std::string& category, const std:
     StopScroll();
     const CategoryStyle style = StyleFor(category);
     const bool football = category == "football";
+    lv_obj_clear_flag(updated_at_, LV_OBJ_FLAG_HIDDEN);
+    for (auto* label : fixture_date_labels_)
+        lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_pad_row(rows_, football ? 0 : 1, 0);
     lv_obj_set_style_bg_color(root_, lv_color_hex(football ? 0x37003C : 0x080B12), 0);
     if (football) {

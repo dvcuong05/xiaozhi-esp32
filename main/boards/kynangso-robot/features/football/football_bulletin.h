@@ -8,6 +8,7 @@
 namespace kynangso {
 
 inline constexpr size_t kFootballBulletinMaxRows = 20;
+inline constexpr size_t kFootballBulletinMaxDates = 7;
 
 enum class FootballBulletinLayout { Legacy, Standings, Results, Fixtures };
 
@@ -17,6 +18,7 @@ struct FootballBulletinRow {
     std::string right;
     bool left_winner = false;
     bool right_winner = false;
+    size_t date_index = 0;
 };
 
 struct FootballBulletin {
@@ -24,7 +26,9 @@ struct FootballBulletin {
     std::string title;
     std::string subtitle;
     std::array<FootballBulletinRow, kFootballBulletinMaxRows> rows{};
+    std::array<std::string, kFootballBulletinMaxDates> dates{};
     size_t row_count = 0;
+    size_t date_count = 0;
 };
 
 }  // namespace kynangso

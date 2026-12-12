@@ -30,6 +30,7 @@ private:
     lv_obj_t* title_ = nullptr;
     lv_obj_t* sequence_ = nullptr;
     lv_obj_t* updated_at_ = nullptr;
+    std::array<lv_obj_t*, kFootballBulletinMaxDates> fixture_date_labels_{};
     lv_obj_t* currency_ = nullptr;
     lv_obj_t* divider_ = nullptr;
     lv_obj_t* rows_ = nullptr;
@@ -45,8 +46,7 @@ private:
     void BuildCategoryIcon(const std::string& category, uint32_t accent);
     void SetContent(const std::string& category, const std::string& title,
                     const std::string& updated_at, bool stale, bool available,
-                    const DisplayBulletinRow* rows, size_t row_count, size_t index,
-                    size_t total);
+                    const DisplayBulletinRow* rows, size_t row_count, size_t index, size_t total);
     void StopScroll();
     void StartScroll();
     static void OnScrollTimer(lv_timer_t* timer);

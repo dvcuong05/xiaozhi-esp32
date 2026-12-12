@@ -605,7 +605,7 @@ public:
                 if (display_ && display_->StartDailyBriefing(std::move(view), true, heading,
                                                             false, "SePay") &&
                     ring && app.GetDeviceState() == kDeviceStateIdle &&
-                    (!speak || !kynangso::SpeakCredit(spoken_amount, sample)))
+                    (!speak || !kynangso::SpeakCredit(sd_storage_, spoken_amount, sample)))
                     app.PlaySound(Lang::Sounds::OGG_POPUP);
             });
             if (result_json)

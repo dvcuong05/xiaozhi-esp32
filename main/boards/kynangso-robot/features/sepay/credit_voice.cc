@@ -5,10 +5,10 @@
 
 #include "application.h"
 
-extern "C" {
-extern const uint8_t _binary_sepay_vi_pack_start[];
-extern const uint8_t _binary_sepay_vi_pack_end[];
-}
+#include "assets/lang_config.h"
+#include "esp_heap_caps.h"
+#include "esp_crc.h"
+#include "features/storage/sd_storage.h"
 
 namespace kynangso {
 namespace {
@@ -68,13 +68,30 @@ struct Phrase {
         Add(Dong);
     }
 
-    void Play() const {
+    void Play(SdStorage& storage) const {
         auto& app = Application::GetInstance();
         auto& audio = app.GetAudioService();
-        const auto* data = _binary_sepay_vi_pack_start;
-        const auto size = _binary_sepay_vi_pack_end - data;
-        if (size < 24 * 4)
+        FILE* file = nullptr;
+        constexpr size_t limit = 65536;
+        size_t size = 0;
+        std::unique_ptr<uint8_t, decltype(&heap_caps_free)> pack(nullptr, heap_caps_free);
+        if (storage.OpenAudioFile("/robot/sepay_vi.pack", file)) {
+            pack.reset(static_cast<uint8_t*>(heap_caps_malloc(limit, MALLOC_CAP_SPIRAM)));
+            if (pack && !storage.ReadAudioFile(file, reinterpret_cast<char*>(pack.get()), limit, size))
+                size = 0;
+            storage.CloseAudioFile(file);
+        }
+        const auto* data = pack.get();
+        uint32_t crc = 0;
+        if (size >= 100)
+            std::memcpy(&crc, data + size - 4, 4);
+        if (size < 100 || size == limit || esp_crc32_le(0, data, size - 4) != crc) {
+            if (app.GetDeviceState() == kDeviceStateIdle && audio.IsPlaybackIdle() &&
+                audio.GetPlaybackGeneration() == generation)
+                audio.PlaySound(Lang::Sounds::OGG_POPUP);
             return;
+        }
+        size -= 4;
         for (int i = 0; i < count; ++i) {
             uint32_t offsets[2];
             std::memcpy(offsets, data + words[i] * 4, sizeof(offsets));
@@ -86,7 +103,7 @@ struct Phrase {
                     return;
                 const int length = data[pos] | (data[pos + 1] << 8);
                 pos += 2;
-                if (!length || pos + length > offsets[1])
+                if (!length || length > 1275 || pos + length > offsets[1])
                     return;
                 auto packet = std::make_unique<AudioStreamPacket>();
                 packet->sample_rate = 16000;
@@ -106,7 +123,7 @@ std::atomic<bool> speaking{false};
 Phrase phrase{};
 }  // namespace
 
-bool SpeakCredit(const std::string& digits, bool demo) {
+bool SpeakCredit(SdStorage& storage, const std::string& digits, bool demo) {
     if (digits.size() > 15 || digits.find_first_not_of("0123456789") != std::string::npos)
         return false;
     auto& audio = Application::GetInstance().GetAudioService();
@@ -114,12 +131,12 @@ bool SpeakCredit(const std::string& digits, bool demo) {
         return true;  // Skip overlapping announcements.
     phrase.Compose(digits, demo);
     phrase.generation = audio.GetPlaybackGeneration();
-    auto task = [](void*) {
-        phrase.Play();
+    auto task = [](void* arg) {
+        phrase.Play(*static_cast<SdStorage*>(arg));
         speaking.store(false);
         vTaskDelete(nullptr);
     };
-    if (xTaskCreate(task, "credit_voice", 4096, nullptr, 3, nullptr) == pdPASS)
+    if (xTaskCreate(task, "credit_voice", 5120, &storage, 3, nullptr) == pdPASS)
         return true;
     speaking.store(false);
     return false;

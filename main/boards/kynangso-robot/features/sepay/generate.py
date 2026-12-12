@@ -4,6 +4,7 @@ import struct
 import subprocess
 import sys
 import wave
+import zlib
 from pathlib import Path
 
 from piper_tts import PiperVoice, SynthesisConfig
@@ -33,12 +34,13 @@ def packets(ogg):
 def render(text):
     wav = io.BytesIO()
     with wave.open(wav, "wb") as out:
-        voice.synthesize_wav(text, out, SynthesisConfig(length_scale=0.89))
+        voice.synthesize_wav(text, out, SynthesisConfig(length_scale=1.18))
     result = subprocess.run([
         "ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-af",
-        "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.02,"
-        "areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.022,areverse",
-        "-ar", "16000", "-ac", "1", "-c:a", "libopus", "-b:a", "20k",
+        "silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.04,"
+        "areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.05,areverse,"
+        "atempo=0.83,volume=-3dB,apad=pad_dur=0.11",
+        "-ar", "16000", "-ac", "1", "-c:a", "libopus", "-b:a", "32k",
         "-frame_duration", "60", "-f", "ogg", "pipe:1"
     ], input=wav.getvalue(), capture_output=True, check=True)
     data = b"".join(packets(result.stdout))
@@ -52,7 +54,7 @@ if __name__ == "__main__":
     offsets = [4 * (len(clips) + 1)]
     for clip in clips:
         offsets.append(offsets[-1] + len(clip))
-    Path(__file__).with_name("sepay_vi.pack").write_bytes(
-        struct.pack(f"<{len(offsets)}I", *offsets) + b"".join(clips)
-    )
+    data = struct.pack(f"<{len(offsets)}I", *offsets) + b"".join(clips)
+    assert len(data) + 4 < 65536
+    Path(__file__).with_name("sepay_vi.pack").write_bytes(data + struct.pack("<I", zlib.crc32(data)))
     print("Clip sizes:", list(map(len, clips)))

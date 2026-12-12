@@ -12,7 +12,14 @@ Chọn **Thử cấu hình đã lưu** để kiểm tra robot trước khi kết
 
 ## 🔊 V1.1 · Chọn cách báo tiền
 
-V1 đã chạy trên robot. Bản V1.1 cần nạp firmware mới một lần bằng `kynangso-flash-firmware.bat`. Bộ giọng đã có trong firmware, không cần thẻ nhớ hay tài khoản dịch vụ đọc giọng.
+V1 đã chạy trên robot. Bản V1.1 cần nạp firmware mới một lần bằng `kynangso-flash-firmware.bat`.
+### 💾 Cài giọng tùy chọn
+
+- Chỉ dùng TFT hoặc chuông thì không cần microSD. Firmware mới không nhúng bộ giọng.
+- Để đọc tiếng Việt, mở **Thẻ nhớ** trên web của robot. Vào thư mục `/robot` (tạo nếu thiếu), tải [sepay_vi.pack](../../../features/sepay/sepay_vi.pack) lên. Đường dẫn trên thẻ phải là `/robot/sepay_vi.pack`.
+- Thay giọng bằng cách ghi đè file khi loa đang rảnh. Lần báo tiếp theo tự dùng bản mới. Nếu thiếu thẻ, thiếu file hoặc sai CRC, robot dùng chuông khi đang rảnh và đã bật âm thanh.
+
+### ⚙️ Bật trên MyRobot
 
 1. Mở lại MyRobot, chọn đúng robot và bật **Âm thanh thông báo** cùng **Đọc tiếng Việt thay chuông**.
 2. Giữ **Ẩn số tiền** nếu ở nơi đông người. Chỉ bỏ ẩn khi muốn cả màn hình và loa công bố số tiền.
@@ -42,10 +49,10 @@ Cài FFmpeg có libopus và Python. Tải [mô hình VAIS1000 medium](https://hu
 ```powershell
 python -m pip install piper-tts==1.9.1
 python main/boards/kynangso-robot/features/sepay/generate.py .\vi_VN-vais1000-medium.onnx
-.\kynangso-build-firmware.bat
+
 ```
 
-Giữ thứ tự từ trong `generate.py` khớp với `Token` trong `credit_voice.cc`. Nếu thay giọng, thử các số 15, 21, 105, 1.005.000 và kiểm tra dấu tiếng Việt trên loa thật.
+Chép file vừa tạo vào thẻ. Gói phải nhỏ hơn 64 KiB và có CRC32 ở cuối. Giữ thứ tự từ trong `generate.py` khớp với `Token` trong `credit_voice.cc`. Nếu thay giọng, thử các số 15, 21, 105, 1.005.000 và kiểm tra dấu tiếng Việt trên loa thật.
 
 **Nguồn giọng** · [Piper vi_VN-vais1000-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD), tinh chỉnh từ hifi_tts_92 (Cori Samuel). Theo thẻ mô hình, bộ dữ liệu [VAIS 1000 Vietnamese Speech Synthesis Corpus](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus) dùng [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Các đoạn được tổng hợp, chỉnh tốc độ, cắt khoảng lặng và nén Opus.
 

@@ -572,6 +572,41 @@ public:
                                         std::strcmp(type->valuestring, "numerology.reading") == 0;
         const bool feng_shui_command = cJSON_IsString(type) && type->valuestring &&
                                        std::strcmp(type->valuestring, "feng_shui.reading") == 0;
+        if (cJSON_IsString(type) && std::strcmp(type->valuestring, "bank.credit") == 0) {
+            const auto* sound = cJSON_GetObjectItemCaseSensitive(root, "sound");
+            const auto* demo = cJSON_GetObjectItemCaseSensitive(root, "demo");
+            const auto* amount = cJSON_GetObjectItemCaseSensitive(root, "amount");
+            const char* digits = cJSON_GetStringValue(amount);
+            if (!cJSON_IsBool(sound) || !cJSON_IsBool(demo) ||
+                (amount && (!digits || !*digits || *digits == '0' || std::strlen(digits) > 15 ||
+                            std::strspn(digits, "0123456789") != std::strlen(digits)))) {
+                cJSON_Delete(root);
+                return reject("Invalid credit notification");
+            }
+            std::string label = digits ? digits : "Có tiền vào";
+            if (digits) {
+                for (int i = static_cast<int>(label.size()) - 3; i > 0; i -= 3)
+                    label.insert(i, ".");
+                label = "+" + label + " VND";
+            }
+            const bool ring = cJSON_IsTrue(sound);
+            const bool sample = cJSON_IsTrue(demo);
+            cJSON_Delete(root);
+            Application::GetInstance().Schedule([this, label, ring, sample]() {
+                kynangso::UpcomingScheduleList view;
+                view.clock_ready = true;
+                view.events.push_back({{}, {}, label, {}});
+                auto& app = Application::GetInstance();
+                const char* heading = sample ? "Mẫu thử" : "Tiền vào";
+                if (display_ && display_->StartDailyBriefing(std::move(view), true, heading,
+                                                            false, "SePay") &&
+                    ring && app.GetDeviceState() == kDeviceStateIdle)
+                    app.PlaySound(Lang::Sounds::OGG_POPUP);
+            });
+            if (result_json)
+                *result_json = R"({"status":"queued"})";
+            return true;
+        }
         if (tv_command) {
             cJSON_Delete(root);
             return tv_controller_ &&

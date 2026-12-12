@@ -61,7 +61,8 @@ public:
     void SetUpcomingScheduleProvider(std::function<kynangso::UpcomingScheduleList()> provider);
     std::string BriefingWeather();
     bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules, bool single_card = false,
-                            const char* heading = nullptr, bool page_each_item = false);
+                            const char* heading = nullptr, bool page_each_item = false,
+                            const char* title = "Calendar");
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     bool StartExploration(std::string* unavailable_reason = nullptr);
@@ -252,6 +253,7 @@ private:
     bool single_briefing_card_ = false;
     bool briefing_page_each_item_ = false;
     std::string briefing_heading_;
+    std::string briefing_title_;
     int daily_briefing_stage_ = 0;
     int daily_briefing_ticks_ = 0;
     int daily_briefing_rendered_stage_ = 0;

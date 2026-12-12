@@ -1240,7 +1240,7 @@ std::string KyNangSoRobotDisplay::BriefingWeather() {
 
 bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules,
                                              bool single_card, const char* heading,
-                                             bool page_each_item) {
+                                             bool page_each_item, const char* title) {
     DisplayLockGuard lock(this);
     if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
         return false;
@@ -1250,6 +1250,7 @@ bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList sch
         return false;
 
     single_briefing_card_ = single_card;
+    briefing_title_ = title;
     briefing_page_each_item_ = page_each_item && !schedules.events.empty();
     briefing_heading_ = heading ? heading : single_card ? "Kịp giờ" : "Hôm nay";
     daily_schedules_ = std::move(schedules);
@@ -1291,7 +1292,8 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
                 {true, {self->daily_schedules_.events[stage - 1]}}, page.c_str(), "Tiến độ");
         } else if (stage == 1) {
             self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
-                                                   self->briefing_heading_.c_str());
+                                                   self->briefing_heading_.c_str(),
+                                                   self->briefing_title_.c_str());
         } else if (stage == 2) {
             const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
             self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",

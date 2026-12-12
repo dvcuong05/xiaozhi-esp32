@@ -316,6 +316,10 @@ void RobotInfoShuttleView::SelectPage(lv_obj_t* page) {
         StopWeatherAnimation();
     if (page != schedule_page_)
         StopScheduleScroll();
+    if (credit_page_ && page != credit_page_) {
+        lv_obj_delete(credit_page_);
+        credit_page_ = nullptr;
+    }
     for (auto* candidate : {face_page_, schedule_page_, weather_page_}) {
         if (candidate == nullptr)
             continue;
@@ -331,6 +335,53 @@ void RobotInfoShuttleView::SelectPage(lv_obj_t* page) {
 }
 
 void RobotInfoShuttleView::ShowFace() { SelectPage(face_page_); }
+
+void RobotInfoShuttleView::ShowCredit(const std::string& label, const std::string& heading) {
+    if (!credit_page_)
+        credit_page_ = lv_obj_create(root_);
+    auto* page = credit_page_;
+    lv_obj_clean(page);
+    StylePage(page, width_, height_, 0x073D45, 0x071528);
+    lv_obj_set_style_bg_color(page, lv_color_hex(0x073D45), 0);
+    lv_obj_set_style_bg_grad_dir(page, LV_GRAD_DIR_VER, 0);
+    constexpr uint32_t mint = 0x63FFCC, gold = 0xFFCE61;
+    const int x = width_ / 2;
+    const bool demo = heading == "Mẫu thử";
+    const bool visible = !label.empty() && label.front() == '+';
+    Label(page, 14, 10, 90, 28, "SePay", 0xFFFFFF, &robot_info_bold_20);
+    Shape(page, width_ - 102, 10, 90, 27, demo ? gold : mint, 14, LV_OPA_20);
+    Label(page, width_ - 102, 13, 90, 23, heading.c_str(), demo ? gold : mint,
+          &robot_info_font_16, LV_TEXT_ALIGN_CENTER);
+
+    // Coin sliding into a wallet.
+    Shape(page, x - 50, 43, 100, 100, mint, LV_RADIUS_CIRCLE, LV_OPA_10);
+    Shape(page, x - 34, 79, 64, 44, 0x129C92, 9);
+    Shape(page, x - 29, 84, 58, 23, 0x062A39, 5);
+    Shape(page, x - 21, 54, 42, 42, gold, LV_RADIUS_CIRCLE);
+    Shape(page, x - 16, 59, 32, 32, 0xEE912B, LV_RADIUS_CIRCLE);
+    Shape(page, x - 10, 73, 20, 4, 0xFFF8BF, 2);
+    Shape(page, x - 2, 65, 4, 20, 0xFFF8BF, 2);
+    Shape(page, x - 34, 91, 67, 37, mint, 7);
+    Shape(page, x + 9, 100, 28, 18, 0x118675, 8);
+    Shape(page, x + 14, 106, 6, 6, 0xFFFFFF, LV_RADIUS_CIRCLE);
+
+    const auto* font = &robot_info_bold_20;
+    for (auto* candidate : {&robot_info_bold_36, &robot_info_bold_20, &robot_info_font_16,
+                            &robot_time_font_14}) {
+        lv_point_t size;
+        lv_text_get_size(&size, label.c_str(), candidate, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        font = candidate;
+        if (size.x <= width_ - 8)
+            break;
+    }
+    Label(page, 4, 170 - font->line_height / 2, width_ - 8, font->line_height + 2,
+          label.c_str(), mint, font, LV_TEXT_ALIGN_CENTER);
+    Shape(page, x - 83, 211, 32, 2, gold, 1);
+    Shape(page, x + 51, 211, 32, 2, gold, 1);
+    Label(page, 0, 201, width_, 24, visible ? "VND" : "Đã ẩn tiền", gold,
+          &robot_info_font_16, LV_TEXT_ALIGN_CENTER);
+    SelectPage(page);
+}
 
 void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, const char* heading,
                                        const char* title) {

@@ -23,6 +23,7 @@ public:
     void SetFont(const lv_font_t* font);
     void SetColorThemes(int calendar_theme, int weather_theme);
     void ShowFace();
+    void ShowCredit(const std::string& label, const std::string& heading);
     void ShowSchedule(const UpcomingScheduleList& schedules, const char* heading = "- TODO",
                       const char* title = "Calendar");
     void ShowWeather(const std::string& summary, const std::string& configured_location,
@@ -36,6 +37,7 @@ private:
     int weather_theme_ = 0;
     lv_obj_t* root_ = nullptr;
     lv_obj_t* face_page_ = nullptr;
+    lv_obj_t* credit_page_ = nullptr;
     lv_obj_t* schedule_page_ = nullptr;
     lv_obj_t* weather_page_ = nullptr;
     lv_obj_t* schedule_title_ = nullptr;

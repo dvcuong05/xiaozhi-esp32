@@ -10,11 +10,44 @@ Chọn **Thử cấu hình đã lưu** để kiểm tra robot trước khi kết
 - Bấm **Lưu và tạo khóa**. Trên SePay, chọn webhook tiền vào dạng JSON, API Key và URL hiển thị trong MyRobot. Dùng **Lưu** khi chỉ đổi bộ lọc.
 - Mặc định ẩn số tiền. Khi bỏ ẩn, TFT có thể hiện **+50.000 VND**.
 
+## 🔊 V1.1 · Chọn cách báo tiền
+
+V1 đã chạy trên robot. Bản V1.1 cần nạp firmware mới một lần bằng `kynangso-flash-firmware.bat`. Bộ giọng đã có trong firmware, không cần thẻ nhớ hay tài khoản dịch vụ đọc giọng.
+
+1. Mở lại MyRobot, chọn đúng robot và bật **Âm thanh thông báo** cùng **Đọc tiếng Việt thay chuông**.
+2. Giữ **Ẩn số tiền** nếu ở nơi đông người. Chỉ bỏ ẩn khi muốn cả màn hình và loa công bố số tiền.
+3. Bấm **Lưu** rồi **Thử cấu hình đã lưu** khi robot đang rảnh. Giữ nguyên khóa webhook đang dùng.
+
+| Chế độ | TFT | Loa khi rảnh |
+| --- | --- | --- |
+| Tắt âm thanh | Theo lựa chọn ẩn tiền | Im lặng |
+| Bật âm thanh, tắt đọc | Theo lựa chọn ẩn tiền | Chuông như V1 |
+| Đọc và ẩn tiền | Có tiền vào | Bạn vừa nhận được chuyển khoản |
+| Đọc và hiện tiền | +50.000 và đơn vị VND | Bạn vừa nhận được năm mươi nghìn đồng |
+
+Nút thử dùng số tiền mẫu 50.000 đồng. Thẻ thử có nhãn **Mẫu thử** và giọng đọc mở đầu bằng “Đây là thông báo thử”. Giao dịch thật dùng nhãn **Tiền vào**. Đối chiếu ứng dụng ngân hàng khi cần xác nhận thanh toán.
+
 ## 📺 Hoạt động
 
-Backend lọc trước khi gửi `bank.credit` qua Device Bridge. Robot nhận hai cờ `sound`, `demo` và chuỗi chữ số `amount` nếu được phép. Khóa, nội dung chuyển khoản và thông tin tài khoản không đi xuống robot.
+Backend lọc trước khi gửi `bank.credit` qua Device Bridge. Robot nhận `sound`, `demo`, cờ tùy chọn `voice` và chuỗi chữ số `amount` nếu được phép. Khóa, nội dung chuyển khoản và thông tin tài khoản không đi xuống robot.
 
-Thẻ SePay dùng chung màn tóm tắt khoảng 7 giây. Thẻ mới thay thẻ đang chờ. Nếu robot bận, màn hình có thể hiện muộn hoặc hết hạn. Chuông chỉ phát khi robot rảnh. Không có task polling hay MCP mới.
+Thẻ ví nhận tiền dùng bộ hẹn giờ tóm tắt khoảng 7 giây. Cỡ chữ tự giảm theo độ dài số tiền. Thẻ mới có thể thay thẻ trước. Khi robot bận, thẻ có thể hiện muộn hoặc hết hạn. Giọng đọc bỏ qua nếu đang phát âm thanh khác, không xếp hàng đọc bù. Khi không tạo được tác vụ đọc, robot dùng chuông. Không thêm polling hoặc MCP.
+
+## 🛠️ Tạo lại giọng cho nhà phát triển
+
+Bộ [âm thanh](../../../features/sepay/sepay_vi.pack) gồm 23 đoạn Opus mono 16 kHz, mỗi gói 60 ms. Robot ghép từ theo nhóm ba chữ số, tối đa 15 chữ số. Mô hình Piper chỉ chạy trên máy tạo bộ giọng.
+
+Cài FFmpeg có libopus và Python. Tải [mô hình VAIS1000 medium](https://huggingface.co/rhasspy/piper-voices/tree/main/vi/vi_VN/vais1000/medium) và file cấu hình cùng tên có đuôi `.onnx.json` vào cùng thư mục. Từ thư mục gốc firmware, chạy trong môi trường Python riêng.
+
+```powershell
+python -m pip install piper-tts==1.9.1
+python main/boards/kynangso-robot/features/sepay/generate.py .\vi_VN-vais1000-medium.onnx
+.\kynangso-build-firmware.bat
+```
+
+Giữ thứ tự từ trong `generate.py` khớp với `Token` trong `credit_voice.cc`. Nếu thay giọng, thử các số 15, 21, 105, 1.005.000 và kiểm tra dấu tiếng Việt trên loa thật.
+
+**Nguồn giọng** · [Piper vi_VN-vais1000-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD), tinh chỉnh từ hifi_tts_92 (Cori Samuel). Theo thẻ mô hình, bộ dữ liệu [VAIS 1000 Vietnamese Speech Synthesis Corpus](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus) dùng [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Các đoạn được tổng hợp, chỉnh tốc độ, cắt khoảng lặng và nén Opus.
 
 ## ✅ Nghiệm thu
 

@@ -1290,6 +1290,10 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
             const auto page = std::to_string(stage) + "/" + std::to_string(page_count);
             self->info_shuttle_view_->ShowSchedule(
                 {true, {self->daily_schedules_.events[stage - 1]}}, page.c_str(), "Tiến độ");
+        } else if (stage == 1 && self->briefing_title_ == "SePay" &&
+                   !self->daily_schedules_.events.empty()) {
+            self->info_shuttle_view_->ShowCredit(self->daily_schedules_.events.front().title,
+                                                self->briefing_heading_);
         } else if (stage == 1) {
             self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
                                                    self->briefing_heading_.c_str(),

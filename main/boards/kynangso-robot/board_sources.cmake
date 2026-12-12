@@ -1,5 +1,6 @@
 # KyNangSo board sources; tests are built separately.
 set(KYNANGSO_BOARD_SOURCES
+    "${CMAKE_CURRENT_LIST_DIR}/features/sepay/credit_voice.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/face/face_theme.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/face/face_theme_service.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/firmware/robot_ota.cc"
@@ -47,6 +48,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/web/server/web_server.cc"
 )
 set(KYNANGSO_BOARD_EMBED_FILES
+    "boards/kynangso-robot/features/sepay/sepay_vi.pack"
     "boards/kynangso-robot/web/ui/vendor/omggif.js"
     "boards/kynangso-robot/web/ui/vendor/gifenc.js"
     "boards/kynangso-robot/web/ui/face_theme_gif_worker.js"

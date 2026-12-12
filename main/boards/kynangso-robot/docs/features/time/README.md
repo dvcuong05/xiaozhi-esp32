@@ -36,6 +36,12 @@ TV dùng kênh đang bật trong catalog dịch vụ hoặc catalog riêng của
 
 ## Hẹn giờ xem kết quả xổ số
 
+### ✅ Trạng thái retry
+
+Chủ robot xác nhận lịch xổ số sau bản sửa retry hoạt động trên robot (13/12/2026).
+Checklist bên dưới là hồi quy hữu ích nếu sau này thay đổi worker, lịch hoặc API;
+nó không còn là nghiệm thu đang chờ.
+
 1. Trong `/time`, chọn Miền Bắc, Miền Trung, Miền Nam, Vietlott Mega 6/45 hoặc
    Power 6/55; chọn giờ Việt Nam và ít nhất một thứ trong tuần.
 2. Lịch xổ số luôn lặp theo các thứ đã chọn, không gắn với ngày tạo lịch. Khi tới

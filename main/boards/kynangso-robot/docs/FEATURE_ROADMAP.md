@@ -70,14 +70,14 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
-| Hôm nay của tôi | Đã triển khai, chờ thử trên TFT | Lịch còn lại hôm nay, thời tiết gần đây và gợi ý chuẩn bị trước lịch kế tiếp. |
-| [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Lịch Radio/TV đã nghiệm thu; bản sửa lịch xổ số đã build, chờ flash và thử trên robot | `/time` quản lý lịch dịch vụ riêng. Lịch xổ số lặp theo thứ/giờ, hiện các đài đã có kết quả và retry tối đa 3 lần khi chưa có dữ liệu. |
-| [Xưởng kịch bản robot](features/script-studio/README.md) | Đã triển khai, chờ thử trên robot | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát trên Dashboard hoặc bằng giọng nói. |
-| [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
+| Hôm nay của tôi | Đã triển khai, chờ nghiệm thu TFT | Xác nhận cả nút `/time` và câu thoại; nội dung lịch, thời tiết và mốc chuẩn bị phải đúng, không lẫn lịch dịch vụ. |
+| [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Radio/TV và lịch xổ số sau sửa retry đã được chủ robot xác nhận hoạt động (13/12/2026) | `/time` quản lý lịch dịch vụ riêng. Xổ số lặp theo thứ/giờ, retry tối đa 3 lần cách nhau 10 phút khi chưa có kết quả. |
+| [Xưởng kịch bản robot](features/script-studio/README.md) | Chủ robot đã thử kịch bản; chờ xác nhận dừng khi bánh xe đang chạy và phát bài đã lưu sau tải lại (nếu chưa thử) | Ghép khối di chuyển, biểu cảm, đèn và chờ. Lưu microSD, phát thử trên Dashboard hoặc bằng giọng nói. Mỗi khối di chuyển tối đa 1 giây. |
+| [Ghi nhớ tiến độ](features/focus-progress/README.md) | Đã triển khai, chờ nghiệm thu luồng hỏi tiếp tục và đồng bộ NVS/TFT | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | [Kết quả xổ số và dò vé](features/lottery/README.md) | Đã nghiệm thu đầy đủ trên robot thật (05/12/2026) | Chủ robot xác nhận tính năng ổn định. XSKT hiển thị bảng theo hàng với nhãn `GIẢI I`, `GIẢI 2`–`GIẢI 8` và `ĐẶC BIỆT`; Vietlott và số may mắn dùng animation gold. Backend chỉ truy vấn khi được hỏi; không polling hoặc lưu số/vé. |
 | [Bóng đá và Sport](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md) | Chủ robot xác nhận kiểm thử đầy đủ hoạt động tốt (12/12/2026) | Kết quả, BXH, lịch thi đấu; TFT tối ưu riêng từng bố cục, tên đội một dòng có dấu ba chấm, cuộn liên tục. |
 | [Camera giao thông](features/traffic-camera/README.md) | Các luồng ngoài Vision đã được chủ robot xác nhận; nghiệm thu camera khép lại | Vision vẫn tắt theo quyết định. Xác nhận tải lại trang admin để kiểm tra cấu hình mặc định 3 giây là đầu việc riêng phía backend. |
-| [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và phong thủy Bát Trạch V1 đã chạy; V1.1 đang chờ thử lại trên robot | `cultural_reading` định tuyến theo câu thoại. TFT dùng chung thẻ, timer 30 giây và continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
+| [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và Bát Trạch V1 đã chạy; V1.1 chờ nghiệm thu ngày Lập Xuân và lời luận theo bối cảnh | `cultural_reading` định tuyến theo câu thoại. TFT dùng chung thẻ, timer 30 giây và continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |

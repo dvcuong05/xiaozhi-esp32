@@ -30,10 +30,23 @@ trang hiển thị khoảng 12 giây. Trang dài tự cuộn khi nội dung vư�
 
 ## Kiểm tra sau khi nạp
 
-1. Lưu dự án từ giọng nói, mở `/time` và kiểm tra ba trường.
-2. Sửa tiến độ trên web, hỏi robot về tiến độ và đối chiếu nội dung TFT.
-3. Khởi động lại để xác nhận bản ghi còn nguyên.
-4. Kết thúc dự án và kiểm tra rằng trang cùng câu trả lời của robot báo chưa có dự án.
+Nếu đang có ghi chú thật, hãy chụp/lưu lại ba trường trước khi thử; dùng dữ liệu
+kiểm thử tạm rồi khôi phục sau, tránh xóa dự án đang theo dõi.
+
+1. Trong `/time`, lưu một ghi chú dễ nhận ra, ví dụ tên **Kiểm thử tiến độ**, đã
+   làm **Đã lắp cảm biến**, bước kế tiếp **Kiểm tra hướng lắp VL53L0X**.
+2. Hỏi đúng câu **“Có công việc gì cần tôi tiếp tục không?”** rồi hỏi **“Tôi
+   đang làm đến đâu?”**. Robot phải truy xuất ghi chú tiến độ (không hỏi lại về
+   lịch hẹn), đọc đúng bước kế tiếp và hiện các trang TFT theo thứ tự: bước kế
+   tiếp → đã làm → tên dự án.
+3. Đổi bước kế tiếp trên `/time`, hỏi lại và xác nhận câu trả lời/TFT có nội dung
+   mới, không tạo bản ghi trùng.
+4. Khởi động lại robot, hỏi lại một lần: bản ghi phải còn nguyên trong NVS.
+5. Chỉ với ghi chú kiểm thử, dùng **Kết thúc dự án**; trang và robot phải báo
+   chưa có dự án đang theo dõi, trong khi nhắc việc và lịch cá nhân vẫn còn.
+
+✅ Hoàn tất khi câu hỏi “có việc gì cần tiếp tục” luôn đi vào ghi chú tiến độ,
+thông tin khớp giữa web/giọng nói/TFT và dữ liệu sống sót qua khởi động lại.
 
 Luồng dùng tool hiện có `self.time.schedule` với `focus_save`,
 `focus_status` và `focus_close`. Danh sách nhắc việc và lịch báo thức không

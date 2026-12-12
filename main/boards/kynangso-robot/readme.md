@@ -252,6 +252,22 @@ khoảng 7 giây. Bản tóm tắt nhường màn hình cho hội thoại, báo 
 Nếu chưa có thời tiết gần đây, robot yêu cầu làm mới qua Device Bridge
 khi online. Kết quả trả ngay phản ánh dữ liệu đã có tại lúc bấm.
 
+#### ✅ Kiểm tra để nghiệm thu
+
+1. Trong `/time`, tạo một lịch cá nhân còn lại trong hôm nay, cách hiện tại ít
+   nhất 20 phút; nếu muốn kiểm tra thẻ chuẩn bị, đặt mốc chuẩn bị trước lịch 15
+   phút. Dùng lịch thử rồi xóa sau khi xong.
+2. Đảm bảo thời tiết đã được cập nhật gần đây, rồi bấm **Xem tóm tắt trên robot**.
+   TFT phải hiện đúng lịch hôm nay, thời tiết và mốc chuẩn bị khi đủ điều kiện;
+   các thẻ chuyển sau khoảng 7 giây và giao diện trở lại bình thường.
+3. Hỏi **“Hôm nay có gì cần chú ý?”** và đối chiếu lại tên/giờ. Kết quả không
+   được đưa lịch nghe Radio, xem TV hoặc xổ số vào danh sách cá nhân.
+
+✅ Hoàn tất khi cả nút web và câu thoại hiển thị dữ liệu đúng trên TFT, không
+lẫn lịch dịch vụ, không mắc kẹt ở màn tóm tắt và thời tiết phản ánh dữ liệu mới
+nhất robot đang có. Nếu không có lịch hoặc thời tiết, robot phải thể hiện đúng
+trạng thái thiếu dữ liệu thay vì dựng thông tin.
+
 ### Hẹn giờ nhanh
 
 Trên `/time`, chọn **3 phút**, **5 phút** hoặc **10 phút** để đếm ngược ngay.

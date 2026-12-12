@@ -218,8 +218,8 @@ void RobotMarketBulletinView::BuildCategoryIcon(const std::string& category, uin
         AddIconLine(icon_badge_, 0, 0, hose, accent);
     } else if (category == "football") {
         CreateOutlineShape(icon_badge_, 5, 5, 16, 16, accent, 8);
-        static constexpr lv_point_precise_t center[] = {{10, 8}, {14, 6}, {18, 9}, {17, 14},
-                                                         {12, 17}, {8, 13}, {10, 8}};
+        static constexpr lv_point_precise_t center[] = {{10, 8},  {14, 6}, {18, 9}, {17, 14},
+                                                        {12, 17}, {8, 13}, {10, 8}};
         static constexpr lv_point_precise_t seam_left[] = {{10, 8}, {6, 7}};
         static constexpr lv_point_precise_t seam_right[] = {{18, 9}, {21, 7}};
         static constexpr lv_point_precise_t seam_bottom[] = {{12, 17}, {12, 21}};
@@ -243,8 +243,8 @@ void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t ind
     football_mode_ = false;
     football_standings_ = false;
     const size_t row_count = std::min(tile.row_count, tile.rows.size());
-    SetContent(tile.category, {}, tile.updated_at, tile.stale, tile.available,
-               tile.rows.data(), row_count, index, total);
+    SetContent(tile.category, {}, tile.updated_at, tile.stale, tile.available, tile.rows.data(),
+               row_count, index, total);
 }
 
 void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
@@ -272,11 +272,11 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
     const uint32_t row_primary = 0x541E5D;
     const uint32_t row_secondary = 0x45134A;
     const uint32_t primary_text = 0xFFF7FF;
-    const uint32_t winner_text = 0xFF2882;
     const int row_width = width_ - 16;
-    const int row_height = standings                                             ? 42
-                           : bulletin.layout == FootballBulletinLayout::Fixtures ? 42
-                                                                                 : 34;
+    const int row_height = standings                                             ? 32
+                           : bulletin.layout == FootballBulletinLayout::Fixtures ? 32
+                           : bulletin.layout == FootballBulletinLayout::Results  ? 30
+                                                                                 : 28;
 
     auto create_label = [this](lv_obj_t* row, const std::string& text, int x, int y, int width,
                                int height, uint32_t color, lv_text_align_t align,
@@ -308,7 +308,7 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
             const int stats_width = 62;
             const int team_width = row_width - stats_width;
             create_label(row, item.left, 2, 1, team_width - 4, row_height - 2, primary_text,
-                         LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_WRAP);
+                         LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
             create_label(row, item.center, team_width, 0, 25, row_height, primary_text,
                          LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
             create_label(row, item.right, row_width - 34, 0, 30, row_height, primary_text,
@@ -316,15 +316,12 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
         } else if (bulletin.layout == FootballBulletinLayout::Results) {
             const int center_width = 44;
             const int team_width = (row_width - center_width) / 2;
-            create_label(row, item.left, 2, 0, team_width - 4, row_height,
-                         item.left_winner ? winner_text : primary_text, LV_TEXT_ALIGN_RIGHT,
-                         LV_LABEL_LONG_DOT);
-            create_label(row, item.center, team_width, 0, center_width, row_height,
-                         (item.left_winner || item.right_winner) ? winner_text : primary_text,
+            create_label(row, item.left, 2, 0, team_width - 4, row_height, primary_text,
+                         LV_TEXT_ALIGN_RIGHT, LV_LABEL_LONG_DOT);
+            create_label(row, item.center, team_width, 0, center_width, row_height, primary_text,
                          LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_DOT);
             create_label(row, item.right, team_width + center_width + 2, 0, team_width - 4,
-                         row_height, item.right_winner ? winner_text : primary_text,
-                         LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
+                         row_height, primary_text, LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
         } else if (bulletin.layout == FootballBulletinLayout::Fixtures) {
             const int center_width = 56;
             const int team_width = (row_width - center_width) / 2;
@@ -346,12 +343,13 @@ void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
 }
 
 void RobotMarketBulletinView::SetContent(const std::string& category, const std::string& title,
-                                         const std::string& updated_at, bool stale,
-                                         bool available, const DisplayBulletinRow* rows,
-                                         size_t row_count, size_t index, size_t total) {
+                                         const std::string& updated_at, bool stale, bool available,
+                                         const DisplayBulletinRow* rows, size_t row_count,
+                                         size_t index, size_t total) {
     StopScroll();
     const CategoryStyle style = StyleFor(category);
     const bool football = category == "football";
+    lv_obj_set_style_pad_row(rows_, football ? 0 : 1, 0);
     lv_obj_set_style_bg_color(root_, lv_color_hex(football ? 0x37003C : 0x080B12), 0);
     if (football) {
         lv_obj_set_pos(title_, 38, 2);
@@ -382,8 +380,8 @@ void RobotMarketBulletinView::SetContent(const std::string& category, const std:
         if (category == "football")
             update_text = updated_at;
         else
-            update_text = stale ? "C\u0168 \u00b7 " + updated_at
-                                : "C\u1EACP NH\u1EACT " + updated_at;
+            update_text =
+                stale ? "C\u0168 \u00b7 " + updated_at : "C\u1EACP NH\u1EACT " + updated_at;
     }
     lv_label_set_text(updated_at_, update_text.c_str());
     lv_obj_set_style_text_color(updated_at_, lv_color_hex(stale ? 0xFCD34D : 0x91A9BE), 0);

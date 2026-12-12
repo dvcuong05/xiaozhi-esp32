@@ -106,6 +106,46 @@ RobotMarketBulletinView::~RobotMarketBulletinView() {
         lv_obj_delete(root_);
 }
 
+void RobotMarketBulletinView::SetFont(const lv_font_t* fallback_font) {
+    if (fallback_font == nullptr)
+        return;
+
+    text_font_ = robot_time_font_14;
+    text_font_.fallback = fallback_font;
+    compact_font_ = robot_oled_font_10;
+    compact_font_.fallback = fallback_font;
+
+    auto rebind_label = [](lv_obj_t* label, const lv_font_t* font) {
+        if (label == nullptr)
+            return;
+        lv_obj_set_style_text_font(label, font, 0);
+        lv_obj_refresh_self_size(label);
+    };
+
+    rebind_label(title_, &text_font_);
+    rebind_label(sequence_, &compact_font_);
+    rebind_label(updated_at_, football_mode_ ? &text_font_ : &compact_font_);
+    rebind_label(currency_, football_standings_ ? &text_font_ : &compact_font_);
+
+    if (rows_ != nullptr) {
+        for (int32_t row_index = 0; row_index < lv_obj_get_child_count(rows_); ++row_index) {
+            auto* row = lv_obj_get_child(rows_, row_index);
+            if (lv_obj_check_type(row, &lv_label_class)) {
+                rebind_label(row, &text_font_);
+                continue;
+            }
+
+            for (int32_t label_index = 0; label_index < lv_obj_get_child_count(row);
+                 ++label_index) {
+                auto* label = lv_obj_get_child(row, label_index);
+                if (lv_obj_check_type(label, &lv_label_class)) {
+                    rebind_label(label, football_mode_ ? &text_font_ : &compact_font_);
+                }
+            }
+        }
+    }
+}
+
 void RobotMarketBulletinView::Build() {
     root_ = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(root_);
@@ -200,12 +240,16 @@ void RobotMarketBulletinView::BuildCategoryIcon(const std::string& category, uin
 }
 
 void RobotMarketBulletinView::SetTile(const MarketBulletinTile& tile, size_t index, size_t total) {
+    football_mode_ = false;
+    football_standings_ = false;
     const size_t row_count = std::min(tile.row_count, tile.rows.size());
     SetContent(tile.category, {}, tile.updated_at, tile.stale, tile.available,
                tile.rows.data(), row_count, index, total);
 }
 
 void RobotMarketBulletinView::SetFootball(const FootballBulletin& bulletin) {
+    football_mode_ = true;
+    football_standings_ = bulletin.layout == FootballBulletinLayout::Standings;
     SetContent("football", bulletin.title, bulletin.subtitle, false, false, nullptr, 0, 0, 1);
     lv_obj_clean(rows_);
 

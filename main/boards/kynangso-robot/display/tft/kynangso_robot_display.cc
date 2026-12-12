@@ -2015,6 +2015,8 @@ void KyNangSoRobotDisplay::OnThemeTextFontChanged(const lv_font_t* text_font) {
         lunar_calendar_view_->SetFont(text_font);
     if (cultural_reading_view_ != nullptr)
         cultural_reading_view_->SetFont(text_font);
+    if (market_bulletin_view_ != nullptr)
+        market_bulletin_view_->SetFont(text_font);
     if (name_wheel_view_ != nullptr)
         name_wheel_view_->SetFont(text_font);
     if (random_list_view_ != nullptr)

@@ -18,6 +18,7 @@ public:
 
     void SetTile(const MarketBulletinTile& tile, size_t index, size_t total);
     void SetFootball(const FootballBulletin& bulletin);
+    void SetFont(const lv_font_t* fallback_font);
     void SetVisible(bool visible);
 
 private:
@@ -35,6 +36,8 @@ private:
     lv_timer_t* scroll_timer_ = nullptr;
     size_t scroll_index_ = 0;
     size_t first_scroll_index_ = 0;
+    bool football_mode_ = false;
+    bool football_standings_ = false;
     lv_font_t text_font_{};
     lv_font_t compact_font_{};
 

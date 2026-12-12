@@ -36,7 +36,6 @@ V1.1 tính mốc năm ở backend; payload TFT vẫn gọn và không chứa ng�
 
 Chủ robot xác nhận thần số học cũ vẫn ổn và đã thử câu “xem phong thủy”; robot
 hiện được kết quả trên TFT. Backend Bát Trạch V1.1 đã deploy; firmware ESP32-S3
-không cần đổi cho phiên bản này. Còn chờ xác nhận trên robot về ngày sinh hai
-bên Lập Xuân, lời luận theo bối cảnh (bàn/giường/nhà), continuous scroll, đọc
-giọng nói trong nền và trở về giao diện trước đó. Checklist nằm trong
-[hướng dẫn Bát Trạch](../feng-shui/README.md#-kiểm-thử-nghiệm-thu-v11).
+không cần đổi cho phiên bản này. Chủ robot xác nhận V1.1 hoạt động như mô tả
+(13/12/2026), nên có thể coi nhánh phong thủy đã nghiệm thu. Chi tiết phiên bản
+nằm trong [hướng dẫn Bát Trạch](../feng-shui/README.md).

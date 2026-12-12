@@ -6,21 +6,20 @@ Bấm **▶ Chạy thử** để robot chạy các khối hiện tại ngay, k�
 
 | Khối | Cách dùng |
 | --- | --- |
-| 🛞 Di chuyển | Chọn tiến, lùi, trái hoặc phải. Mỗi khối chạy tối đa một giây. |
+| 🛞 Di chuyển | Chọn tiến, lùi, trái hoặc phải. Mỗi khối chạy tối đa 30 giây. |
 | 😊 Biểu cảm | Chọn gương mặt và thời lượng hiển thị. |
 | ✨ Đèn Edison | Chọn hiệu ứng. Bật công tắc Edison và chọn chế độ tự động để thấy hiệu ứng. Thời lượng trên khối là khoảng chờ trước bước sau. |
 | ⏳ Chờ | Chèn một khoảng nghỉ trước khi chạy khối tiếp theo. |
 
-### ⏱ Vì sao khối di chuyển tối đa 1 giây?
+### ⏱ Thời lượng và an toàn chuyển động
 
-Đây là giới hạn riêng của Xưởng kịch bản: giao diện web chặn ở 1 giây và
-firmware cũng từ chối khối di chuyển dài hơn. Nó không phải giới hạn phần cứng
-của động cơ. Giới hạn ngắn giúp mỗi lệnh bánh xe trong một bài diễn có thời
-lượng hữu hạn; tổng bài vẫn có thể dài tối đa 60 giây nhờ ghép nhiều khối.
+Đây là giới hạn riêng của Xưởng kịch bản, không phải giới hạn phần cứng của
+động cơ. Một khối hiện chạy tối đa **30 giây**. Firmware làm mới lệnh motor mỗi
+8 giây với timeout 9 giây để không vượt chốt 10 giây của bộ điều khiển chung mà
+vẫn giữ bánh chạy liên tục. Nút **Dừng** ngắt lệnh hiện tại ngay lập tức.
 
-Nếu cần một đoạn chạy liên tục dài hơn, phải nới đồng thời giới hạn ở giao diện
-và bộ kiểm tra kịch bản trong firmware. Chỉ đổi ô nhập trên web thì firmware
-vẫn từ chối bài. Hiện tại không cần nạp firmware mới chỉ để dùng giới hạn 1 giây.
+Tổng bài vẫn tối đa 60 giây. Chỉ đổi ô nhập trên web thì firmware sẽ từ chối
+thời lượng vượt giới hạn; cả giao diện và bộ kiểm tra kịch bản phải cùng hỗ trợ.
 
 Ví dụ ghép **Vui 1 giây → Tiến 0,4 giây → Ăn mừng 1 giây → Lùi 0,4 giây**. Đặt mã `chao-ban`, mở **Lưu và mở bài diễn**, bấm **Lưu bài mới**, chọn bài trong danh sách rồi bấm **Phát bài đã lưu**. Đặt robot trên sàn trống trước khi chạy bài có bánh xe. **Dừng** hủy các bước còn lại và dừng bánh xe.
 
@@ -42,5 +41,6 @@ thử):
 2. Lưu một bài lên microSD, tải lại trang Dashboard rồi phát bài đã lưu; nếu
    thường dùng lệnh thoại, thử thêm câu “Phát kịch bản …, mã …”.
 
-Đặt robot trên sàn trống và ở trong tầm tay khi thử chuyển động. Nếu hai ca này
-đã đạt cùng các khối bạn đã thử, có thể xác nhận Xưởng kịch bản hoàn tất.
+Với khối di chuyển dài, đặt robot trên sàn trống, ở trong tầm tay và sẵn nút
+**Dừng**; không chạy gần mép bàn/cầu thang. Nếu hai ca này đã đạt cùng các khối
+bạn đã thử, có thể xác nhận Xưởng kịch bản hoàn tất.

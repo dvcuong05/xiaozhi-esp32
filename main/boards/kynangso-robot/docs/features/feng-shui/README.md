@@ -71,7 +71,6 @@ giờ sinh; đây là ca biên tùy chọn, không cần dùng ngày sinh của 
 
 ## ✅ Trạng thái
 
-Chủ robot đã thử câu “xem phong thủy” và xác nhận V1 hiện kết quả Kua trên TFT.
-V1.1 phía backend đã có quy tắc năm Lập Xuân và lời luận theo bối cảnh; còn chờ
-chạy checklist nghiệm thu ở trên. Nội dung là tham khảo văn hóa, không phải đánh
-giá căn nhà hoặc tư vấn an toàn xây dựng.
+Chủ robot xác nhận Bát Trạch V1.1 hoạt động như mô tả (13/12/2026), gồm cách
+xét năm Lập Xuân và lời luận theo bối cảnh. Có thể coi V1.1 đã nghiệm thu. Nội
+dung là tham khảo văn hóa, không phải đánh giá căn nhà hoặc tư vấn an toàn xây dựng.

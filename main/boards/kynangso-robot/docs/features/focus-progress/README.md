@@ -47,6 +47,7 @@ kiểm thử tạm rồi khôi phục sau, tránh xóa dự án đang theo dõi.
 
 ✅ Hoàn tất khi câu hỏi “có việc gì cần tiếp tục” luôn đi vào ghi chú tiến độ,
 thông tin khớp giữa web/giọng nói/TFT và dữ liệu sống sót qua khởi động lại.
+Chủ robot đã xác nhận luồng này hoạt động như mô tả (13/12/2026).
 
 Luồng dùng tool hiện có `self.time.schedule` với `focus_save`,
 `focus_status` và `focus_close`. Danh sách nhắc việc và lịch báo thức không

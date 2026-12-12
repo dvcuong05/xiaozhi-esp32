@@ -140,7 +140,7 @@ static constexpr char kIndexHtml[] =
 #scriptBlocks button{padding:6px 9px}
 #scriptStudio .row{margin:9px 0}
 </style>
-<p>Bấm một khối để thêm vào bài diễn. Đặt robot trên sàn trống trước khi chạy bài có bánh xe.</p>
+<p>Bấm một khối để thêm vào bài diễn. Mỗi bước di chuyển tối đa 30 giây; đặt robot trên sàn rộng, xa mép bàn/cầu thang và trong tầm tay để bấm Dừng.</p>
 <div id="scriptPalette" class="row">
 <button type="button" data-block="move"><span aria-hidden="true">🛞</span>Di chuyển</button>
 <button type="button" data-block="face"><span aria-hidden="true">😊</span>Biểu cảm</button>
@@ -574,7 +574,7 @@ static constexpr char kIndexHtml[] =
     {
       const get = id => document.getElementById(id);
       const kinds = {
-        move: ['🛞 Bánh xe','#67dbff',['Tiến','Lùi','Trái','Phải'],1000],
+        move: ['🛞 Bánh xe','#67dbff',['Tiến','Lùi','Trái','Phải'],30000],
         face: ['😊 Khuôn mặt','#ffb1d5',['Bình thường','Vui','Buồn','Giận','Ngạc nhiên','Buồn ngủ','Bối rối','Lắng nghe','Cười','Yêu','Chóng mặt','Xao nhãng','Tinh nghịch','Tự tin','Ngáp','Vui đùa','Ngon','Khóc','Ngượng','Ngầu'],5000],
         light: ['✨ Edison','#ffdd81',['Vàng cam','Xanh dương','Ăn mừng'],5000],
         wait: ['⏳ Chờ','#bcaaff',[],5000]

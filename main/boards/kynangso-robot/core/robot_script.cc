@@ -12,6 +12,8 @@ namespace kynangso {
 namespace {
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 constexpr char kScriptFolder[] = "/robot/scripts";
+constexpr int kScriptMotorLeaseMs = 9000;
+constexpr int kScriptMotorRenewalMs = 8000;
 
 std::string ScriptPath(const std::string& name) {
     if (name.empty() || name.size() > 24 ||
@@ -46,15 +48,15 @@ bool RobotController::DecodeScript(const cJSON* steps, std::vector<ScriptStep>& 
         const auto* duration = cJSON_GetObjectItemCaseSensitive(item, "duration");
         if (!action || !cJSON_IsNumber(value) || !cJSON_IsNumber(duration) ||
             value->valuedouble != value->valueint || duration->valuedouble != duration->valueint ||
-            duration->valueint < 100 || duration->valueint > 5000)
+            duration->valueint < 100 || duration->valueint > 30000)
             return false;
         const int index = value->valueint;
         const int ms = duration->valueint;
         const std::string kind(action);
-        if (!((kind == "move" && index >= 0 && index < 4 && ms <= 1000) ||
-              (kind == "face" && index >= 0 && index < kFaceEmotionCount) ||
-              (kind == "light" && index >= 0 && index < 3) ||
-              (kind == "wait" && index == 0)))
+        if (!((kind == "move" && index >= 0 && index < 4 && ms <= 30000) ||
+              (kind == "face" && index >= 0 && index < kFaceEmotionCount && ms <= 5000) ||
+              (kind == "light" && index >= 0 && index < 3 && ms <= 5000) ||
+              (kind == "wait" && index == 0 && ms <= 5000)))
             return false;
         total += ms;
         if (total > 60000)
@@ -156,9 +158,26 @@ std::string RobotController::StartScript(std::vector<ScriptStep> steps) {
             for (const auto& step : steps) {
                 if (!script_running_)
                     break;
-                if (step.action == "move" &&
-                    !drive_.Move(static_cast<RobotDrive::Direction>(step.value), step.duration, 1))
-                    break;
+                if (step.action == "move") {
+                    int remaining_ms = step.duration;
+                    bool move_failed = false;
+                    while (script_running_ && remaining_ms > 0) {
+                        const int command_ms = std::min(remaining_ms, kScriptMotorLeaseMs);
+                        const int run_ms = std::min(remaining_ms, kScriptMotorRenewalMs);
+                        if (!drive_.Move(static_cast<RobotDrive::Direction>(step.value), command_ms,
+                                         1)) {
+                            move_failed = true;
+                            break;
+                        }
+                        if (script_wake_.wait_for(guard, std::chrono::milliseconds(run_ms),
+                                                  [this] { return !script_running_; }))
+                            break;
+                        remaining_ms -= run_ms;
+                    }
+                    if (move_failed || !script_running_)
+                        break;
+                    continue;
+                }
                 if (step.action == "face") {
                     Application::GetInstance().Schedule([this, step] {
                         std::lock_guard lock(script_mutex_);

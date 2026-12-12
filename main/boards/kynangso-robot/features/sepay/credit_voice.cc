@@ -75,7 +75,7 @@ struct Phrase {
         constexpr size_t limit = 65536;
         size_t size = 0;
         std::unique_ptr<uint8_t, decltype(&heap_caps_free)> pack(nullptr, heap_caps_free);
-        if (storage.OpenAudioFile("/robot/sepay_vi.pack", file)) {
+        if (storage.OpenAudioFile("/robot/sounds/banking/sepay_vi.pack", file)) {
             pack.reset(static_cast<uint8_t*>(heap_caps_malloc(limit, MALLOC_CAP_SPIRAM)));
             if (pack && !storage.ReadAudioFile(file, reinterpret_cast<char*>(pack.get()), limit, size))
                 size = 0;

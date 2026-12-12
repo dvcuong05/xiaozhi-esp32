@@ -16,7 +16,7 @@ V1 đã chạy trên robot. Bản V1.1 cần nạp firmware mới một lần b�
 ### 💾 Cài giọng tùy chọn
 
 - Chỉ dùng TFT hoặc chuông thì không cần microSD. Firmware mới không nhúng bộ giọng.
-- Để đọc tiếng Việt, mở **Thẻ nhớ** trên web của robot. Vào thư mục `/robot` (tạo nếu thiếu), tải [sepay_vi.pack](../../../features/sepay/sepay_vi.pack) lên. Đường dẫn trên thẻ phải là `/robot/sepay_vi.pack`.
+- Để đọc tiếng Việt, mở **Thẻ nhớ** trên web của robot. Vào thư mục `/robot/sounds/banking` (tạo nếu thiếu), tải [sepay_vi.pack](../../../features/sepay/sepay_vi.pack) lên. Đường dẫn trên thẻ phải là `/robot/sounds/banking/sepay_vi.pack`.
 - Thay giọng bằng cách ghi đè file khi loa đang rảnh. Lần báo tiếp theo tự dùng bản mới. Nếu thiếu thẻ, thiếu file hoặc sai CRC, robot dùng chuông khi đang rảnh và đã bật âm thanh.
 
 ### ⚙️ Bật trên MyRobot

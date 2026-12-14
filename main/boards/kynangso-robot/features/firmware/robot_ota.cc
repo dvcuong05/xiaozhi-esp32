@@ -182,7 +182,7 @@ void Worker(void*) {
                     cJSON_IsString(sha) && cJSON_IsNumber(size) && size->valuedouble > 256 &&
                     size->valuedouble <= 0x3f0000 && cJSON_IsString(version) &&
                     std::string(url->valuestring)
-                        .starts_with("https://robot.kynangso.com/device/firmware/")) {
+                        .starts_with("https://quantri.kynangso.com/device/firmware/")) {
                     attempted_release = release->valuestring;
                     auto admission = std::make_shared<std::atomic<int>>(0);
                     app.Schedule([admission]() {

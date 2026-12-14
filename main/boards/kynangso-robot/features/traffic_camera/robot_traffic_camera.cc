@@ -28,7 +28,7 @@ constexpr size_t kHttpReadBytes = 2048;
 constexpr uint32_t kHttpTimeoutMs = 8000;
 constexpr uint32_t kMaxChoices = 10;
 constexpr int kSelectionDefaultSeconds = 30;
-constexpr char kSnapshotPrefix[] = "https://robot.kynangso.com/traffic-camera/sessions/";
+constexpr char kSnapshotPrefix[] = "https://quantri.kynangso.com/traffic-camera/sessions/";
 constexpr char kSnapshotSuffix[] = "/snapshot.jpg";
 
 const char* StringField(const cJSON* root, const char* key, size_t maximum) {

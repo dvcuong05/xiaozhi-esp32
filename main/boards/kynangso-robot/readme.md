@@ -943,20 +943,28 @@ riêng qua HTTP proxy. Sơ đồ chi tiết nằm tại
 [`docs/features/music-radio-mcp-flow.svg`](docs/features/music-radio-mcp-flow.svg).
 
 Production MCP điều khiển robot bằng một WebSocket TLS riêng do robot chủ động
-mở tới VPS (`wss://robot.kynangso.com/device/bridge`); không dùng endpoint HTTP LAN,
+mở tới VPS (`wss://quantri.kynangso.com/device/bridge`); không dùng endpoint HTTP LAN,
 reverse SSH tunnel hay WebSocket/MQTT hội thoại XiaoZhi. Bật
 `XIAOZHI_MCP_DEVICE_WSS_ENABLE` và URI được cấu hình sẵn cho variant `kynangso-robot`;
 firmware dùng chung không cần token lúc build và không tự tìm secret trong repo
 bên cạnh. Cấp danh tính riêng cho từng robot qua mã enrollment HTTPS dùng một lần,
 rồi gửi credential qua USB–UART bằng tiện ích PC:
 
-Nhận dạng USB `INFO`/`PAIR` dùng ID phần cứng `kns-<MAC>`, độc lập với ID WSS cũ trong NVS. Task provisioning dùng stack RAM nội để tránh assert khi cache flash bị tắt. Cấu hình WSS hiện có chỉ đổi khi chủ động provision credential mới.
+Nhận dạng USB `INFO`/`PAIR` dùng ID phần cứng `kns-<MAC>`, độc lập với ID WSS cũ trong NVS. Task provisioning dùng stack RAM nội để tránh assert khi cache flash bị tắt. Khi chuyển tên miền, firmware tự cập nhật URI cũ và giữ nguyên ID cùng token.
+
+**Chuyển robot đã ghép sang quantri.kynangso.com**
+
+1. Build biến thể `kynangso-robot` và nạp qua USB, giữ NVS. Trình OTA cũ chỉ chấp nhận URL tải từ tên miền cũ.
+2. Khi khởi động, Device Bridge chuyển URI cũ đã biết (IP hoặc tên miền) sang `wss://quantri.kynangso.com/device/bridge`. URI tùy chỉnh được giữ nguyên.
+3. Kiểm tra trạng thái online trong Dashboard và mở một camera giao thông để kiểm tra tải ảnh từ tên miền mới.
+
+Ví dụ cấp thông tin kết nối cho robot mới
 
 ```powershell
-python scripts/provision_robot_bridge.py --port COM6 --server https://bridge.example.com --uri wss://bridge.example.com/device/bridge
+python scripts/provision_robot_bridge.py --port COM6 --server https://quantri.kynangso.com --uri wss://quantri.kynangso.com/device/bridge
 ```
 
-Thay server/COM bằng cấu hình thật. Robot lưu một blob JSON trong NVS `mcp_bridge`,
+Thay COM6 bằng cổng USB thực tế. Robot lưu một blob JSON trong NVS `mcp_bridge`,
 ưu tiên runtime trước cấu hình legacy. Chỉ khi chủ động đặt
 `XIAOZHI_MCP_DEVICE_WSS_TOKEN_FILE` hoặc `XIAOZHI_MCP_DEVICE_WSS_TOKEN` mới nhúng
 token legacy vào firmware. Không commit hoặc in token. Xem quy trình đầy đủ,

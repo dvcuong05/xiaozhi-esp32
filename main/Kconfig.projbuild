@@ -79,7 +79,7 @@ config XIAOZHI_MCP_DEVICE_WSS_ENABLE
 config XIAOZHI_MCP_DEVICE_WSS_URI
     string "MCP device bridge WSS URL"
     depends on XIAOZHI_MCP_DEVICE_WSS_ENABLE
-    default "wss://robot.kynangso.com/device/bridge"
+    default "wss://quantri.kynangso.com/device/bridge"
 
 config XIAOZHI_MCP_DEVICE_WSS_DEVICE_ID
     string "MCP device bridge ID"

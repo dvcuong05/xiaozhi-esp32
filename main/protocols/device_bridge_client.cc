@@ -297,20 +297,21 @@ void DeviceBridgeClient::Start() {
             configured = ParseConfig(json, &config_);
         nvs_close(handle);
     }
+    if (!configured) {
+        config_ = {kBridgeUri, kBridgeDeviceId, kBridgeToken};
+        configured = ValidateConfig(config_);
+    }
     // Move the previously documented VPS endpoint to the public TLS hostname
     // without rotating or printing the robot credential stored in NVS.
     constexpr char kPreviousBridgeUri[] = "wss://103.77.242.31:18443/device/bridge";
-    if (configured && config_.uri == kPreviousBridgeUri) {
-        config_.uri = "wss://robot.kynangso.com/device/bridge";
+    constexpr char kPreviousDomain[] = "wss://robot.kynangso.com/device/bridge";
+    if (configured && (config_.uri == kPreviousBridgeUri || config_.uri == kPreviousDomain)) {
+        config_.uri = "wss://quantri.kynangso.com/device/bridge";
         if (SaveConfig(config_)) {
             ESP_LOGI(TAG, "Migrated device bridge to the public TLS domain");
         } else {
             ESP_LOGW(TAG, "Using the public TLS domain for this boot; NVS migration failed");
         }
-    }
-    if (!configured) {
-        config_ = {kBridgeUri, kBridgeDeviceId, kBridgeToken};
-        configured = ValidateConfig(config_);
     }
     if (!configured) {
         ESP_LOGI(TAG, "WSS bridge awaiting local provisioning");

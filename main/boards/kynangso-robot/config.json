@@ -31,7 +31,7 @@
                 "CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=n",
                 "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"main/boards/kynangso-robot/partitions/16m.csv\"",
                 "CONFIG_XIAOZHI_MCP_DEVICE_WSS_ENABLE=y",
-                "CONFIG_XIAOZHI_MCP_DEVICE_WSS_URI=\"wss://quantri.kynangso.com/device/bridge\"",
+                "CONFIG_XIAOZHI_MCP_DEVICE_WSS_URI=\"wss://robot.kynangso.com/device/bridge\"",
                 "CONFIG_XIAOZHI_AFE_FETCH_TASK_PRIORITY=3",
                 "CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT=y",
                 "CONFIG_KYNANGSO_ROBOT_SECONDARY_OLED_SDA_GPIO=1",

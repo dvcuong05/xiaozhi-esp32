@@ -26,28 +26,81 @@ giải thích ngắn rồi chọn độ khó phù hợp cho câu kế tiếp.
 4. Người dùng có thể dừng bất cứ lúc nào. Robot đọc số câu đã làm và số câu
    đúng trong phiên.
 
-## Ràng buộc kỹ thuật
+```mermaid
+sequenceDiagram
+    actor U as Người dùng
+    participant A as Trợ lý thoại / LLM
+    participant M as MCP trên robot
+    participant S as QuickLearningSession (RAM)
+    U->>A: Chủ đề + mức độ
+    A->>M: start(topic, difficulty)
+    M->>S: Khởi tạo phiên
+    A->>M: question
+    M->>S: Đánh dấu một câu đang chờ
+    S-->>A: Số câu + mức độ hiện tại
+    A-->>U: Đọc một câu hỏi, rồi chờ
+    U->>A: Trả lời / xin gợi ý / bỏ qua
+    A->>M: answer, hint hoặc skip
+    M->>S: Cập nhật trạng thái và điểm trong RAM
+    S-->>A: Kết quả hoặc hướng dẫn xử lý
+    A-->>U: Phản hồi ngắn qua loa và transcript TFT
+    U->>A: Dừng hoặc tiếp tục
+```
 
-- Ưu tiên điều phối hội thoại hiện có và không đăng ký MCP tool mới trước khi
-  đo lại giới hạn tool của backend đang chạy.
+## Thiết kế MVP đã chọn
+
+- MCP `self.learning.quick_session` giữ phiên, lượt hỏi, mức độ và điểm trong
+  đối tượng `QuickLearningSession` của `RobotController`. Các thao tác được
+  khóa bằng mutex vì MCP callback có thể chạy ngoài application task.
+- Mỗi câu cần một lời gọi `question` để mở trạng thái chờ và lời gọi `answer`,
+  `skip` hoặc đổi chủ đề để đóng câu. Gợi ý giữ nguyên câu hỏi đang chờ; tối đa
+  hai gợi ý cho một câu. Câu trả lời mơ hồ không được tính đúng/sai và không
+  đóng câu hỏi.
+- Chọn một trong ba mức `easy`, `medium`, `hard`. Ba câu đúng liên tiếp tăng
+  một mức; hai câu sai liên tiếp giảm một mức. Mỗi phiên tối đa 10 câu.
+- Câu hỏi, chủ đề và câu trả lời không được ghi vào log hoặc lưu trữ lâu dài.
+  Robot lưu chủ đề và bộ đếm trong RAM đến khi dừng hoặc khởi động lại.
+- Hội thoại và transcript TFT hiện có đảm nhiệm phần nghe/nói/hiển thị; MVP
+  không tạo màn hình TFT hay tác vụ nền mới.
+- Nếu người dùng chen một yêu cầu khác, không chấm nó như đáp án. Giữ phiên
+  trong RAM và chỉ hỏi tiếp khi người dùng muốn học tiếp; dùng `status` để
+  khôi phục câu đang chờ.
+- Để giữ khoảng trống trong tool inventory (tối đa 32 tool thoại theo cấu hình
+  hiện tại), ba thao tác OLED được gom thành `self.robot.oled`; ba tên gọi cũ
+  tiếp tục tồn tại dưới dạng user-only MCP aliases. Sau refactor, firmware có
+  tối đa 31 tool hiển thị từ board cộng các tool common.
 - Không tải tập dữ liệu hoặc mô hình xuống robot. Nội dung được tạo trong
   phiên hội thoại bằng năng lực LLM hiện có.
 - Không trình bày nội dung cần cập nhật theo thời gian thực như kiến thức chắc
   chắn. Khi người dùng hỏi dữ kiện mới, chuyển về luồng tra cứu phù hợp.
-- TFT chỉ hiển thị nội dung ngắn. Bản đầu không giữ bộ đệm dài, không chạy
-  tác vụ nền và không thay đổi ưu tiên audio.
+- Điểm do LLM đánh giá từ hội thoại, không có bộ đáp án để xác minh độc lập.
+  Khi không chắc, trợ lý phải ghi `unclear`; không khẳng định độ chính xác như
+  bài kiểm tra có chấm điểm chuẩn hóa.
 
-## Các bước triển khai
+## Hợp đồng thao tác MCP
 
-1. Xác minh giao thức hội thoại hiện tại hỗ trợ trạng thái hỏi, chờ trả lời và
-   ngắt lời mà không thêm tool mới.
-2. Định nghĩa hướng dẫn hội thoại ngắn có trường chủ đề, mức độ, số câu đúng,
-   số câu đã làm và lệnh thoát.
-3. Bổ sung trạng thái TFT tối giản cho câu hỏi/lượt chờ, theo đúng giới hạn
-   hiển thị và ưu tiên giao diện hiện tại.
-4. Kiểm tra các ca trả lời đúng, sai, mơ hồ, im lặng, gợi ý, bỏ qua, đổi chủ đề,
-   dừng và ngắt lời.
-5. Đo thời gian phản hồi, số lượt hội thoại và RAM trong một phiên liên tục.
+| `action` | Hành vi |
+| --- | --- |
+| `start` | Bắt đầu nếu có chủ đề và mức độ; nếu thiếu thì hỏi người dùng, không tạo phiên |
+| `question` | Mở một câu đang chờ, trả số câu và mức độ hiện tại |
+| `answer` | Nhận `correct`, `incorrect` hoặc `unclear`; chỉ hai kết quả đầu đóng câu |
+| `hint` | Gợi ý ngắn, không tiết lộ đáp án; tối đa hai lần trên một câu |
+| `skip` | Đóng câu và tăng bộ đếm bỏ qua, không đổi điểm đúng/sai |
+| `change_topic` | Đổi chủ đề, giữ điểm đã ghi nhận; câu đang mở được tính là bỏ qua |
+| `status` | Đọc trạng thái phiên, câu hỏi đang chờ và bộ đếm |
+| `stop` | Trả tổng kết rồi xóa trạng thái phiên khỏi RAM |
+
+## Kiểm chứng còn lại trên robot thật
+
+1. Bắt đầu khi thiếu chủ đề/mức độ; bắt đầu đủ thông tin; không ghi đè phiên
+   đang hoạt động.
+2. Đúng, sai, mơ hồ, hai gợi ý, gợi ý thứ ba, bỏ qua, đổi chủ đề và dừng giữa
+   câu.
+3. Kiểm tra tăng/giảm mức độ sau chuỗi trả lời và giới hạn 10 câu.
+4. Ngắt lời bằng câu hỏi ngoài chủ đề, quay lại học, mất WSS và khởi động lại;
+   phiên không được kẹt hoặc tự khôi phục sau reboot.
+5. Đo độ trễ và RAM khi hội thoại liên tục; xác minh nghe/nói, radio/TV và TFT
+   vẫn hoạt động như cũ.
 
 ## Điều kiện nghiệm thu
 
@@ -56,8 +109,15 @@ giải thích ngắn rồi chọn độ khó phù hợp cho câu kế tiếp.
 - Lệnh dừng và ngắt lời kết thúc phiên mà không làm kẹt trạng thái nghe/nói.
 - Không ảnh hưởng phát nhạc, lời đánh thức, MCP hiện có hoặc màn hình động.
 - Điểm số chỉ tồn tại trong phiên và được đọc đúng khi kết thúc.
+- Không xuất hiện câu hỏi/câu trả lời học tập trong log hoặc dữ liệu lưu bền.
+- Do điểm được LLM chấm, UI/voice không được mô tả kết quả là chứng nhận hay
+  đánh giá chuẩn hóa.
 
 ## Trạng thái
 
-Đề xuất kế tiếp trong roadmap. Chưa triển khai và chưa xác minh khả năng điều
-phối của backend hiện tại.
+Đã triển khai lớp session trong firmware, đăng ký MCP và giữ tool inventory
+trong giới hạn bằng cách gộp các thao tác OLED. Lớp session đã biên dịch độc
+lập bằng GCC C++23; chưa thể build toàn bộ firmware vì môi trường này chưa có
+ESP-IDF hoạt động. Chưa flash hoặc kiểm thử “Học nhanh cùng robot” trên robot
+thật; cần xác nhận tool mới xuất hiện trong phiên thoại sau khi nạp firmware.
+Không có backend MCP nào được thay đổi.

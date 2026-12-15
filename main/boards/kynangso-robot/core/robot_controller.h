@@ -10,6 +10,7 @@
 #include "features/lottery/lottery_draw.h"
 #include "features/market/market_bulletin.h"
 #include "features/motion/robot_drive.h"
+#include "features/quick_learning/quick_learning_session.h"
 #include "features/sensors/vl53l0x_safety.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
@@ -92,6 +93,7 @@ public:
     bool DriveJoystick(int x, int y);
     RobotDrive::SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     RobotEdison& Edison() { return edison_; }
+    QuickLearningSession& QuickLearning() { return quick_learning_; }
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
     std::string ScriptCommand(const cJSON* request);
@@ -151,6 +153,7 @@ private:
     std::thread script_worker_;
     bool script_running_ = false;
     RobotEdison edison_;
+    QuickLearningSession quick_learning_;
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};
     std::thread weather_worker_;

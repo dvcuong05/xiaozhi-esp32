@@ -5,6 +5,7 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/features/face/face_theme_service.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/firmware/robot_ota.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/bluetooth/bluetooth_service.cc"
+    "${CMAKE_CURRENT_LIST_DIR}/features/quick_learning/quick_learning_session.cc"
     "${CMAKE_CURRENT_LIST_DIR}/kynangso_robot.cc"
     "${CMAKE_CURRENT_LIST_DIR}/core/robot_controller.cc"
     "${CMAKE_CURRENT_LIST_DIR}/core/robot_script.cc"

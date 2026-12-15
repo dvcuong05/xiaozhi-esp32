@@ -1,0 +1,44 @@
+#ifndef KYNANGSO_QUICK_LEARNING_SESSION_H_
+#define KYNANGSO_QUICK_LEARNING_SESSION_H_
+
+#include <cstdint>
+#include <expected>
+#include <mutex>
+#include <string>
+#include <string_view>
+
+namespace kynangso {
+
+// Short quiz state is kept only in RAM. This session object does not retain
+// question text or learner answers.
+class QuickLearningSession {
+public:
+    std::expected<std::string, std::string> Command(std::string_view action,
+                                                    std::string_view topic,
+                                                    std::string_view difficulty,
+                                                    std::string_view result);
+
+private:
+    void Reset();
+    static std::expected<int, std::string> ParseDifficulty(std::string_view difficulty);
+    static const char* DifficultyName(int difficulty);
+    std::string Progress() const;
+
+    mutable std::mutex mutex_;
+    bool active_ = false;
+    bool awaiting_answer_ = false;
+    std::string topic_;
+    int difficulty_ = 1;
+    uint8_t questions_ = 0;
+    uint8_t correct_ = 0;
+    uint8_t incorrect_ = 0;
+    uint8_t skipped_ = 0;
+    uint32_t unclear_ = 0;
+    uint8_t correct_streak_ = 0;
+    uint8_t incorrect_streak_ = 0;
+    uint8_t hints_for_question_ = 0;
+};
+
+}  // namespace kynangso
+
+#endif  // KYNANGSO_QUICK_LEARNING_SESSION_H_

@@ -128,13 +128,14 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 💬 Trải nghiệm hội thoại
 
-- [ ] **Học nhanh cùng robot** *(MVP firmware đã implement; chờ build/flash và thử robot)*:
+- [ ] **Học nhanh cùng robot** *(MVP firmware đã implement/build; chờ flash và thử robot)*:
   phiên hỏi đáp bằng giọng nói theo chủ đề và mức độ người học chọn; hỏi từng
   câu, chờ trả lời, cho gợi ý/bỏ qua, chấm trong phiên và điều chỉnh độ khó.
   Điểm do LLM chấm, không phải đánh giá chuẩn hóa; trạng thái chỉ ở RAM. Đã
-  gộp ba thao tác OLED để giữ tool inventory dưới trần 32. Còn cần kiểm tra
-  WSS/MCP, ngắt lời, nghe/nói liên tục, sai/mơ hồ và các điều kiện nghiệm thu
-  trên robot thật. [Kế hoạch](features/quick-learning/PLAN.md).
+  gộp ba thao tác OLED để giữ tool inventory dưới trần 32. Build ESP32-S3
+  với ESP-IDF 6.1.1 và `vi-VN` đã thành công; còn cần flash và kiểm tra WSS/MCP,
+  ngắt lời, nghe/nói liên tục, sai/mơ hồ cùng các điều kiện nghiệm thu trên
+  robot thật. [Kế hoạch](features/quick-learning/PLAN.md).
 - [ ] **Gia sư học tập**: mở rộng Học nhanh cùng robot sang Toán, Lý, Hóa, Văn,
   Sinh, Sử Việt Nam và thế giới; chốt giải thích theo độ tuổi và cách tra cứu
   cho nội dung cần cập nhật.

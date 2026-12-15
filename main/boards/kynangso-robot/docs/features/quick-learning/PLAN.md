@@ -116,8 +116,9 @@ sequenceDiagram
 ## Trạng thái
 
 Đã triển khai lớp session trong firmware, đăng ký MCP và giữ tool inventory
-trong giới hạn bằng cách gộp các thao tác OLED. Lớp session đã biên dịch độc
-lập bằng GCC C++23; chưa thể build toàn bộ firmware vì môi trường này chưa có
-ESP-IDF hoạt động. Chưa flash hoặc kiểm thử “Học nhanh cùng robot” trên robot
-thật; cần xác nhận tool mới xuất hiện trong phiên thoại sau khi nạp firmware.
-Không có backend MCP nào được thay đổi.
+trong giới hạn bằng cách gộp các thao tác OLED. Build firmware
+`kynangso-robot` cho ESP32-S3 thành công trong Cloud với ESP-IDF 6.1.1 và
+locale `vi-VN`; log xác nhận đã compile cả `quick_learning_session.cc` và
+`robot_mcp_tools.cc`. Chưa flash hoặc kiểm thử “Học nhanh cùng robot” trên
+robot thật; cần xác nhận tool mới xuất hiện trong phiên thoại sau khi nạp
+firmware. Không có backend MCP nào được thay đổi.

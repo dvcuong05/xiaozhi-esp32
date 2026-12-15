@@ -1620,6 +1620,14 @@ void KyNangSoRobotDisplay::RenderMusicInfo() {
                           : music_session_.CurrentLine().c_str());
 }
 
+void KyNangSoRobotDisplay::SetLearning(const kynangso::LearningDisplay& state) {
+    DisplayLockGuard lock(this);
+    if (lock && screen_layout_) {
+        screen_layout_->SetLearning(state);
+        ApplyUiMode();
+    }
+}
+
 void KyNangSoRobotDisplay::SetChatMessage(const char* role, const char* content) {
     if (role == nullptr || content == nullptr) {
         return;

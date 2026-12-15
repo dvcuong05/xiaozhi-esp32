@@ -46,6 +46,7 @@ public:
     void SetTimeView(const kynangso::TimeView& view);
     void ShowOtaProgress(const char* status, int progress);
     void SetStatus(const char* status) override;
+    void SetLearning(const kynangso::LearningDisplay& state);
     void SetChatMessage(const char* role, const char* content) override;
     void RemoveChatMessage(const char* role, const char* content) override;
     void ClearChatMessages() override;

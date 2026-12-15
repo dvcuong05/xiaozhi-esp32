@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <string>
 
+#include "features/quick_learning/quick_learning_session.h"
+
 namespace kynangso {
 
 // Normal presentation only. Face renderers attach to FaceRegion(), while QR,
@@ -13,6 +15,7 @@ namespace kynangso {
 // All operations require the owning display's LVGL lock.
 class RobotScreenLayout {
 public:
+    void SetLearning(const LearningDisplay& state);
     RobotScreenLayout(lv_obj_t* parent, int width, int height, const lv_font_t* font);
     ~RobotScreenLayout();
     RobotScreenLayout(const RobotScreenLayout&) = delete;
@@ -34,6 +37,7 @@ public:
     bool CanShowInfoShuttle() const;
 
 private:
+    lv_obj_t* learning_ = nullptr;
     lv_obj_t* root_ = nullptr;
     lv_obj_t* face_region_ = nullptr;
     lv_obj_t* info_region_ = nullptr;

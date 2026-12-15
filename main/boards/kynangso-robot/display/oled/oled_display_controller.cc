@@ -620,7 +620,8 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
 
     if (height_ < 45) {
         char summary[224] = {};
-        std::snprintf(summary, sizeof(summary), "%s | %s", normalized_value, normalized_status);
+        std::snprintf(summary, sizeof(summary), "%s%s%s", normalized_value,
+                      normalized_status[0] ? " | " : "", normalized_status);
         if (std::strcmp(last_info_scroll_text_, summary) != 0) {
             std::snprintf(last_info_scroll_text_, sizeof(last_info_scroll_text_), "%s", summary);
             info_scroll_offset_ = width_;

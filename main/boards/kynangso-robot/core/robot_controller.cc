@@ -24,6 +24,20 @@
 #include <wifi_manager.h>
 
 namespace kynangso {
+std::expected<std::string, std::string> RobotController::LearningCommand(
+        std::string_view action, std::string_view topic, std::string_view difficulty,
+        std::string_view result) {
+    // Keep concurrent MCP callbacks from publishing snapshots out of order.
+    std::lock_guard<std::mutex> guard(learning_command_mutex_);
+    auto response = quick_learning_.Command(action, topic, difficulty, result);
+    if (response && action != "status") {
+        const auto state = quick_learning_.DisplayState();
+        secondary_.SetLearning(state);
+        display_.SetLearning(state);
+    }
+    return response;
+}
+
 namespace {
 constexpr char kTag[] = "RobotController";
 struct WakeWordProfile {

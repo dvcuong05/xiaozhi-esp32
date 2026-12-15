@@ -9,6 +9,11 @@
 
 namespace kynangso {
 
+struct LearningDisplay {
+    std::string topic, progress, score, feedback;
+    uint32_t accent = 0x5DE4FF;
+};
+
 // Short quiz state is kept only in RAM. This session object does not retain
 // question text or learner answers.
 class QuickLearningSession {
@@ -18,7 +23,11 @@ public:
                                                     std::string_view difficulty,
                                                     std::string_view result);
 
+    LearningDisplay DisplayState() const;
+
 private:
+    const char* feedback_ = "Sẵn sàng";
+    uint32_t accent_ = 0x5DE4FF;
     void Reset();
     static std::expected<int, std::string> ParseDifficulty(std::string_view difficulty);
     static const char* DifficultyName(int difficulty);

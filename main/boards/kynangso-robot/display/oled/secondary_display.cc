@@ -181,6 +181,14 @@ const char* SecondaryDisplay::GetOledDeviceStateLabel() const {
     }
 }
 
+void SecondaryDisplay::SetLearning(const LearningDisplay& state) {
+    if (!second_display_mutex_) return;
+    xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
+    learning_ = state;
+    xSemaphoreGive(second_display_mutex_);
+    if (time_display_task_handle_) xTaskNotifyGive(time_display_task_handle_);
+}
+
 bool SecondaryDisplay::RenderSecondOledLocked() {
     if (second_panel_ == nullptr || second_display_framebuffer_ == nullptr || last_error_.load() != ESP_OK) {
         return false;
@@ -216,6 +224,16 @@ bool SecondaryDisplay::RenderSecondOledLocked() {
         const bool warning_visible = (esp_timer_get_time() / 350000) % 2 == 0;
         if (!oled_display_controller_.RenderSafetyAlert(oled_safety_reason_, oled_safety_detail_,
                                                         warning_visible))
+            return false;
+    } else if (!learning_.topic.empty() && second_display_settings_.mode != OledDisplayMode::Off) {
+        if (second_display_height_ < 45) {
+            const auto heading = learning_.progress.substr(0, learning_.progress.find(" - ")) +
+                                 " " + learning_.feedback;
+            if (!oled_display_controller_.RenderInfo(heading.c_str(), learning_.score.c_str(),
+                                                     "", "", 8))
+                return false;
+        } else if (!oled_display_controller_.RenderInfo(learning_.topic.c_str(), learning_.progress.c_str(),
+                                                learning_.score.c_str(), learning_.feedback.c_str(), 10))
             return false;
     } else if (info_display_active) {
         if (!oled_display_controller_.RenderInfo(oled_info_title_, oled_info_value_,
@@ -450,6 +468,9 @@ void SecondaryDisplay::TimeDisplayTask(void* pvParameters) {
                 esp_timer_get_time() < robot->oled_info_display_until_us_;
             if (robot->oled_safety_alert_active_) {
                 delay_ms = 250;
+            } else if (!robot->learning_.topic.empty() &&
+                       robot->second_display_settings_.mode != OledDisplayMode::Off) {
+                delay_ms = 500;
             } else if (temporary_info_active) {
                 delay_ms = std::clamp(robot->oled_info_scroll_interval_ms_, 60, 1000);
             } else if (!robot->bluetooth_text_.empty()) {

@@ -60,8 +60,15 @@ sequenceDiagram
   một mức; hai câu sai liên tiếp giảm một mức. Mỗi phiên tối đa 10 câu.
 - Câu hỏi, chủ đề và câu trả lời không được ghi vào log hoặc lưu trữ lâu dài.
   Robot lưu chủ đề và bộ đếm trong RAM đến khi dừng hoặc khởi động lại.
-- Hội thoại và transcript TFT hiện có đảm nhiệm phần nghe/nói/hiển thị; MVP
-  không tạo màn hình TFT hay tác vụ nền mới.
+- Sau mỗi lệnh thay đổi phiên, bộ điều khiển gửi cùng một bản trạng thái
+  đến TFT và OLED. Lệnh `status` chỉ đọc. Không tạo tác vụ nền mới.
+- TFT 240×240 hiển thị số câu, độ khó, phản hồi, điểm và chủ đề phía trên
+  lời thoại. Màu xanh lá báo đúng, vàng báo gợi ý hoặc cần xem lại.
+  Phụ đề vẫn theo cài đặt người dùng. Chủ đề dài có thể được rút gọn.
+- OLED 128×32 dùng hai dòng cho số câu kèm phản hồi và điểm đúng/sai/bỏ qua.
+  OLED 128×64 có thêm chủ đề và độ khó. Cảnh báo an toàn được ưu tiên.
+  Chế độ Off không bật lên khi học. Khi gọi `stop`, cả hai màn hình
+  thoát giao diện học và robot đọc tổng kết qua hội thoại.
 - Nếu người dùng chen một yêu cầu khác, không chấm nó như đáp án. Giữ phiên
   trong RAM và chỉ hỏi tiếp khi người dùng muốn học tiếp; dùng `status` để
   khôi phục câu đang chờ.
@@ -99,8 +106,11 @@ sequenceDiagram
 3. Kiểm tra tăng/giảm mức độ sau chuỗi trả lời và giới hạn 10 câu.
 4. Ngắt lời bằng câu hỏi ngoài chủ đề, quay lại học, mất WSS và khởi động lại;
    phiên không được kẹt hoặc tự khôi phục sau reboot.
-5. Đo độ trễ và RAM khi hội thoại liên tục; xác minh nghe/nói, radio/TV và TFT
-   vẫn hoạt động như cũ.
+5. Xác nhận TFT và OLED hiển thị đúng tiến độ/điểm; thử OLED 128×32, 128×64,
+   chế độ Off và ưu tiên cảnh báo an toàn. Xác nhận `stop` khôi phục giao diện
+   bình thường.
+6. Đo độ trễ và RAM khi hội thoại liên tục; xác minh nghe/nói, radio/TV và
+   các giao diện robot khác vẫn hoạt động như cũ.
 
 ## Điều kiện nghiệm thu
 
@@ -115,10 +125,10 @@ sequenceDiagram
 
 ## Trạng thái
 
-Đã triển khai lớp session trong firmware, đăng ký MCP và giữ tool inventory
-trong giới hạn bằng cách gộp các thao tác OLED. Build firmware
+Đã triển khai phiên MCP trong RAM và đồng bộ trạng thái phiên tới TFT/OLED;
+các thao tác OLED được gộp để giữ số tool MCP trong giới hạn. Build firmware
 `kynangso-robot` cho ESP32-S3 thành công trong Cloud với ESP-IDF 6.1.1 và
-locale `vi-VN`; log xác nhận đã compile cả `quick_learning_session.cc` và
-`robot_mcp_tools.cc`. Chưa flash hoặc kiểm thử “Học nhanh cùng robot” trên
-robot thật; cần xác nhận tool mới xuất hiện trong phiên thoại sau khi nạp
-firmware. Không có backend MCP nào được thay đổi.
+locale `vi-VN`. Bản robot đã flash trước đó chỉ có phần MCP; chưa có phần nối
+trạng thái sang hai màn hình. Bản build hiện tại đã có phần nối này nhưng cần
+flash lại và kiểm tra hiển thị vật lý. Chưa xác nhận giao diện OLED ở chế độ
+Off hoặc mức ưu tiên cảnh báo an toàn. Không có backend MCP nào được thay đổi.

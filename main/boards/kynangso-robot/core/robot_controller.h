@@ -93,7 +93,9 @@ public:
     bool DriveJoystick(int x, int y);
     RobotDrive::SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     RobotEdison& Edison() { return edison_; }
-    QuickLearningSession& QuickLearning() { return quick_learning_; }
+    std::expected<std::string, std::string> LearningCommand(
+        std::string_view action, std::string_view topic, std::string_view difficulty,
+        std::string_view result);
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
     std::string ScriptCommand(const cJSON* request);
@@ -153,6 +155,7 @@ private:
     std::thread script_worker_;
     bool script_running_ = false;
     RobotEdison edison_;
+    std::mutex learning_command_mutex_;
     QuickLearningSession quick_learning_;
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};

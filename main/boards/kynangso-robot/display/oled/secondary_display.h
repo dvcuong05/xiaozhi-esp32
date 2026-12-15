@@ -14,6 +14,8 @@
 #include <atomic>
 #include <string>
 
+#include "features/quick_learning/quick_learning_session.h"
+
 namespace kynangso {
 class RobotSettings;
 struct OledConfig;
@@ -21,6 +23,7 @@ struct OledConfig;
 // Public operations run on the application task; the render task shares the mutex.
 class SecondaryDisplay {
 public:
+    void SetLearning(const LearningDisplay& state);
     explicit SecondaryDisplay(RobotSettings& settings);
     ~SecondaryDisplay();
 
@@ -44,6 +47,7 @@ public:
     void OnBootEvent(const BootEvent& event);
 
 private:
+    LearningDisplay learning_;
     RobotSettings& settings_;
     std::atomic<bool> available_{false};
     std::atomic<bool> stopping_{false};

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <string_view>
 
+LV_FONT_DECLARE(robot_info_font_16);
+
 namespace kynangso {
 namespace {
 
@@ -64,7 +66,38 @@ void RobotScreenLayout::SetFont(const lv_font_t* font) {
     lv_obj_set_pos(info_region_, 8, face_height_ + 4);
     lv_obj_set_size(info_region_, width_ - 16, info_height);
     lv_obj_set_size(info_label_, width_ - 16, LV_SIZE_CONTENT);
+    if (learning_) {
+        const int header = std::min(height_ * 2 / 3, 4 * (int(robot_info_font_16.line_height) + 2) + 8);
+        lv_obj_set_style_text_font(learning_, &robot_info_font_16, 0);
+        lv_obj_set_size(learning_, width_, header);
+        lv_obj_set_pos(info_region_, 8, header + 4);
+        lv_obj_set_height(info_region_, height_ - header - 8);
+    }
     RenderText();
+}
+
+void RobotScreenLayout::SetLearning(const LearningDisplay& state) {
+    if (state.topic.empty()) {
+        if (!learning_) return;
+        lv_obj_delete(learning_);
+        learning_ = nullptr;
+        lv_obj_remove_flag(face_region_, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        if (!learning_) {
+            learning_ = lv_label_create(root_);
+            StyleRegion(learning_);
+            lv_obj_add_flag(face_region_, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_style_bg_color(learning_, lv_color_hex(0x0D2035), 0);
+            lv_obj_set_style_text_align(learning_, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_text_line_space(learning_, 2, 0);
+            lv_obj_set_style_pad_top(learning_, 4, 0);
+            lv_label_set_long_mode(learning_, LV_LABEL_LONG_DOT);
+        }
+        lv_obj_set_style_text_color(learning_, lv_color_hex(state.accent), 0);
+        lv_label_set_text_fmt(learning_, "%s\n%s\n%s\n%s", state.progress.c_str(),
+                              state.feedback.c_str(), state.score.c_str(), state.topic.c_str());
+    }
+    SetFont(lv_obj_get_style_text_font(info_label_, LV_PART_MAIN));
 }
 
 void RobotScreenLayout::SetVisible(bool visible) {
@@ -178,7 +211,7 @@ void RobotScreenLayout::SetHideSubtitle(bool hide) {
 }
 
 bool RobotScreenLayout::CanShowInfoShuttle() const {
-    return !hide_subtitle_ && !startup_hint_ &&
+    return !learning_ && !hide_subtitle_ && !startup_hint_ &&
            role_.empty();
 }
 

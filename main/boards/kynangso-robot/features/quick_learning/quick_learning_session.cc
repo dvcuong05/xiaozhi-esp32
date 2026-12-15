@@ -19,7 +19,18 @@ bool IsValidTopic(std::string_view topic) {
 
 }  // namespace
 
+LearningDisplay QuickLearningSession::DisplayState() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!active_) return {};
+    const char* level = difficulty_ == 0 ? "Dễ" : difficulty_ == 1 ? "Vừa" : "Khó";
+    return {topic_, "Câu " + std::to_string(questions_) + "/10 - " + level,
+            "Đúng " + std::to_string(correct_) + "  Sai " + std::to_string(incorrect_) +
+                "  Bỏ " + std::to_string(skipped_), feedback_, accent_};
+}
+
 void QuickLearningSession::Reset() {
+    feedback_ = "Sẵn sàng";
+    accent_ = 0x5DE4FF;
     active_ = false;
     awaiting_answer_ = false;
     topic_.clear();
@@ -102,6 +113,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         if (questions_ >= 10)
             return "Đã đạt giới hạn 10 câu của một phiên. Hãy tổng kết rồi gọi action=stop.";
         ++questions_;
+        feedback_ = "Chờ trả lời";
+        accent_ = 0x5DE4FF;
         awaiting_answer_ = true;
         hints_for_question_ = 0;
         return std::string("question=") + std::to_string(questions_) + ", topic=" + topic_ +
@@ -115,6 +128,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         if (hints_for_question_ >= 2)
             return std::unexpected("Câu hỏi này đã nhận đủ hai gợi ý.");
         ++hints_for_question_;
+        feedback_ = hints_for_question_ == 1 ? "Gợi ý 1/2" : "Gợi ý 2/2";
+        accent_ = 0xFFCE70;
         return "Hãy đưa một gợi ý ngắn, không tiết lộ đáp án, rồi hỏi lại cùng câu hỏi.";
     }
 
@@ -123,11 +138,15 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
             return std::unexpected("Không có câu trả lời nào đang chờ chấm.");
         if (result == "unclear") {
             ++unclear_;
+            feedback_ = "Nói lại nhé";
+            accent_ = 0xFFCE70;
             return "Câu trả lời chưa rõ; chưa tính đúng hoặc sai và câu hỏi vẫn đang mở. "
                    "Hãy diễn đạt lại hoặc hỏi một câu làm rõ ngắn, rồi chờ trả lời.";
         }
         if (result == "correct") {
             ++correct_;
+            feedback_ = "Chính xác!";
+            accent_ = 0x52EFAB;
             ++correct_streak_;
             incorrect_streak_ = 0;
             if (correct_streak_ >= 3 && difficulty_ < 2) {
@@ -136,6 +155,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
             }
         } else if (result == "incorrect" || result == "wrong") {
             ++incorrect_;
+            feedback_ = "Chưa đúng";
+            accent_ = 0xFFCE70;
             ++incorrect_streak_;
             correct_streak_ = 0;
             if (incorrect_streak_ >= 2 && difficulty_ > 0) {
@@ -157,6 +178,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         if (!awaiting_answer_)
             return std::unexpected("Không có câu hỏi nào để bỏ qua.");
         ++skipped_;
+        feedback_ = "Đã bỏ qua";
+        accent_ = 0xFFCE70;
         awaiting_answer_ = false;
         hints_for_question_ = 0;
         correct_streak_ = 0;
@@ -180,6 +203,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         topic_ = topic;
         difficulty_ = *parsed_difficulty;
         awaiting_answer_ = false;
+        feedback_ = "Đổi chủ đề";
+        accent_ = 0x5DE4FF;
         hints_for_question_ = 0;
         correct_streak_ = 0;
         incorrect_streak_ = 0;

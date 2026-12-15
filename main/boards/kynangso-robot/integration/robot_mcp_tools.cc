@@ -936,7 +936,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "Phiên và điểm chỉ ở RAM; không lưu câu hỏi hoặc câu trả lời.",
         PropertyList({learning_action, learning_topic, learning_difficulty, learning_result}),
         [&controller](const PropertyList& p) -> ToolResult {
-            return controller.QuickLearning().Command(
+            return controller.LearningCommand(
                 p["action"].value<std::string>(), p["topic"].value<std::string>(),
                 p["difficulty"].value<std::string>(), p["result"].value<std::string>());
         });

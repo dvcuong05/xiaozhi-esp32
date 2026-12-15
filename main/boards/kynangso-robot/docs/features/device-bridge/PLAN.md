@@ -2,7 +2,13 @@
 
 2026-10-31: Đã đổi thương hiệu, định danh board/package và giao thức provision USB (`KNSBRIDGE`) sang KyNangSo. Source và docs đã đồng bộ. Bản này cần nạp firmware và deploy backend đồng thời; kết quả triển khai bên dưới thuộc bản trước.
 
-Ngày chốt: 30/10/2026. Trạng thái: đã deploy VPS, nạp firmware và kiểm chứng một robot thật cùng client giả lập; hai robot vật lý còn chờ.
+Mốc 30/10/2026 ghi nhận một robot thật cùng client giả lập. Các kiểm tra sau đó đã xác nhận hai robot vật lý đồng thời và migration WSS; kết quả mới nhất nằm ở mục nghiệm thu sau các phase.
+
+## ✅ Nghiệm thu sau các phase domain và service
+
+Chủ dự án xác nhận đã kiểm thử các phase tích hợp và chạy thử tính năng trên robot thật; các chức năng trong phạm vi thay đổi hoạt động ổn định. Robot dùng WSS/API thiết bị qua `robot.kynangso.com` trên cổng public 443. Kiểm thử đồng thời hai robot thật đã được xác nhận đạt; trình nạp qua USB/Web Serial cũng đã được thử trên robot thật.
+
+Các ghi nhận ngày 30–31/10 dưới đây mô tả tình trạng ở thời điểm lịch sử. Chúng không còn là các bước nghiệm thu đang mở cho đợt phase này.
 
 ## Hợp đồng
 
@@ -25,7 +31,7 @@ Ngày chốt: 30/10/2026. Trạng thái: đã deploy VPS, nạp firmware và ki�
 - [x] Docker volume, hướng dẫn triển khai và chuyển đổi.
 - [x] Kiểm tra auth, isolation, enrollment replay/expiry: 103 bài backend qua; Compose config hợp lệ; firmware ESP-IDF 6.1 build thành công, app 3.302.624 byte, OTA slot còn khoảng 20%.
 - [x] Thử robot thật: provisioning, reboot, reconnect, revoke; xem kết quả triển khai bên dưới.
-- [ ] Thử ít nhất hai robot thật đồng thời, xác nhận lệnh không đi nhầm.
+- [x] Thử ít nhất hai robot thật đồng thời, xác nhận lệnh không đi nhầm; chủ dự án xác nhận đạt ngày 08/12/2026.
 
 ## Nghiệm thu Live TV đã có
 

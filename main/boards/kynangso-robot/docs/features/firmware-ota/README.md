@@ -39,6 +39,10 @@ Firmware báo version, app ELF hash, hash partition-table và hash blob assets �
 
 `CONFIG_KYNANGSO_MANAGED_OTA=y` bật client; board đặt `CONFIG_OTA_VERIFY_DELAY_SECONDS=30` và bật `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`. Worker local xác nhận image sau khoảng 45 giây hoạt động; không bắt buộc server/Internet phải hoạt động để xác nhận. Reset/crash trước khi image được xác nhận sẽ cho bootloader cơ hội rollback. Lỗi nghiệp vụ xảy ra sau khi image đã xác nhận không tự kích hoạt rollback; có thể phát hành lại bản ứng dụng trước nếu vẫn tương thích dữ liệu.
 
+## ✅ Xác nhận phần cứng tích hợp
+
+Chủ dự án đã xác nhận trình nạp firmware qua USB/Web Serial hoạt động trên robot thật và robot kết nối lại sau migration bằng WSS qua `robot.kynangso.com` trên cổng public 443. Đây là nghiệm thu luồng tích hợp; bản ghi này không chỉ rõ release ID hoặc kết quả của từng tình huống mất mạng/rollback, nên các tình huống đó tiếp tục là checklist hồi quy khi có thay đổi OTA.
+
 ## Build và xác nhận
 
 Chạy `idf-init` nếu cần, rồi `kynangso-build-firmware.bat`. Thêm source mới vào `board_sources.cmake`. Kho release và cách phát hành được mô tả tại `xiaozhi-kynangso-services/docs/features/firmware-ota/README.md`.

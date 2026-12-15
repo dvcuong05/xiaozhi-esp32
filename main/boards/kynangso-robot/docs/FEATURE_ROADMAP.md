@@ -43,17 +43,14 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
 - [ ] **Nhật ký offline**: bật/tắt chủ động, xác nhận mặc định tắt, kiểm tra file
   `/robot/logs/system.jsonl`, xoay vòng/giới hạn dung lượng và bảo đảm không có
   log được gửi qua mạng. [Workflow](features/diagnostics/README.md).
-- [ ] **Device Bridge nhiều robot**: đã provision và thử một robot thật cùng
-  client giả lập; xác nhận thêm ít nhất hai robot thật trực tuyến đồng thời và
-  kiểm tra lệnh/MCP luôn đi đúng `device_id`.
 - [ ] **Smoke test sau các thay đổi gần đây**: xác nhận OLED theo pin SDA1/SCL2,
   TFT đúng chiều, motor/Stop, mic/loa, touch, Wi-Fi reconnect, QR và chuyển giao
   diện giữa mắt robot, nhạc/radio, TV và lịch.
 
 > [!NOTE]
-> Camera giao thông ngoài Vision đã được chủ robot xác nhận hoạt động tốt và
-> khép đợt nghiệm thu. Còn một xác nhận riêng cho cấu hình tần suất mặc định 3
-> giây trên trang admin; xem [roadmap backend](../../../../../../../xiaozhi-kynangso-services/docs/ROADMAP.md).
+> Chủ robot xác nhận các luồng camera ngoài Vision hoạt động và cấu hình chu kỳ
+> mặc định 3 giây đã được kiểm tra. Vision vẫn tắt theo quyết định hiện tại.
+> Xem [roadmap backend](../../../../../../../xiaozhi-kynangso-services/docs/ROADMAP.md).
 
 ### 📺 Live TV — nghiệm thu mở rộng tùy chọn
 
@@ -70,6 +67,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 
 | Mốc | Trạng thái | Phạm vi |
 | --- | --- | --- |
+| Phân tách service/domain | Chủ dự án xác nhận toàn bộ phase và kiểm thử robot thật đạt | Admin dùng quantri.kynangso.com; firmware kết nối API/WSS trên robot.kynangso.com qua cổng 443. Trình nạp USB/Web Serial và các tính năng trong phạm vi phase chạy ổn định. |
 | Hôm nay của tôi | Chủ robot xác nhận hoạt động như mô tả (13/12/2026) | Nút `/time` và câu thoại hiển thị lịch, thời tiết và mốc chuẩn bị; lịch giải trí/xổ số không lẫn vào lịch cá nhân. |
 | [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Radio/TV và lịch xổ số sau sửa retry đã được chủ robot xác nhận hoạt động (13/12/2026) | `/time` quản lý lịch dịch vụ riêng. Xổ số lặp theo thứ/giờ, retry tối đa 3 lần cách nhau 10 phút khi chưa có kết quả. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Chủ robot xác nhận hoàn tất (13/12/2026) | Khối di chuyển tối đa 30 giây, ghép biểu cảm, đèn và chờ. |

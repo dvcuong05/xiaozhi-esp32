@@ -66,7 +66,7 @@ sequenceDiagram
   OLED 128×64 có thêm chủ đề và độ khó. Cảnh báo an toàn được ưu tiên.
   Chế độ Off không bật lên khi học. Khi gọi `stop`, cả hai màn hình
   thoát giao diện học và robot đọc tổng kết qua hội thoại.
-- 👆 **Chạm đôi để thoát** khi đang học. Khi robot về trạng thái nghỉ hoặc kênh thoại đóng sau thời gian im lặng, phiên cũng kết thúc. TFT và OLED trở lại nội dung bình thường. Muốn nghe tổng kết, hãy nói “Dừng học và tổng kết” trước khi thoát.
+- 👆 **Chạm đôi để thoát** khi đang học. Khi kênh thoại đóng hoặc robot về trạng thái nghỉ, phiên học cùng câu hỏi và điểm vẫn được giữ trong RAM. Giao diện học tiếp tục nằm trên TFT/OLED để người dùng đánh thức robot và nối tiếp. Phiên chỉ kết thúc khi người dùng yêu cầu dừng hoặc chạm đôi để thoát. Muốn nghe tổng kết, hãy nói “Dừng học và tổng kết” trước khi thoát.
 - Nếu người dùng chen một yêu cầu khác, không chấm nó như đáp án. Giữ phiên
   trong RAM và chỉ hỏi tiếp khi người dùng muốn học tiếp; dùng `status` để
   khôi phục câu đang chờ.
@@ -102,8 +102,10 @@ sequenceDiagram
 2. Đúng, sai, mơ hồ, hai gợi ý, gợi ý thứ ba, bỏ qua, đổi chủ đề và dừng giữa
    câu.
 3. Kiểm tra tăng/giảm mức độ sau chuỗi trả lời và giới hạn 10 câu.
-4. Ngắt lời bằng câu hỏi ngoài chủ đề, quay lại học, mất WSS và khởi động lại;
-   phiên không được kẹt hoặc tự khôi phục sau reboot.
+4. Ngắt lời bằng câu hỏi ngoài chủ đề, để robot về idle rồi đánh thức lại và
+   tiếp tục học; kiểm tra câu đang chờ và điểm vẫn còn. Sau mất WSS, phiên
+   RAM giữ nguyên đến khi kết nối lại; sau khởi động lại phiên không được tự
+   khôi phục.
 5. Xác nhận TFT và OLED hiển thị đúng tiến độ/điểm; thử OLED 128×32, 128×64,
    chế độ Off và ưu tiên cảnh báo an toàn. Xác nhận `stop` khôi phục giao diện
    bình thường.
@@ -114,7 +116,8 @@ sequenceDiagram
 
 - Robot luôn dừng sau một câu để người dùng có thời gian trả lời.
 - Câu trả lời sai hoặc không rõ được xử lý thân thiện, không tự ghi nhận đúng.
-- Lệnh dừng và ngắt lời kết thúc phiên mà không làm kẹt trạng thái nghe/nói.
+- Lệnh dừng và chạm đôi kết thúc phiên; lượt thoại thông thường hoặc idle không
+  xóa phiên và không che giao diện học bằng màn hình động.
 - Không ảnh hưởng phát nhạc, lời đánh thức, MCP hiện có hoặc màn hình động.
 - Điểm số chỉ tồn tại trong phiên và được đọc đúng khi kết thúc.
 - Không xuất hiện câu hỏi/câu trả lời học tập trong log hoặc dữ liệu lưu bền.

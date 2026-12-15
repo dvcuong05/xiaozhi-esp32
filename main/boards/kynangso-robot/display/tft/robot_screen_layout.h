@@ -22,6 +22,7 @@ public:
     RobotScreenLayout& operator=(const RobotScreenLayout&) = delete;
 
     lv_obj_t* FaceRegion() const { return face_region_; }
+    bool HasLearning() const { return learning_ != nullptr; }
     int FaceHeight() const { return face_height_; }
     void SetVisible(bool visible);
     void SetText(const char* role, const char* text);

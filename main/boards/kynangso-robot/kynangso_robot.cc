@@ -365,11 +365,6 @@ private:
         });
     }
 
-    void OnConversationEnded() override {
-        if (controller_)
-            controller_->EndLearning();
-    }
-
     void HandleTouchDoubleTap() {
         auto& app = Application::GetInstance();
         if (traffic_camera_ && traffic_camera_->HandleSelectionConfirm())

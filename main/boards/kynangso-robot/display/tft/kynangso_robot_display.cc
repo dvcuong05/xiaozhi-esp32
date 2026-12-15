@@ -475,6 +475,7 @@ bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
            !lottery_draw_active_ &&
            !lunar_calendar_active_ && !cultural_reading_active_ && !random_list_active_ &&
            !conversation_active_ &&
+           (screen_layout_ == nullptr || !screen_layout_->HasLearning()) &&
            face_preview_timer_ == nullptr && !exploring_.load() && info_shuttle_view_ != nullptr &&
            screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
            (notification_label_ == nullptr ||
@@ -1224,6 +1225,7 @@ bool KyNangSoRobotDisplay::CanPresentDailyBriefing(UiMode base_mode) const {
     return daily_briefing_stage_ != 0 &&
            (base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList) &&
            boot_state_ == BootState::Finished && !conversation_active_ && !market_bulletin_active_ &&
+           (screen_layout_ == nullptr || !screen_layout_->HasLearning()) &&
            !lunar_calendar_active_ && face_preview_timer_ == nullptr && !exploring_.load() &&
            screen_layout_ != nullptr &&
            screen_layout_->CanShowInfoShuttle() &&

@@ -30,7 +30,7 @@ std::expected<std::string, std::string> RobotController::LearningCommand(
     // Keep concurrent MCP callbacks from publishing snapshots out of order.
     std::lock_guard<std::mutex> guard(learning_command_mutex_);
     auto response = quick_learning_.Command(action, topic, difficulty, result, text);
-    if (response && action != "status") {
+    if (response) {
         const auto state = quick_learning_.DisplayState();
         secondary_.SetLearning(state);
         display_.SetLearning(state);

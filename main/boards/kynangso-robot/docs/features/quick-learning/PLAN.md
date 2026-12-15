@@ -11,7 +11,7 @@ giải thích ngắn rồi chọn độ khó phù hợp cho câu kế tiếp.
 - Chủ đề do người dùng nói, ví dụ phép nhân, từ vựng tiếng Anh hoặc lịch sử Việt Nam.
 - Chọn mức độ đơn giản bằng hội thoại, không cần tạo tài khoản hay cấu hình trên web.
 - Mỗi lượt chỉ hỏi một câu và dừng nói để chờ câu trả lời.
-- Phản hồi ngắn, đọc được bằng TTS và có thể hiển thị trạng thái/câu hỏi hiện tại trên TFT.
+- Phản hồi ngắn, đọc được bằng TTS và hiển thị đề bài riêng trên TFT.
 - Hỗ trợ “gợi ý”, “bỏ qua”, “giải thích thêm”, “đổi chủ đề” và “dừng”.
 - Giữ điểm và mức độ trong phiên hiện tại. Chưa lưu hồ sơ học tập dài hạn.
 
@@ -35,7 +35,7 @@ sequenceDiagram
     U->>A: Chủ đề + mức độ
     A->>M: start(topic, difficulty)
     M->>S: Khởi tạo phiên
-    A->>M: question
+    A->>M: question(text)
     M->>S: Đánh dấu một câu đang chờ
     S-->>A: Số câu + mức độ hiện tại
     A-->>U: Đọc một câu hỏi, rồi chờ
@@ -43,7 +43,7 @@ sequenceDiagram
     A->>M: answer, hint hoặc skip
     M->>S: Cập nhật trạng thái và điểm trong RAM
     S-->>A: Kết quả hoặc hướng dẫn xử lý
-    A-->>U: Phản hồi ngắn qua loa và transcript TFT
+    A-->>U: Đọc phản hồi qua loa, cập nhật thẻ học và điểm
     U->>A: Dừng hoặc tiếp tục
 ```
 
@@ -58,17 +58,15 @@ sequenceDiagram
   đóng câu hỏi.
 - Chọn một trong ba mức `easy`, `medium`, `hard`. Ba câu đúng liên tiếp tăng
   một mức; hai câu sai liên tiếp giảm một mức. Mỗi phiên tối đa 10 câu.
-- Câu hỏi, chủ đề và câu trả lời không được ghi vào log hoặc lưu trữ lâu dài.
-  Robot lưu chủ đề và bộ đếm trong RAM đến khi dừng hoặc khởi động lại.
+- Chỉ giữ chủ đề, đề bài, gợi ý hiện tại và bộ đếm trong RAM. Dừng phiên sẽ xóa các dữ liệu này.
 - Sau mỗi lệnh thay đổi phiên, bộ điều khiển gửi cùng một bản trạng thái
   đến TFT và OLED. Lệnh `status` chỉ đọc. Không tạo tác vụ nền mới.
-- TFT 240×240 hiển thị số câu, độ khó, phản hồi, điểm và chủ đề phía trên
-  lời thoại. Màu xanh lá báo đúng, vàng báo gợi ý hoặc cần xem lại.
-  Phụ đề vẫn theo cài đặt người dùng. Chủ đề dài có thể được rút gọn.
+- 🖥️ **TFT 240×240** dành trọn màn hình cho chủ đề, mức độ, thanh tiến độ và đề bài. Robot vẫn đọc qua loa. Phụ đề hội thoại tạm ẩn trong lúc học. Đề dài tự cuộn dọc. Ví dụ `3/4 + 1/8 = ?` hiện phân số theo hàng tử và mẫu. Các đề khác hiện nguyên văn.
 - OLED 128×32 dùng hai dòng cho số câu kèm phản hồi và điểm đúng/sai/bỏ qua.
   OLED 128×64 có thêm chủ đề và độ khó. Cảnh báo an toàn được ưu tiên.
   Chế độ Off không bật lên khi học. Khi gọi `stop`, cả hai màn hình
   thoát giao diện học và robot đọc tổng kết qua hội thoại.
+- 👆 **Chạm đôi để thoát** khi đang học. Khi robot về trạng thái nghỉ hoặc kênh thoại đóng sau thời gian im lặng, phiên cũng kết thúc. TFT và OLED trở lại nội dung bình thường. Muốn nghe tổng kết, hãy nói “Dừng học và tổng kết” trước khi thoát.
 - Nếu người dùng chen một yêu cầu khác, không chấm nó như đáp án. Giữ phiên
   trong RAM và chỉ hỏi tiếp khi người dùng muốn học tiếp; dùng `status` để
   khôi phục câu đang chờ.
@@ -89,9 +87,9 @@ sequenceDiagram
 | `action` | Hành vi |
 | --- | --- |
 | `start` | Bắt đầu nếu có chủ đề và mức độ; nếu thiếu thì hỏi người dùng, không tạo phiên |
-| `question` | Mở một câu đang chờ, trả số câu và mức độ hiện tại |
+| `question` | Gửi đề qua `text` một dòng tối đa 240 byte. Thiếu đề thì gọi lại, bộ đếm chưa tăng |
 | `answer` | Nhận `correct`, `incorrect` hoặc `unclear`; chỉ hai kết quả đầu đóng câu |
-| `hint` | Gợi ý ngắn, không tiết lộ đáp án; tối đa hai lần trên một câu |
+| `hint` | Gửi gợi ý ngắn qua `text`, không tiết lộ đáp án; tối đa hai lần trên một câu |
 | `skip` | Đóng câu và tăng bộ đếm bỏ qua, không đổi điểm đúng/sai |
 | `change_topic` | Đổi chủ đề, giữ điểm đã ghi nhận; câu đang mở được tính là bỏ qua |
 | `status` | Đọc trạng thái phiên, câu hỏi đang chờ và bộ đếm |
@@ -123,12 +121,6 @@ sequenceDiagram
 - Do điểm được LLM chấm, UI/voice không được mô tả kết quả là chứng nhận hay
   đánh giá chuẩn hóa.
 
-## Trạng thái
+## 📌 Trạng thái
 
-Đã triển khai phiên MCP trong RAM và đồng bộ trạng thái phiên tới TFT/OLED;
-các thao tác OLED được gộp để giữ số tool MCP trong giới hạn. Build firmware
-`kynangso-robot` cho ESP32-S3 thành công trong Cloud với ESP-IDF 6.1.1 và
-locale `vi-VN`. Bản robot đã flash trước đó chỉ có phần MCP; chưa có phần nối
-trạng thái sang hai màn hình. Bản build hiện tại đã có phần nối này nhưng cần
-flash lại và kiểm tra hiển thị vật lý. Chưa xác nhận giao diện OLED ở chế độ
-Off hoặc mức ưu tiên cảnh báo an toàn. Không có backend MCP nào được thay đổi.
+Bản sửa 15/12/2026 bổ sung thẻ học toàn màn hình và tự thoát. Cần xác nhận trên robot thật bằng câu “Đố mình cộng phân số mức dễ”. Thử xin gợi ý, chạm đôi và bắt đầu lại từ câu 1. Ở lần thứ hai, im lặng đến khi robot kết thúc hội thoại và kiểm tra cả hai màn hình.

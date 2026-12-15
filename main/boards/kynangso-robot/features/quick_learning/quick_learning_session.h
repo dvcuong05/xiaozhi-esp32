@@ -12,16 +12,18 @@ namespace kynangso {
 struct LearningDisplay {
     std::string topic, progress, score, feedback;
     uint32_t accent = 0x5DE4FF;
+    std::string question, hint;
+    int number = 0;
 };
 
 // Short quiz state is kept only in RAM. This session object does not retain
-// question text or learner answers.
+// learner answers. Only the current prompt and hint are kept.
 class QuickLearningSession {
 public:
-    std::expected<std::string, std::string> Command(std::string_view action,
-                                                    std::string_view topic,
+    std::expected<std::string, std::string> Command(std::string_view action, std::string_view topic,
                                                     std::string_view difficulty,
-                                                    std::string_view result);
+                                                    std::string_view result,
+                                                    std::string_view text = {});
 
     LearningDisplay DisplayState() const;
 
@@ -36,7 +38,7 @@ private:
     mutable std::mutex mutex_;
     bool active_ = false;
     bool awaiting_answer_ = false;
-    std::string topic_;
+    std::string topic_, question_, hint_;
     int difficulty_ = 1;
     uint8_t questions_ = 0;
     uint8_t correct_ = 0;

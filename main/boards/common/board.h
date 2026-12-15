@@ -81,6 +81,7 @@ public:
     virtual Led* GetLed();
     virtual AudioCodec* GetAudioCodec() = 0;
     virtual bool GetTemperature(float& esp32temp);
+    virtual void OnConversationEnded() {}
     virtual Display* GetDisplay();
     // Optional hook after the display/audio stack is ready and before networking starts.
     virtual void OnApplicationReady() {}

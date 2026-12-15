@@ -1,9 +1,12 @@
 #include "display/tft/robot_screen_layout.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string_view>
 
 LV_FONT_DECLARE(robot_info_font_16);
+LV_FONT_DECLARE(robot_time_font_14);
+LV_FONT_DECLARE(robot_info_bold_20);
 
 namespace kynangso {
 namespace {
@@ -66,13 +69,6 @@ void RobotScreenLayout::SetFont(const lv_font_t* font) {
     lv_obj_set_pos(info_region_, 8, face_height_ + 4);
     lv_obj_set_size(info_region_, width_ - 16, info_height);
     lv_obj_set_size(info_label_, width_ - 16, LV_SIZE_CONTENT);
-    if (learning_) {
-        const int header = std::min(height_ * 2 / 3, 4 * (int(robot_info_font_16.line_height) + 2) + 8);
-        lv_obj_set_style_text_font(learning_, &robot_info_font_16, 0);
-        lv_obj_set_size(learning_, width_, header);
-        lv_obj_set_pos(info_region_, 8, header + 4);
-        lv_obj_set_height(info_region_, height_ - header - 8);
-    }
     RenderText();
 }
 
@@ -82,22 +78,115 @@ void RobotScreenLayout::SetLearning(const LearningDisplay& state) {
         lv_obj_delete(learning_);
         learning_ = nullptr;
         lv_obj_remove_flag(face_region_, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        if (!learning_) {
-            learning_ = lv_label_create(root_);
-            StyleRegion(learning_);
-            lv_obj_add_flag(face_region_, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_bg_color(learning_, lv_color_hex(0x0D2035), 0);
-            lv_obj_set_style_text_align(learning_, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_set_style_text_line_space(learning_, 2, 0);
-            lv_obj_set_style_pad_top(learning_, 4, 0);
-            lv_label_set_long_mode(learning_, LV_LABEL_LONG_DOT);
-        }
-        lv_obj_set_style_text_color(learning_, lv_color_hex(state.accent), 0);
-        lv_label_set_text_fmt(learning_, "%s\n%s\n%s\n%s", state.progress.c_str(),
-                              state.feedback.c_str(), state.score.c_str(), state.topic.c_str());
+        ClearText();
+        return;
     }
-    SetFont(lv_obj_get_style_text_font(info_label_, LV_PART_MAIN));
+    if (!learning_) {
+        ClearText();
+        lv_obj_add_flag(face_region_, LV_OBJ_FLAG_HIDDEN);
+        learning_ = lv_obj_create(root_);
+        StyleRegion(learning_);
+        lv_obj_set_size(learning_, width_, height_);
+        lv_obj_set_style_bg_color(learning_, lv_color_hex(0x08152B), 0);
+    }
+    lv_obj_clean(learning_);
+    const bool math = state.question.find_first_of("=+*/") != std::string::npos;
+    const bool hint = !state.hint.empty();
+    const uint32_t accent = hint ? 0xFFD072 : state.accent;
+    auto box = [&](int x, int y, int w, int h, uint32_t color, int radius) {
+        auto* obj = lv_obj_create(learning_);
+        StyleRegion(obj);
+        lv_obj_set_size(obj, w, h);
+        lv_obj_set_pos(obj, x, y);
+        lv_obj_set_style_bg_color(obj, lv_color_hex(color), 0);
+        lv_obj_set_style_radius(obj, radius, 0);
+        return obj;
+    };
+    auto label = [&](int x, int y, int w, const char* text, const lv_font_t* font, uint32_t color) {
+        auto* l = lv_label_create(learning_);
+        lv_obj_set_width(l, w);
+        lv_obj_set_pos(l, x, y);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+        lv_obj_set_style_text_font(l, font, 0);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_SCROLL_CIRCULAR);
+        lv_label_set_text(l, text);
+        return l;
+    };
+    // Tiny robot badge and a ten-step progress rail.
+    box(11, 9, 28, 20, accent, 7);
+    box(15, 13, 20, 12, 0x08152B, 5);
+    for (int x : {19, 28})
+        box(x, 16, 3, 6, accent, 2);
+    box(24, 4, 2, 6, accent, 1);
+    label(44, 9, width_ - 52, state.progress.c_str(), &robot_info_font_16, 0xFFFFFF);
+    const int step = (width_ - 16) / 10;
+    for (int i = 0; i < 10; ++i)
+        box(8 + i * step, 37, step - 3, 4, i < state.number ? accent : 0x30445D, 2);
+    label(10, 48, width_ - 20, state.topic.c_str(), &robot_info_font_16, 0xA9CDFB);
+    const int panelHeight = height_ - 130;
+    auto* panel = box(7, 74, width_ - 14, panelHeight,
+                      hint   ? 0x372943
+                      : math ? 0x103454
+                             : 0x232952,
+                      15);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_border_color(panel, lv_color_hex(accent), 0);
+    // Draw simple fraction exercises without evaluating the expression.
+    char n1[3]{}, d1[3]{}, op[2]{}, n2[3]{}, d2[3]{};
+    int end = 0;
+    if (!hint && math && width_ >= 220 &&
+        std::sscanf(state.question.c_str(), " %2[0-9] / %2[0-9] %1[+*/-] %2[0-9] / %2[0-9] = ? %n",
+                    n1, d1, op, n2, d2, &end) == 5 &&
+        static_cast<size_t>(end) == state.question.size()) {
+        const int mid = 74 + panelHeight / 2;
+        auto fraction = [&](int x, const char* n, const char* d) {
+            label(x, mid - 34, 40, n, &robot_info_bold_20, 0xFFFFFF);
+            box(x + 2, mid, 36, 2, accent, 1);
+            label(x, mid + 4, 40, d, &robot_info_bold_20, 0xFFFFFF);
+        };
+        const int left = (width_ - 182) / 2;
+        fraction(left, n1, d1);
+        label(left + 42, mid - 14, 30, op, &robot_info_bold_20, accent);
+        fraction(left + 74, n2, d2);
+        label(left + 116, mid - 14, 32, "=", &robot_info_bold_20, accent);
+        box(left + 150, mid - 19, 32, 38, 0x264D67, 8);
+        label(left + 150, mid - 14, 32, "?", &robot_info_bold_20, 0xFFDA78);
+    } else {
+        auto* body = lv_label_create(panel);
+        const std::string content = hint                     ? state.question + "\n" + state.hint
+                                    : state.question.empty() ? state.feedback
+                                                             : state.question;
+        lv_label_set_text(body, content.c_str());
+        lv_obj_set_width(body, width_ - 32);
+        lv_obj_set_style_text_color(body, lv_color_white(), 0);
+        lv_obj_set_style_text_align(body, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_line_space(body, 4, 0);
+        lv_obj_set_style_text_font(
+            body, content.size() < 65 ? &robot_info_bold_20 : &robot_info_font_16, 0);
+        lv_obj_update_layout(panel);
+        const int overflow = lv_obj_get_height(body) - panelHeight + 16;
+        if (overflow <= 0) {
+            lv_obj_center(body);
+        } else {
+            lv_obj_set_pos(body, 8, 7);
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, body);
+            lv_anim_set_exec_cb(
+                &a, [](void* obj, int32_t y) { lv_obj_set_y(static_cast<lv_obj_t*>(obj), y); });
+            lv_anim_set_values(&a, 7, 7 - overflow);
+            lv_anim_set_duration(&a, std::max(2500, overflow * 65));
+            lv_anim_set_delay(&a, 1400);
+            lv_anim_set_playback_delay(&a, 1600);
+            lv_anim_set_playback_duration(&a, 500);
+            lv_anim_set_repeat_delay(&a, 1400);
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_start(&a);
+        }
+    }
+    label(8, height_ - 50, width_ - 16, state.feedback.c_str(), &robot_info_font_16, accent);
+    label(8, height_ - 25, width_ - 16, "Chạm đôi để thoát", &robot_time_font_14, 0xB9C9E8);
 }
 
 void RobotScreenLayout::SetVisible(bool visible) {
@@ -115,7 +204,7 @@ void RobotScreenLayout::SetVisible(bool visible) {
 }
 
 void RobotScreenLayout::SetInfoRegionVisible(bool visible) {
-    if (visible)
+    if (visible && !learning_)
         lv_obj_remove_flag(info_region_, LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_add_flag(info_region_, LV_OBJ_FLAG_HIDDEN);
@@ -162,7 +251,7 @@ void RobotScreenLayout::RenderText() {
 }
 
 void RobotScreenLayout::SetText(const char* role, const char* text) {
-    if (role == nullptr || text == nullptr) {
+    if (learning_ || role == nullptr || text == nullptr) {
         return;
     }
     startup_hint_ = false;

@@ -93,9 +93,12 @@ public:
     bool DriveJoystick(int x, int y);
     RobotDrive::SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     RobotEdison& Edison() { return edison_; }
-    std::expected<std::string, std::string> LearningCommand(
-        std::string_view action, std::string_view topic, std::string_view difficulty,
-        std::string_view result);
+    std::expected<std::string, std::string> LearningCommand(std::string_view action,
+                                                            std::string_view topic,
+                                                            std::string_view difficulty,
+                                                            std::string_view result,
+                                                            std::string_view text = {});
+    bool EndLearning();
     void Stop();
     bool StartRoutine(RobotDrive::Routine routine);
     std::string ScriptCommand(const cJSON* request);

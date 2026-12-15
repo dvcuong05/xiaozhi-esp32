@@ -964,6 +964,7 @@ void Application::InitializeProtocol() {
     protocol_->OnAudioChannelClosed([this]() {
         Schedule([this]() {
             text_bridge_active_ = false;
+            Board::GetInstance().OnConversationEnded();
             // HTTP music/notification/radio playback is independent from the
             // conversation channel. Check on the main task: playback may start
             // after `goodbye` arrives but before this scheduled callback runs.
@@ -1447,6 +1448,7 @@ void Application::HandleStateChangedEvent() {
     switch (new_state) {
         case kDeviceStateUnknown:
         case kDeviceStateIdle:
+            Board::GetInstance().OnConversationEnded();
             // Keep a just-raised network error visible. SetDeviceState(idle)
             // queues STATE_CHANGED after Alert(), and the idle handler would
             // otherwise wipe the status, emotion, and chat message.

@@ -23,9 +23,15 @@ LearningDisplay QuickLearningSession::DisplayState() const {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!active_) return {};
     const char* level = difficulty_ == 0 ? "Dễ" : difficulty_ == 1 ? "Vừa" : "Khó";
-    return {topic_, "Câu " + std::to_string(questions_) + "/10 - " + level,
-            "Đúng " + std::to_string(correct_) + "  Sai " + std::to_string(incorrect_) +
-                "  Bỏ " + std::to_string(skipped_), feedback_, accent_};
+    return {topic_,
+            "Câu " + std::to_string(questions_) + "/10 - " + level,
+            "Đúng " + std::to_string(correct_) + "  Sai " + std::to_string(incorrect_) + "  Bỏ " +
+                std::to_string(skipped_),
+            feedback_,
+            accent_,
+            question_,
+            hint_,
+            questions_};
 }
 
 void QuickLearningSession::Reset() {
@@ -34,6 +40,8 @@ void QuickLearningSession::Reset() {
     active_ = false;
     awaiting_answer_ = false;
     topic_.clear();
+    question_.clear();
+    hint_.clear();
     difficulty_ = 1;
     questions_ = 0;
     correct_ = 0;
@@ -74,9 +82,13 @@ std::string QuickLearningSession::Progress() const {
            std::to_string(unclear_);
 }
 
-std::expected<std::string, std::string> QuickLearningSession::Command(
-    std::string_view action, std::string_view topic, std::string_view difficulty,
-    std::string_view result) {
+std::expected<std::string, std::string> QuickLearningSession::Command(std::string_view action,
+                                                                      std::string_view topic,
+                                                                      std::string_view difficulty,
+                                                                      std::string_view result,
+                                                                      std::string_view text) {
+    if (text.size() > 240 || text.find_first_of("\r\n") != std::string_view::npos)
+        return std::unexpected("Dùng text một dòng tối đa 240 byte.");
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (action == "start") {
@@ -93,7 +105,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         topic_ = topic;
         difficulty_ = *parsed_difficulty;
         return "Phiên học đã sẵn sàng; chủ đề do người dùng chọn đã được giữ trong phiên. "
-               "Hãy gọi action=question để chuẩn bị đúng một câu hỏi.";
+               "Hãy gọi action=question kèm text chứa đề bài để hiển thị trước khi đọc.";
     }
 
     if (action == "status") {
@@ -112,6 +124,11 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
             return std::unexpected("Câu trước chưa được trả lời hoặc bỏ qua.");
         if (questions_ >= 10)
             return "Đã đạt giới hạn 10 câu của một phiên. Hãy tổng kết rồi gọi action=stop.";
+        if (text.find_first_not_of(" \t") == std::string_view::npos)
+            return std::unexpected(
+                "Gọi lại question với text là nguyên văn đề bài, chưa có đáp án.");
+        question_ = text;
+        hint_.clear();
         ++questions_;
         feedback_ = "Chờ trả lời";
         accent_ = 0x5DE4FF;
@@ -127,6 +144,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
             return std::unexpected("Chưa có câu hỏi đang chờ gợi ý.");
         if (hints_for_question_ >= 2)
             return std::unexpected("Câu hỏi này đã nhận đủ hai gợi ý.");
+        hint_ = text;
         ++hints_for_question_;
         feedback_ = hints_for_question_ == 1 ? "Gợi ý 1/2" : "Gợi ý 2/2";
         accent_ = 0xFFCE70;
@@ -203,6 +221,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(
         topic_ = topic;
         difficulty_ = *parsed_difficulty;
         awaiting_answer_ = false;
+        question_.clear();
+        hint_.clear();
         feedback_ = "Đổi chủ đề";
         accent_ = 0x5DE4FF;
         hints_for_question_ = 0;

@@ -128,7 +128,7 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 💬 Trải nghiệm hội thoại
 
-- [ ] **Học nhanh cùng robot** *(MVP firmware đã implement/build; chờ flash và thử robot)*:
+- [ ] **Học nhanh cùng robot** *(TFT toàn màn hình, điểm trên OLED, chạm đôi hoặc kết thúc hội thoại để thoát. Chờ thử lại trên robot)*:
   phiên hỏi đáp bằng giọng nói theo chủ đề và mức độ người học chọn; hỏi từng
   câu, chờ trả lời, cho gợi ý/bỏ qua, chấm trong phiên và điều chỉnh độ khó.
   Điểm do LLM chấm, không phải đánh giá chuẩn hóa; trạng thái chỉ ở RAM. Đã

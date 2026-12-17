@@ -133,6 +133,7 @@ public:
     bool SetBootAudioConfig(const BootAudioConfig& config);
 
     WebPromptQueueResult QueueWebPrompt(std::string prompt);
+    bool CancelWebPromptConversation();
     bool WakeWordEnabled() const;
     void ConfigureWakeWord(bool enabled);
     std::string WakeWordModel() const;

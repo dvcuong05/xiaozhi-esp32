@@ -412,6 +412,10 @@ private:
             app.RequestStopMedia();
             return;
         }
+        if (controller_ && controller_->CancelWebPromptConversation()) {
+            ESP_LOGI(TAG, "Touch double-tap canceled the web chat and returned the robot to idle");
+            return;
+        }
         app.Schedule([this]() {
             auto& app = Application::GetInstance();
             const auto state = app.GetDeviceState();

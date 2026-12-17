@@ -2546,6 +2546,10 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
             on_ready(false);
             return;
         }
+        if (text_bridge_active_ || text_bridge_response_active_) {
+            ESP_LOGW(TAG, "Replacing an interrupted web text bridge before starting a new one");
+            FinishTextBridge(TextBridgeEvent::Cancelled);
+        }
         text_bridge_active_ = true;
         text_bridge_response_active_ = false;
         text_bridge_prompt_consumed_.store(false);
@@ -2589,6 +2593,25 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
         on_ready(true);
     });
     return true;
+}
+
+void Application::CancelTextBridgeConversation() {
+    Schedule([this]() {
+        if (!text_bridge_active_ && !text_bridge_response_active_)
+            return;
+
+        const auto state = GetDeviceState();
+        ESP_LOGI(TAG, "Canceling web text bridge conversation from touch input");
+        if (state == kDeviceStateSpeaking) {
+            AbortSpeaking(kAbortReasonNone);
+        } else if (state == kDeviceStateListening && protocol_) {
+            protocol_->SendStopListening();
+        }
+
+        FinishTextBridge(TextBridgeEvent::Cancelled);
+        if (state != kDeviceStateIdle)
+            SetDeviceState(kDeviceStateIdle);
+    });
 }
 
 void Application::TextBridgePromptConsumed() {

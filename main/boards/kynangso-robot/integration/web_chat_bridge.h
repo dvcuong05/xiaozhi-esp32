@@ -29,6 +29,7 @@ public:
     WebPromptQueueResult Queue(std::string prompt);
     WebPromptStatus Status(uint32_t request_id = 0);
     std::expected<std::string, std::string> Consume();
+    bool Cancel();
 
 private:
     enum class Phase {

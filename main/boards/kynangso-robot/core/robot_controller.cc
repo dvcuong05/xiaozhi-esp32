@@ -1364,6 +1364,7 @@ bool RobotController::SetBootAudioConfig(const BootAudioConfig& config) {
 WebPromptQueueResult RobotController::QueueWebPrompt(std::string prompt) {
     return web_chat_.Queue(std::move(prompt));
 }
+bool RobotController::CancelWebPromptConversation() { return web_chat_.Cancel(); }
 bool RobotController::WakeWordEnabled() const {
     return Settings("robot_voice").GetBool("wake_enabled", true);
 }

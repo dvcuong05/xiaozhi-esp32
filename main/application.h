@@ -55,7 +55,7 @@ enum AecMode {
 
 class Application {
 public:
-    enum class TextBridgeEvent { ResponseStarted, Completed, Failed, TimedOut };
+    enum class TextBridgeEvent { ResponseStarted, Completed, Failed, Cancelled, TimedOut };
 
     static Application& GetInstance() {
         static Application instance;
@@ -138,6 +138,7 @@ public:
     void WakeWordInvoke(const std::string& wake_word);
     bool StartTextBridgeConversation(std::function<void(bool)> on_ready,
                                      std::function<void(TextBridgeEvent)> on_event);
+    void CancelTextBridgeConversation();
     void TextBridgePromptConsumed();
     void RequestNotification(std::string audio_url, std::vector<NotifySubtitle> subtitles);
     void RequestMedia(std::string audio_url, MediaPlaybackMetadata metadata,

@@ -29,16 +29,26 @@ WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
     if (prompt.empty() || prompt.size() > 1000 || prompt.find('\0') != std::string::npos)
         return {WebPromptQueueResult::Error::Invalid, 0};
 
+    const bool device_idle = Application::GetInstance().GetDeviceState() == kDeviceStateIdle;
     uint32_t id;
     const auto state = state_;
     {
         std::lock_guard<std::mutex> lock(state->mutex);
         Expire(*state);
         if (IsActive(state->phase)) {
-            const auto error = !state->pending.empty()
-                                   ? WebPromptQueueResult::Error::PromptPending
-                                   : WebPromptQueueResult::Error::ConversationActive;
-            return {error, state->id};
+            const bool interrupted_response = state->phase != Phase::Queued && device_idle;
+            if (interrupted_response) {
+                ESP_LOGW("RobotWebChat",
+                         "Releasing a stale web prompt after the robot returned to idle");
+                state->pending.clear();
+                state->phase = Phase::Failed;
+                state->error = "conversation_cancelled";
+            } else {
+                const auto error = !state->pending.empty()
+                                       ? WebPromptQueueResult::Error::PromptPending
+                                       : WebPromptQueueResult::Error::ConversationActive;
+                return {error, state->id};
+            }
         }
         state->pending = std::move(prompt);
         state->phase = Phase::Queued;
@@ -87,6 +97,10 @@ WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
                     state->phase = Phase::Failed;
                     state->error =
                         state->pending.empty() ? "conversation_failed" : "prompt_not_consumed";
+                    break;
+                case Application::TextBridgeEvent::Cancelled:
+                    state->phase = Phase::Failed;
+                    state->error = "conversation_cancelled";
                     break;
             }
             if (state->phase == Phase::Failed || state->phase == Phase::Timeout)
@@ -161,6 +175,22 @@ std::expected<std::string, std::string> WebChatBridge::Consume() {
              "Web prompt consumed by assistant tool (%u bytes, response_started=%d)",
              static_cast<unsigned>(prompt.size()), response_started);
     return prompt;
+}
+
+bool WebChatBridge::Cancel() {
+    const auto state = state_;
+    {
+        std::lock_guard<std::mutex> lock(state->mutex);
+        Expire(*state);
+        if (!IsActive(state->phase))
+            return false;
+        state->pending.clear();
+        state->phase = Phase::Failed;
+        state->error = "conversation_cancelled";
+    }
+    ESP_LOGI("RobotWebChat", "Web text conversation canceled by touch input");
+    Application::GetInstance().CancelTextBridgeConversation();
+    return true;
 }
 
 }  // namespace kynangso

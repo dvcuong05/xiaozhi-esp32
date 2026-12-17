@@ -1361,7 +1361,7 @@ bool RobotController::SetBootAudioConfig(const BootAudioConfig& config) {
     return true;
 }
 
-bool RobotController::QueueWebPrompt(std::string prompt) {
+WebPromptQueueResult RobotController::QueueWebPrompt(std::string prompt) {
     return web_chat_.Queue(std::move(prompt));
 }
 bool RobotController::WakeWordEnabled() const {
@@ -1417,14 +1417,18 @@ bool RobotController::ConfigureConversationLanguage(const std::string& language)
     settings.SetString("language", language);
     return true;
 }
-const char* RobotController::WebPromptStatus() { return web_chat_.Status(); }
+WebPromptStatus RobotController::GetWebPromptStatus(uint32_t request_id) {
+    return web_chat_.Status(request_id);
+}
 std::expected<std::string, std::string> RobotController::ConsumeWebPrompt() {
     auto prompt = web_chat_.Consume();
-    if (prompt)
+    if (prompt) {
+        Application::GetInstance().TextBridgePromptConsumed();
         *prompt = (ConversationLanguage() == "en"
                        ? "Default to English unless the user requests another language.\n"
                        : "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n") +
                   *prompt;
+    }
     return prompt;
 }
 

@@ -9,38 +9,86 @@
 
 namespace kynangso {
 
+constexpr int64_t kPromptConsumeTimeoutUs = 30000000;
+
+bool WebChatBridge::IsActive(Phase phase) {
+    return phase == Phase::Queued || phase == Phase::TriggerSent || phase == Phase::Consumed ||
+           phase == Phase::Responding;
+}
+
 void WebChatBridge::Expire(State& state) {
     if ((state.phase == Phase::Queued || state.phase == Phase::TriggerSent) &&
-        esp_timer_get_time() - state.started_us > 30000000) {
+        esp_timer_get_time() - state.started_us > kPromptConsumeTimeoutUs) {
         state.pending.clear();
         state.phase = Phase::Timeout;
+        state.error = "mcp_timeout";
     }
 }
 
-bool WebChatBridge::Queue(std::string prompt) {
-    if (prompt.empty() || prompt.size() > 1000 || prompt.find('\0') != std::string::npos) {
-        return false;
-    }
+WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
+    if (prompt.empty() || prompt.size() > 1000 || prompt.find('\0') != std::string::npos)
+        return {WebPromptQueueResult::Error::Invalid, 0};
+
     uint32_t id;
     const auto state = state_;
     {
         std::lock_guard<std::mutex> lock(state->mutex);
         Expire(*state);
-        if (!state->pending.empty())
-            return false;
+        if (IsActive(state->phase)) {
+            const auto error = !state->pending.empty()
+                                   ? WebPromptQueueResult::Error::PromptPending
+                                   : WebPromptQueueResult::Error::ConversationActive;
+            return {error, state->id};
+        }
         state->pending = std::move(prompt);
         state->phase = Phase::Queued;
         state->started_us = esp_timer_get_time();
+        state->error.clear();
         id = ++state->id;
+        if (id == 0)
+            id = ++state->id;
     }
-    const bool queued =
-        Application::GetInstance().StartTextBridgeConversation([state, id](bool ready) {
+    const bool queued = Application::GetInstance().StartTextBridgeConversation(
+        [state, id](bool ready) {
             std::lock_guard<std::mutex> lock(state->mutex);
             Expire(*state);
             if (id != state->id || state->phase != Phase::Queued)
                 return;
             state->phase = ready ? Phase::TriggerSent : Phase::Failed;
-            if (!ready)
+            if (!ready) {
+                state->pending.clear();
+                state->error = "session_start_failed";
+            }
+        },
+        [state, id](Application::TextBridgeEvent event) {
+            std::lock_guard<std::mutex> lock(state->mutex);
+            if (id != state->id)
+                return;
+            switch (event) {
+                case Application::TextBridgeEvent::ResponseStarted:
+                    if (state->phase == Phase::Consumed || state->phase == Phase::TriggerSent)
+                        state->phase = Phase::Responding;
+                    break;
+                case Application::TextBridgeEvent::Completed:
+                    state->phase = Phase::Completed;
+                    state->error.clear();
+                    break;
+                case Application::TextBridgeEvent::TimedOut: {
+                    const auto timed_out_phase = state->phase;
+                    state->phase = Phase::Timeout;
+                    if (state->error != "mcp_timeout") {
+                        state->error = timed_out_phase == Phase::Responding ? "response_timeout"
+                                       : state->pending.empty()             ? "assistant_timeout"
+                                                                            : "mcp_timeout";
+                    }
+                    break;
+                }
+                case Application::TextBridgeEvent::Failed:
+                    state->phase = Phase::Failed;
+                    state->error = "conversation_failed";
+                    break;
+            }
+            if (state->phase == Phase::Failed || state->phase == Phase::Timeout)
                 state->pending.clear();
         });
     if (!queued) {
@@ -48,35 +96,60 @@ bool WebChatBridge::Queue(std::string prompt) {
         if (id == state->id) {
             state->pending.clear();
             state->phase = Phase::Failed;
+            const auto device_state = Application::GetInstance().GetDeviceState();
+            if (device_state != kDeviceStateIdle) {
+                state->error = "robot_busy";
+                return {WebPromptQueueResult::Error::RobotBusy, id};
+            }
+            state->error = "service_unavailable";
+            return {WebPromptQueueResult::Error::Unavailable, id};
         }
+        return {WebPromptQueueResult::Error::Unavailable, id};
     }
-    return queued;
+    return {WebPromptQueueResult::Error::None, id};
 }
 
-const char* WebChatBridge::Status() {
+WebPromptStatus WebChatBridge::Status(uint32_t request_id) {
     std::lock_guard<std::mutex> lock(state_->mutex);
     Expire(*state_);
+    if (request_id != 0 && request_id != state_->id)
+        return {request_id, "superseded", "request_superseded", false};
+
+    const char* phase = "idle";
     switch (state_->phase) {
         case Phase::Idle:
-            return "idle";
+            phase = "idle";
+            break;
         case Phase::Queued:
-            return "queued";
+            phase = "queued";
+            break;
         case Phase::TriggerSent:
-            return "trigger_sent";
+            phase = "trigger_sent";
+            break;
         case Phase::Consumed:
-            return "consumed";
+            phase = "consumed";
+            break;
+        case Phase::Responding:
+            phase = "responding";
+            break;
+        case Phase::Completed:
+            phase = "completed";
+            break;
         case Phase::Failed:
-            return "failed";
+            phase = "failed";
+            break;
         case Phase::Timeout:
-            return "timeout";
+            phase = "timeout";
+            break;
     }
-    return "failed";
+    return {state_->id, phase, state_->error, !state_->pending.empty()};
 }
 
 std::expected<std::string, std::string> WebChatBridge::Consume() {
     std::lock_guard<std::mutex> lock(state_->mutex);
     Expire(*state_);
-    if (state_->pending.empty())
+    if (state_->pending.empty() ||
+        (state_->phase != Phase::Queued && state_->phase != Phase::TriggerSent))
         return std::unexpected("No pending Web UI prompt");
     std::string prompt = std::move(state_->pending);
     state_->pending.clear();

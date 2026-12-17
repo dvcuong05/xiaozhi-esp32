@@ -55,6 +55,8 @@ enum AecMode {
 
 class Application {
 public:
+    enum class TextBridgeEvent { ResponseStarted, Completed, Failed, TimedOut };
+
     static Application& GetInstance() {
         static Application instance;
         return instance;
@@ -134,7 +136,9 @@ public:
 
     void Reboot();
     void WakeWordInvoke(const std::string& wake_word);
-    bool StartTextBridgeConversation(std::function<void(bool)> on_ready);
+    bool StartTextBridgeConversation(std::function<void(bool)> on_ready,
+                                     std::function<void(TextBridgeEvent)> on_event);
+    void TextBridgePromptConsumed();
     void RequestNotification(std::string audio_url, std::vector<NotifySubtitle> subtitles);
     void RequestMedia(std::string audio_url, MediaPlaybackMetadata metadata,
                       std::vector<NotifySubtitle> subtitles);
@@ -234,6 +238,10 @@ private:
     bool pending_listening_start_ =
         false;  // Waiting for playback to drain before starting listening (auto mode)
     bool text_bridge_active_ = false;
+    bool text_bridge_response_active_ = false;
+    int64_t text_bridge_response_started_us_ = 0;
+    ListeningMode text_bridge_previous_listening_mode_ = kListeningModeAutoStop;
+    std::function<void(TextBridgeEvent)> text_bridge_event_callback_;
     bool boot_audio_enabled_ = false;
     int boot_audio_volume_ = 45;
     bool boot_audio_volume_active_ = false;
@@ -268,6 +276,7 @@ private:
     void HandleNetworkDisconnectedEvent();
     void HandleActivationDoneEvent();
     void HandleWakeWordDetectedEvent();
+    void FinishTextBridge(TextBridgeEvent event);
     void ContinueOpenAudioChannel(ListeningMode mode);
     void BeginWakeWordInvoke(const std::string& wake_word);
     void ContinueWakeWordInvoke(const std::string& wake_word);

@@ -26,6 +26,8 @@
 namespace {
 
 constexpr int64_t kAudioVisualizerFrameIntervalUs = 40000;
+constexpr int64_t kTextBridgeAssistantStartTimeoutUs = 30000000;
+constexpr int64_t kTextBridgeResponseTimeoutUs = 120000000;
 constexpr size_t kMaxMediaSubtitleCount = 48;
 constexpr size_t kMaxMediaSubtitleBytes = 96;
 
@@ -617,10 +619,20 @@ void Application::Run() {
 
         if (bits & MAIN_EVENT_CLOCK_TICK) {
             clock_ticks_++;
-            if (text_bridge_active_ && esp_timer_get_time() - text_bridge_started_us_ > 40000000 &&
-                GetDeviceState() == kDeviceStateListening) {
-                ESP_LOGW(TAG, "Web text bridge timed out waiting for the assistant");
-                text_bridge_active_ = false;
+            const int64_t now_us = esp_timer_get_time();
+            const bool waiting_timed_out =
+                text_bridge_active_ &&
+                now_us - text_bridge_started_us_ > kTextBridgeAssistantStartTimeoutUs &&
+                GetDeviceState() == kDeviceStateListening;
+            const bool response_timed_out =
+                text_bridge_response_active_ &&
+                now_us - text_bridge_response_started_us_ > kTextBridgeResponseTimeoutUs &&
+                GetDeviceState() == kDeviceStateSpeaking;
+            if (waiting_timed_out || response_timed_out) {
+                ESP_LOGW(TAG, "Web text bridge timed out (%s)",
+                         waiting_timed_out ? "waiting for assistant response"
+                                           : "assistant response did not finish");
+                FinishTextBridge(TextBridgeEvent::TimedOut);
                 if (protocol_ && protocol_->IsAudioChannelOpened()) {
                     protocol_->CloseAudioChannel();
                 } else {
@@ -963,7 +975,10 @@ void Application::InitializeProtocol() {
 
     protocol_->OnAudioChannelClosed([this]() {
         Schedule([this]() {
-            text_bridge_active_ = false;
+            if (text_bridge_active_ || text_bridge_response_active_) {
+                ESP_LOGW(TAG, "Web text bridge channel closed before the reply completed");
+                FinishTextBridge(TextBridgeEvent::Failed);
+            }
             // HTTP music/notification/radio playback is independent from the
             // conversation channel. Check on the main task: playback may start
             // after `goodbye` arrives but before this scheduled callback runs.
@@ -1038,7 +1053,13 @@ void Application::InitializeProtocol() {
             }
             if (strcmp(state->valuestring, "start") == 0) {
                 Schedule([this]() {
-                    text_bridge_active_ = false;
+                    if (text_bridge_active_) {
+                        text_bridge_active_ = false;
+                        text_bridge_response_active_ = true;
+                        text_bridge_response_started_us_ = esp_timer_get_time();
+                        if (text_bridge_event_callback_)
+                            text_bridge_event_callback_(TextBridgeEvent::ResponseStarted);
+                    }
                     aborted_ = false;
                     SetDeviceState(kDeviceStateSpeaking);
                 });
@@ -1050,6 +1071,8 @@ void Application::InitializeProtocol() {
                         } else {
                             SetDeviceState(kDeviceStateListening);
                         }
+                        if (text_bridge_response_active_)
+                            FinishTextBridge(TextBridgeEvent::Completed);
                     }
                 });
             } else if (strcmp(state->valuestring, "sentence_start") == 0) {
@@ -1457,7 +1480,7 @@ void Application::HandleStateChangedEvent() {
                     "neutral");  // Then set emotion (wechat mode checks child count)
             }
             audio_service_.EnableVoiceProcessing(false);
-            audio_service_.EnableWakeWordDetection(true);
+            audio_service_.EnableWakeWordDetection(audio_service_.IsWakeWordAllowed());
             TryStartPendingRadio();
             break;
         case kDeviceStateConnecting:
@@ -1501,10 +1524,14 @@ void Application::HandleStateChangedEvent() {
             RestoreBootAudioVolume();
             display->SetStatus(Lang::Strings::SPEAKING);
 
-            if (listening_mode_ != kListeningModeRealtime) {
+            if (text_bridge_active_ || text_bridge_response_active_) {
+                audio_service_.EnableVoiceProcessing(false);
+                audio_service_.EnableWakeWordDetection(false);
+            } else if (listening_mode_ != kListeningModeRealtime) {
                 audio_service_.EnableVoiceProcessing(false);
                 // Only AFE wake word can be detected in speaking mode
-                audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+                audio_service_.EnableWakeWordDetection(audio_service_.IsWakeWordAllowed() &&
+                                                       audio_service_.IsAfeWakeWord());
             }
             audio_service_.ResetDecoder();
             break;
@@ -1514,12 +1541,14 @@ void Application::HandleStateChangedEvent() {
             // radio metadata after that cleanup, not before this deferred event.
             display->SetMediaMetadata(GetActiveRadioMetadata());
             audio_service_.EnableVoiceProcessing(false);
-            audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+            audio_service_.EnableWakeWordDetection(audio_service_.IsWakeWordAllowed() &&
+                                                   audio_service_.IsAfeWakeWord());
             break;
         case kDeviceStateNotifying:
             display->SetStatus(Lang::Strings::SPEAKING);
             audio_service_.EnableVoiceProcessing(false);
-            audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+            audio_service_.EnableWakeWordDetection(audio_service_.IsWakeWordAllowed() &&
+                                                   audio_service_.IsAfeWakeWord());
             break;
         case kDeviceStateWifiConfiguring:
             audio_service_.EnableVoiceProcessing(false);
@@ -1623,7 +1652,8 @@ void Application::StartListeningAudio() {
 void Application::ConfigureWakeWordForListening() {
 #ifdef CONFIG_WAKE_WORD_DETECTION_IN_LISTENING
     // Enable wake word detection in listening mode (configured via Kconfig)
-    audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+    audio_service_.EnableWakeWordDetection(audio_service_.IsWakeWordAllowed() &&
+                                           audio_service_.IsAfeWakeWord());
 #else
     // Disable wake word detection in listening mode
     audio_service_.EnableWakeWordDetection(false);
@@ -2487,27 +2517,44 @@ void Application::WakeWordInvoke(const std::string& wake_word) {
     }
 }
 
-bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready) {
+void Application::FinishTextBridge(TextBridgeEvent event) {
+    const bool finished_event = event != TextBridgeEvent::ResponseStarted;
+    if (finished_event) {
+        text_bridge_active_ = false;
+        text_bridge_response_active_ = false;
+        listening_mode_ = text_bridge_previous_listening_mode_;
+        auto callback = std::move(text_bridge_event_callback_);
+        if (callback)
+            callback(event);
+        return;
+    }
+    if (text_bridge_event_callback_)
+        text_bridge_event_callback_(event);
+}
+
+bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready,
+                                              std::function<void(TextBridgeEvent)> on_event) {
     if (event_group_ == nullptr || GetDeviceState() != kDeviceStateIdle) {
         return false;
     }
-    Schedule([this, on_ready = std::move(on_ready)]() {
+    Schedule([this, on_ready = std::move(on_ready), on_event = std::move(on_event)]() {
         if (GetDeviceState() != kDeviceStateIdle || protocol_ == nullptr) {
             on_ready(false);
             return;
         }
         text_bridge_active_ = true;
+        text_bridge_response_active_ = false;
         text_bridge_started_us_ = esp_timer_get_time();
-        const ListeningMode previous_mode = listening_mode_;
+        text_bridge_previous_listening_mode_ = listening_mode_;
         if (!SetDeviceState(kDeviceStateConnecting)) {
-            text_bridge_active_ = false;
+            FinishTextBridge(TextBridgeEvent::Failed);
             on_ready(false);
             return;
         }
+        text_bridge_event_callback_ = std::move(on_event);
         Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::PERFORMANCE);
         if (!protocol_->IsAudioChannelOpened() && !protocol_->OpenAudioChannel()) {
-            text_bridge_active_ = false;
-            listening_mode_ = previous_mode;
+            FinishTextBridge(TextBridgeEvent::Failed);
             SetDeviceState(kDeviceStateIdle);
             on_ready(false);
             return;
@@ -2519,16 +2566,14 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
         while (audio_service_.PopPacketFromSendQueue()) {
         }
         if (!SetDeviceState(kDeviceStateListening)) {
-            text_bridge_active_ = false;
-            listening_mode_ = previous_mode;
+            FinishTextBridge(TextBridgeEvent::Failed);
             protocol_->CloseAudioChannel();
             on_ready(false);
             return;
         }
         protocol_->SendStartListening(listening_mode_);
         if (!protocol_->PrimeAudioChannel()) {
-            text_bridge_active_ = false;
-            listening_mode_ = previous_mode;
+            FinishTextBridge(TextBridgeEvent::Failed);
             protocol_->CloseAudioChannel();
             on_ready(false);
             return;
@@ -2539,6 +2584,13 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
         on_ready(true);
     });
     return true;
+}
+
+void Application::TextBridgePromptConsumed() {
+    Schedule([this]() {
+        if (text_bridge_active_)
+            text_bridge_started_us_ = esp_timer_get_time();
+    });
 }
 
 bool Application::CanEnterSleepMode() {

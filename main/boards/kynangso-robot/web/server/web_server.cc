@@ -1159,40 +1159,108 @@ esp_err_t WebServer::ApiPromptHandler(httpd_req_t* req) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid prompt");
         return ESP_FAIL;
     }
-    bool queued = GetServer(req)->controller_.QueueWebPrompt(prompt->valuestring);
+    auto queued = GetServer(req)->controller_.QueueWebPrompt(prompt->valuestring);
     cJSON_Delete(root);
-    if (!queued) {
-        httpd_resp_set_status(req, "409 Conflict");
-        return httpd_resp_send(req, "A prompt is already pending or the robot is busy",
-                               HTTPD_RESP_USE_STRLEN);
+    if (queued.error != kynangso::WebPromptQueueResult::Error::None) {
+        const char* code = "service_unavailable";
+        const char* message = "Không thể bắt đầu phiên chat web.";
+        int status_code = 503;
+        switch (queued.error) {
+            case kynangso::WebPromptQueueResult::Error::Invalid:
+                code = "invalid_prompt";
+                message = "Nội dung tin nhắn không hợp lệ.";
+                status_code = 400;
+                break;
+            case kynangso::WebPromptQueueResult::Error::PromptPending:
+                code = "prompt_pending";
+                message =
+                    "Tin nhắn trước vẫn đang chờ MCP nhận. Chờ trạng thái cập nhật rồi gửi tiếp.";
+                status_code = 409;
+                break;
+            case kynangso::WebPromptQueueResult::Error::ConversationActive:
+                code = "conversation_active";
+                message = "Robot vẫn đang xử lý hoặc trả lời tin trước.";
+                status_code = 409;
+                break;
+            case kynangso::WebPromptQueueResult::Error::RobotBusy:
+                code = "robot_busy";
+                message = "Robot chưa ở trạng thái sẵn sàng. Hãy chờ robot trở về idle.";
+                status_code = 409;
+                break;
+            case kynangso::WebPromptQueueResult::Error::Unavailable:
+                break;
+            case kynangso::WebPromptQueueResult::Error::None:
+                break;
+        }
+        httpd_resp_set_status(req, status_code == 409   ? "409 Conflict"
+                                   : status_code == 400 ? "400 Bad Request"
+                                                        : "503 Service Unavailable");
+        cJSON* response = cJSON_CreateObject();
+        if (response == nullptr)
+            return ESP_FAIL;
+        cJSON_AddStringToObject(response, "error", message);
+        cJSON_AddStringToObject(response, "code", code);
+        cJSON_AddStringToObject(
+            response, "device_state",
+            DeviceStateMachine::GetStateName(Application::GetInstance().GetDeviceState()));
+        return SendJson(req, response);
     }
     httpd_resp_set_status(req, "202 Accepted");
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
         cJSON_AddStringToObject(response, "status", "queued");
+        cJSON_AddNumberToObject(response, "request_id", queued.request_id);
+        cJSON_AddNumberToObject(response, "consume_timeout_ms", 30000);
+        cJSON_AddNumberToObject(response, "response_timeout_ms", 120000);
     }
     return SendJson(req, response);
 }
 
 esp_err_t WebServer::ApiPromptStatusHandler(httpd_req_t* req) {
+    uint32_t request_id = 0;
+    char query[64] = {};
+    char request_id_text[16] = {};
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+        httpd_query_key_value(query, "request_id", request_id_text, sizeof(request_id_text)) ==
+            ESP_OK) {
+        char* end = nullptr;
+        const auto parsed = std::strtoul(request_id_text, &end, 10);
+        if (end == request_id_text || *end != '\0' || parsed == 0 ||
+            parsed > std::numeric_limits<uint32_t>::max()) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid request_id");
+        }
+        request_id = static_cast<uint32_t>(parsed);
+    }
+    const auto prompt_status = GetServer(req)->controller_.GetWebPromptStatus(request_id);
     cJSON* response = cJSON_CreateObject();
     if (response != nullptr) {
-        cJSON_AddStringToObject(response, "status", GetServer(req)->controller_.WebPromptStatus());
-        auto& controller = GetServer(req)->controller_;
-        cJSON_AddBoolToObject(response, "wake_enabled", controller.WakeWordEnabled());
-        cJSON_AddStringToObject(response, "language", controller.ConversationLanguage().c_str());
-        cJSON_AddStringToObject(response, "wake_model", controller.WakeWordModel().c_str());
-        cJSON* wake_models = cJSON_CreateArray();
-        if (wake_models != nullptr) {
-            for (const auto& [model, label] : controller.SupportedWakeWords()) {
-                cJSON* item = cJSON_CreateObject();
-                if (item == nullptr)
-                    continue;
-                cJSON_AddStringToObject(item, "id", model.c_str());
-                cJSON_AddStringToObject(item, "label", label.c_str());
-                cJSON_AddItemToArray(wake_models, item);
+        cJSON_AddStringToObject(response, "status", prompt_status.status.c_str());
+        cJSON_AddNumberToObject(response, "request_id", prompt_status.request_id);
+        cJSON_AddStringToObject(response, "error", prompt_status.error.c_str());
+        cJSON_AddBoolToObject(response, "pending", prompt_status.pending);
+        cJSON_AddStringToObject(
+            response, "device_state",
+            DeviceStateMachine::GetStateName(Application::GetInstance().GetDeviceState()));
+        cJSON_AddNumberToObject(response, "consume_timeout_ms", 30000);
+        cJSON_AddNumberToObject(response, "response_timeout_ms", 120000);
+        if (request_id == 0) {
+            auto& controller = GetServer(req)->controller_;
+            cJSON_AddBoolToObject(response, "wake_enabled", controller.WakeWordEnabled());
+            cJSON_AddStringToObject(response, "language",
+                                    controller.ConversationLanguage().c_str());
+            cJSON_AddStringToObject(response, "wake_model", controller.WakeWordModel().c_str());
+            cJSON* wake_models = cJSON_CreateArray();
+            if (wake_models != nullptr) {
+                for (const auto& [model, label] : controller.SupportedWakeWords()) {
+                    cJSON* item = cJSON_CreateObject();
+                    if (item == nullptr)
+                        continue;
+                    cJSON_AddStringToObject(item, "id", model.c_str());
+                    cJSON_AddStringToObject(item, "label", label.c_str());
+                    cJSON_AddItemToArray(wake_models, item);
+                }
+                cJSON_AddItemToObject(response, "wake_models", wake_models);
             }
-            cJSON_AddItemToObject(response, "wake_models", wake_models);
         }
     }
     return SendJson(req, response);

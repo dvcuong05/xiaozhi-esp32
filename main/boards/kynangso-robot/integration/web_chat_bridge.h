@@ -9,24 +9,48 @@
 
 namespace kynangso {
 
-// One pending text message shared by the HTTP input and MCP consume tool.
-// Callbacks retain only the state, never the board or an HTTP request.
+struct WebPromptQueueResult {
+    enum class Error { None, Invalid, PromptPending, ConversationActive, RobotBusy, Unavailable };
+    Error error = Error::None;
+    uint32_t request_id = 0;
+};
+
+struct WebPromptStatus {
+    uint32_t request_id = 0;
+    std::string status = "idle";
+    std::string error;
+    bool pending = false;
+};
+
+// One text conversation shared by the HTTP input and MCP consume tool.
+// Callbacks retain only shared state, never the board or an HTTP request.
 class WebChatBridge {
 public:
-    bool Queue(std::string prompt);
-    const char* Status();
+    WebPromptQueueResult Queue(std::string prompt);
+    WebPromptStatus Status(uint32_t request_id = 0);
     std::expected<std::string, std::string> Consume();
 
 private:
-    enum class Phase { Idle, Queued, TriggerSent, Consumed, Failed, Timeout };
+    enum class Phase {
+        Idle,
+        Queued,
+        TriggerSent,
+        Consumed,
+        Responding,
+        Completed,
+        Failed,
+        Timeout
+    };
     struct State {
         std::mutex mutex;
         std::string pending;
         Phase phase = Phase::Idle;
         int64_t started_us = 0;
         uint32_t id = 0;
+        std::string error;
     };
     std::shared_ptr<State> state_ = std::make_shared<State>();
+    static bool IsActive(Phase phase);
     static void Expire(State& state);
 };
 

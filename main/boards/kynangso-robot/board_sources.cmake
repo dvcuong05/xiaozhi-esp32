@@ -35,7 +35,6 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/features/traffic_camera/robot_traffic_camera.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/media/robot_music_session.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/motion/robot_drive.cc"
-    "${CMAKE_CURRENT_LIST_DIR}/features/sensors/vl53l0x_safety.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/lighting/robot_edison.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/payment/robot_qr_code.cc"
     "${CMAKE_CURRENT_LIST_DIR}/features/storage/sd_storage.cc"
@@ -48,6 +47,11 @@ set(KYNANGSO_BOARD_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/web/server/tv_web_server.cc"
     "${CMAKE_CURRENT_LIST_DIR}/web/server/web_server.cc"
 )
+if(CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT)
+    list(APPEND KYNANGSO_BOARD_SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/features/sensors/vl53l0x_safety.cc"
+    )
+endif()
 set(KYNANGSO_BOARD_EMBED_FILES
     "boards/kynangso-robot/web/ui/vendor/omggif.js"
     "boards/kynangso-robot/web/ui/vendor/gifenc.js"

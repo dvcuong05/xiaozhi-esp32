@@ -1511,37 +1511,60 @@ esp_err_t WebServer::ApiExtensionsHandler(httpd_req_t* req) {
 #if !CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
     config.bluetooth = false;
 #endif
+#if !CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
+    config.vl53l0x = false;
+#endif
     if (req->method == HTTP_POST) {
         cJSON* root = ParseBody(req);
         if (!root)
             return ESP_FAIL;
-        auto bluetooth = cJSON_GetObjectItemCaseSensitive(root, "bluetooth");
-        auto oled = cJSON_GetObjectItemCaseSensitive(root, "oled");
-        auto touch = cJSON_GetObjectItemCaseSensitive(root, "touch");
-        bool valid = cJSON_IsBool(bluetooth) && cJSON_IsBool(oled) && cJSON_IsBool(touch);
-        if (valid)
-            config = {cJSON_IsTrue(bluetooth) != 0, cJSON_IsTrue(oled) != 0,
-                      cJSON_IsTrue(touch) != 0};
-        cJSON_Delete(root);
+        const auto* bluetooth = cJSON_GetObjectItemCaseSensitive(root, "bluetooth");
+        const auto* oled = cJSON_GetObjectItemCaseSensitive(root, "oled");
+        const auto* touch = cJSON_GetObjectItemCaseSensitive(root, "touch");
+        const auto* vl53l0x = cJSON_GetObjectItemCaseSensitive(root, "vl53l0x");
+        const bool valid = cJSON_IsBool(bluetooth) && cJSON_IsBool(oled) && cJSON_IsBool(touch) &&
+                           (vl53l0x == nullptr || cJSON_IsBool(vl53l0x));
         if (!valid) {
-            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Expected three boolean fields");
+            cJSON_Delete(root);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                "Expected bluetooth, oled and touch booleans; vl53l0x is optional");
             return ESP_FAIL;
         }
+        const bool requested_bluetooth = cJSON_IsTrue(bluetooth);
+        const bool requested_vl53l0x = vl53l0x != nullptr ? cJSON_IsTrue(vl53l0x) : config.vl53l0x;
 #if !CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
-        if (cJSON_IsTrue(bluetooth)) {
+        if (requested_bluetooth) {
             cJSON_Delete(root);
             httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
                                 "Bluetooth D1 Mini chưa được bật trong cấu hình firmware.");
             return ESP_FAIL;
         }
 #endif
+#if !CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
+        if (requested_vl53l0x) {
+            cJSON_Delete(root);
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                "VL53L0X chưa được bật trong cấu hình firmware.");
+            return ESP_FAIL;
+        }
+#endif
+        config.bluetooth = requested_bluetooth;
+        config.oled = cJSON_IsTrue(oled);
+        config.touch = cJSON_IsTrue(touch);
+        config.vl53l0x = requested_vl53l0x;
+        cJSON_Delete(root);
         if (settings.SaveExtensions(config) != ESP_OK) {
             httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to save NVS");
             return ESP_FAIL;
         }
+        auto& controller = GetServer(req)->controller_;
+        controller.ApplyOledExtension();
+        if (!controller.ApplyDistanceSensorExtension()) {
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                "Could not apply the VL53L0X extension state");
+            return ESP_FAIL;
+        }
     }
-    if (req->method == HTTP_POST)
-        GetServer(req)->controller_.ApplyOledExtension();
     auto response = cJSON_CreateObject();
     if (response) {
         cJSON_AddBoolToObject(response, "bluetooth", config.bluetooth);
@@ -1550,10 +1573,17 @@ esp_err_t WebServer::ApiExtensionsHandler(httpd_req_t* req) {
 #else
         cJSON_AddBoolToObject(response, "bluetooth_supported", false);
 #endif
+#if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
+        cJSON_AddBoolToObject(response, "vl53l0x_supported", true);
+#else
+        cJSON_AddBoolToObject(response, "vl53l0x_supported", false);
+#endif
+        cJSON_AddBoolToObject(response, "vl53l0x", config.vl53l0x);
         cJSON_AddBoolToObject(response, "oled", config.oled);
         cJSON_AddBoolToObject(response, "touch", config.touch);
         cJSON_AddBoolToObject(response, "apply_on_restart", true);
         cJSON_AddBoolToObject(response, "oled_apply_immediately", true);
+        cJSON_AddBoolToObject(response, "vl53l0x_apply_immediately", true);
     }
     return SendJson(req, response);
 }
@@ -1639,6 +1669,8 @@ esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
         auto* response = cJSON_CreateObject();
         if (response != nullptr) {
             cJSON_AddBoolToObject(response, "enabled", status.config.enabled);
+            cJSON_AddBoolToObject(response, "supported", status.supported);
+            cJSON_AddBoolToObject(response, "extension_enabled", status.extension_enabled);
             cJSON_AddStringToObject(
                 response, "mode",
                 status.config.mode == kynangso::DistanceMountMode::Desk ? "desk" : "forward");
@@ -1669,6 +1701,18 @@ esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
                                     status.calibration_state.c_str());
         }
         return SendJson(req, response);
+    }
+
+    const auto availability = controller.GetDistanceSensorStatus();
+    if (!availability.supported) {
+        httpd_resp_set_status(req, "503 Service Unavailable");
+        httpd_resp_sendstr(req, "VL53L0X chưa được biên dịch vào firmware.");
+        return ESP_FAIL;
+    }
+    if (!availability.extension_enabled) {
+        httpd_resp_set_status(req, "409 Conflict");
+        httpd_resp_sendstr(req, "Hãy bật phần mở rộng VL53L0X trước khi cấu hình hoặc hiệu chuẩn.");
+        return ESP_FAIL;
     }
 
     cJSON* root = ParseBody(req);

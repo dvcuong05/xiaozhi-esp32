@@ -18,6 +18,14 @@ config KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
         Include the D1 Mini Bluetooth control path in the S3 firmware.
         Runtime activation remains separately disabled until enabled in robot settings.
 
+config KYNANGSO_ROBOT_VL53L0X_SUPPORT
+    bool "Compile VL53L0X distance-sensor support"
+    depends on BOARD_TYPE_KYNANGSO_ROBOT
+    default n
+    help
+        Include the VL53L0X driver and safety-monitoring task in the firmware.
+        Runtime activation is controlled separately by the robot extension switch.
+
 config KYNANGSO_ROBOT_DEFAULT_WAKE_WORD
     string "Default KyNangSo Robot wake-word model"
     depends on BOARD_TYPE_KYNANGSO_ROBOT

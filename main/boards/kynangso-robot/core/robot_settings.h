@@ -25,6 +25,7 @@ struct ExtensionConfig {
     bool bluetooth = false;
     bool oled = false;
     bool touch = false;
+    bool vl53l0x = false;
 };
 
 struct MotorConfig {

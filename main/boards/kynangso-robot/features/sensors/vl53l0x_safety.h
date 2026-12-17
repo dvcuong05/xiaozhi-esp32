@@ -11,15 +11,21 @@
 #include <mutex>
 #include <string>
 
+#include <sdkconfig.h>
+
+#if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <vl53l0x_api.h>
 #include <vl53l0x_idf.h>
+#endif
 
 namespace kynangso {
 
 struct DistanceSensorStatus {
     DistanceSafetyConfig config;
+    bool supported = false;
+    bool extension_enabled = false;
     bool sensor_ready = false;
     bool reading_valid = false;
     bool obstacle = false;
@@ -32,14 +38,14 @@ struct DistanceSensorStatus {
     std::string calibration_state;
 };
 
-// Board-local, low-rate VL53L0X service. Sensor I/O and calibration run outside
-// the audio and application event-loop tasks.
+#if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
 class Vl53l0xSafety {
 public:
     Vl53l0xSafety(RobotSettings& settings, RobotDrive& drive);
     ~Vl53l0xSafety();
 
     bool Start();
+    bool Stop();
     DistanceSensorStatus GetStatus() const;
     bool Configure(const DistanceSafetyConfig& config);
     bool CalibrateDeskSurface();
@@ -58,9 +64,12 @@ private:
 
     RobotSettings& settings_;
     RobotDrive& drive_;
+    mutable std::mutex lifecycle_mutex_;
     mutable std::mutex mutex_;
     DistanceSafetyConfig config_;
     TaskHandle_t task_ = nullptr;
+    bool extension_enabled_ = false;
+    bool stop_in_progress_ = false;
     std::atomic<bool> stopping_{false};
     std::atomic<bool> calibration_requested_{false};
     bool sensor_ready_ = false;
@@ -85,6 +94,23 @@ private:
     bool ranging_error_active_ = false;
     int64_t last_ranging_error_log_us_ = 0;
 };
+#else
+class Vl53l0xSafety {
+public:
+    Vl53l0xSafety(RobotSettings&, RobotDrive&) {}
+    bool Start() { return false; }
+    bool Stop() { return true; }
+    DistanceSensorStatus GetStatus() const {
+        DistanceSensorStatus status;
+        status.message = "VL53L0X chưa được biên dịch vào firmware.";
+        status.state = "unsupported";
+        return status;
+    }
+    bool Configure(const DistanceSafetyConfig&) { return false; }
+    bool CalibrateDeskSurface() { return false; }
+    bool CanExplore() const { return false; }
+};
+#endif
 
 }  // namespace kynangso
 

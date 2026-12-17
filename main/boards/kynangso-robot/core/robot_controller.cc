@@ -100,8 +100,10 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
       display_(display),
       storage_(storage),
       apply_tft_rotation_(std::move(apply_tft_rotation)) {
-    if (!distance_safety_.Start())
+#if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
+    if (settings_.LoadExtensions().vl53l0x && !distance_safety_.Start())
         ESP_LOGW(kTag, "VL53L0X monitoring task could not be started");
+#endif
     auto& audio_service = Application::GetInstance().GetAudioService();
     audio_service.SetWakeWordAllowed(WakeWordEnabled());
     const auto selected_wake_word = WakeWordModel();
@@ -1026,7 +1028,11 @@ void RobotController::ShowDistanceSensorStatusOnOled() {
     }
 
     const char* state_text = status.config.enabled ? "ĐANG ĐO" : "TIẾT KIỆM";
-    if (!status.sensor_ready) {
+    if (!status.supported) {
+        state_text = "CHƯA HỖ TRỢ";
+    } else if (!status.extension_enabled) {
+        state_text = "CẢM BIẾN ĐÃ TẮT";
+    } else if (!status.sensor_ready) {
         state_text = "LỖI CẢM BIẾN";
     } else if (status.state == "calibrating") {
         state_text = "ĐANG HIỆU CHUẨN";
@@ -1064,6 +1070,23 @@ bool RobotController::ConfigureDistanceSafety(const DistanceSafetyConfig& config
 }
 
 bool RobotController::CalibrateDeskSurface() { return distance_safety_.CalibrateDeskSurface(); }
+
+bool RobotController::ApplyDistanceSensorExtension() {
+    const bool enabled = settings_.LoadExtensions().vl53l0x;
+#if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
+    if (enabled)
+        return distance_safety_.Start();
+
+    StopScript();
+    exploration_ui_generation_->fetch_add(1);
+    drive_.Stop();
+    display_.StopExploration();
+    edison_.SetTurnSignal(0, 0);
+    return distance_safety_.Stop();
+#else
+    return !enabled;
+#endif
+}
 
 bool RobotController::ConfigureMotor(const MotorConfig& config) {
     std::lock_guard<std::mutex> lock(config_mutex_);
@@ -1148,6 +1171,16 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
         unavailable_reason->clear();
     StopScript();
     const auto sensor = distance_safety_.GetStatus();
+    if (!sensor.supported) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Firmware hiện tại chưa biên dịch hỗ trợ VL53L0X.";
+        return false;
+    }
+    if (!sensor.extension_enabled) {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = "Cảm biến VL53L0X đang tắt trong Phần mở rộng tùy chọn.";
+        return false;
+    }
     if (!sensor.config.enabled) {
         if (unavailable_reason != nullptr)
             *unavailable_reason = "Chưa bật bảo vệ VL53L0X. Bật bảo vệ khoảng cách trước.";

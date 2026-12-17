@@ -41,32 +41,88 @@ Vl53l0xSafety::Vl53l0xSafety(RobotSettings& settings, RobotDrive& drive)
     : settings_(settings), drive_(drive), config_(settings.LoadDistanceSafety()) {}
 
 Vl53l0xSafety::~Vl53l0xSafety() {
-    stopping_.store(true);
-    for (int waited_ms = 0; task_ != nullptr && waited_ms < 1000; waited_ms += 10)
-        vTaskDelay(pdMS_TO_TICKS(10));
-    if (task_ != nullptr) {
-        vTaskDelete(task_);
-        task_ = nullptr;
+    if (!Stop()) {
+        std::lock_guard<std::mutex> lock(lifecycle_mutex_);
+        if (task_ != nullptr) {
+            vTaskDelete(task_);
+            task_ = nullptr;
+        }
+        if (sensor_initialized_) {
+            vl53l0x_idf_deinit(&sensor_);
+            sensor_initialized_ = false;
+        }
     }
-    if (sensor_initialized_)
-        vl53l0x_idf_deinit(&sensor_);
 }
 
 bool Vl53l0xSafety::Start() {
+    std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+    if (stop_in_progress_)
+        return false;
     if (task_ != nullptr)
-        return true;
+        return !stopping_.load();
     stopping_.store(false);
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        extension_enabled_ = true;
+        sensor_ready_ = false;
+        reading_valid_ = false;
+        sensor_error_.clear();
+        last_read_us_ = 0;
+    }
     PublishDriveSafety();
     // Calibration persists its baseline to NVS. Flash operations temporarily
     // disable caches, so this task's stack must stay in internal SRAM.
     if (xTaskCreateWithCaps(SensorTask, "tof_safety", 6144, this, 2, &task_,
                             MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) != pdPASS) {
         task_ = nullptr;
-        std::lock_guard<std::mutex> lock(mutex_);
-        sensor_error_ = "Không tạo được tác vụ đọc cảm biến.";
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            extension_enabled_ = false;
+            sensor_error_ = "Không tạo được tác vụ đọc cảm biến.";
+        }
+        PublishDriveSafety();
         return false;
     }
     return true;
+}
+
+bool Vl53l0xSafety::Stop() {
+    {
+        std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+        if (stop_in_progress_)
+            return false;
+        stop_in_progress_ = true;
+        stopping_.store(true);
+        if (task_ != nullptr)
+            xTaskNotifyGive(task_);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            extension_enabled_ = false;
+            sensor_ready_ = false;
+            reading_valid_ = false;
+            obstacle_ = false;
+            table_edge_ = false;
+            calibration_running_ = false;
+            calibration_state_ = "idle";
+            sensor_error_ = "Cảm biến VL53L0X đang tắt trong phần mở rộng tùy chọn.";
+        }
+    }
+    PublishDriveSafety();
+
+    for (int waited_ms = 0; waited_ms < 5000; waited_ms += 10) {
+        {
+            std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+            if (task_ == nullptr) {
+                stop_in_progress_ = false;
+                return true;
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+    const bool stopped = task_ == nullptr;
+    stop_in_progress_ = false;
+    return stopped;
 }
 
 void Vl53l0xSafety::SensorTask(void* context) {
@@ -249,7 +305,16 @@ void Vl53l0xSafety::RunSensorTask() {
         sensor_initialized_ = false;
         sensor_standby_ = false;
     }
-    task_ = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        sensor_ready_ = false;
+        reading_valid_ = false;
+    }
+    PublishDriveSafety();
+    {
+        std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+        task_ = nullptr;
+    }
     vTaskDelete(nullptr);
 }
 
@@ -319,28 +384,30 @@ void Vl53l0xSafety::PublishDriveSafety() {
     RobotDrive::SafetySnapshot safety;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        safety.enabled = config_.enabled;
-        safety.sensor_ready = sensor_ready_;
-        safety.reading_valid = reading_valid_;
-        const int64_t age_us = last_read_us_ == 0 ? std::numeric_limits<int64_t>::max()
-                                                  : esp_timer_get_time() - last_read_us_;
-        const int freshness_limit_ms =
-            config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs;
-        if (age_us > static_cast<int64_t>(freshness_limit_ms) * 1000)
-            safety.reading_valid = false;
-        safety.obstacle = obstacle_;
-        safety.table_edge = table_edge_;
-        safety.desk_mode = config_.mode == DistanceMountMode::Desk;
-        safety.calibrated =
-            config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
-        safety.calibrating = calibration_running_;
-        safety.range_mm = range_mm_;
-        safety.explore_speed_mm_s = config_.explore_speed_mm_s;
-        safety.edge_retreat_min_mm = config_.edge_retreat_min_mm;
-        safety.edge_retreat_max_mm = config_.edge_retreat_max_mm;
-        safety.edge_clearance_ms = config_.edge_clearance_ms;
-        safety.wheel_track_mm = config_.wheel_track_mm;
-        safety.edge_turn_angle_degrees = config_.edge_turn_angle_degrees;
+        if (extension_enabled_) {
+            safety.enabled = config_.enabled;
+            safety.sensor_ready = sensor_ready_;
+            safety.reading_valid = reading_valid_;
+            const int64_t age_us = last_read_us_ == 0 ? std::numeric_limits<int64_t>::max()
+                                                      : esp_timer_get_time() - last_read_us_;
+            const int freshness_limit_ms =
+                config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs;
+            if (age_us > static_cast<int64_t>(freshness_limit_ms) * 1000)
+                safety.reading_valid = false;
+            safety.obstacle = obstacle_;
+            safety.table_edge = table_edge_;
+            safety.desk_mode = config_.mode == DistanceMountMode::Desk;
+            safety.calibrated =
+                config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
+            safety.calibrating = calibration_running_;
+            safety.range_mm = range_mm_;
+            safety.explore_speed_mm_s = config_.explore_speed_mm_s;
+            safety.edge_retreat_min_mm = config_.edge_retreat_min_mm;
+            safety.edge_retreat_max_mm = config_.edge_retreat_max_mm;
+            safety.edge_clearance_ms = config_.edge_clearance_ms;
+            safety.wheel_track_mm = config_.wheel_track_mm;
+            safety.edge_turn_angle_degrees = config_.edge_turn_angle_degrees;
+        }
     }
     drive_.SetDistanceSafety(safety);
 }
@@ -348,6 +415,8 @@ void Vl53l0xSafety::PublishDriveSafety() {
 DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     DistanceSensorStatus status;
     std::lock_guard<std::mutex> lock(mutex_);
+    status.supported = true;
+    status.extension_enabled = extension_enabled_;
     status.config = config_;
     status.sensor_ready = sensor_ready_;
     status.reading_valid = reading_valid_;
@@ -358,6 +427,11 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     status.age_ms =
         last_read_us_ == 0 ? -1 : static_cast<int>((esp_timer_get_time() - last_read_us_) / 1000);
     status.calibration_state = calibration_state_;
+    if (!extension_enabled_) {
+        status.state = "disabled";
+        status.message = sensor_error_;
+        return status;
+    }
     const bool stale =
         status.age_ms < 0 ||
         status.age_ms > (config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs);
@@ -399,6 +473,8 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
     DistanceSafetyConfig updated = config;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (!extension_enabled_)
+            return false;
         if (updated.mode != config_.mode && updated.mode == DistanceMountMode::Desk)
             updated.desk_baseline_mm = 0;
     }
@@ -427,7 +503,8 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
 bool Vl53l0xSafety::CalibrateDeskSurface() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!sensor_ready_ || config_.mode != DistanceMountMode::Desk || calibration_running_)
+        if (!extension_enabled_ || !sensor_ready_ || config_.mode != DistanceMountMode::Desk ||
+            calibration_running_)
             return false;
         calibration_running_ = true;
         calibration_state_ = "running";
@@ -500,8 +577,8 @@ bool Vl53l0xSafety::Calibrate() {
 
 bool Vl53l0xSafety::CanExplore() const {
     const auto status = GetStatus();
-    return status.config.enabled && status.sensor_ready && status.reading_valid &&
-           status.calibrated && status.calibration_state != "running";
+    return status.extension_enabled && status.config.enabled && status.sensor_ready &&
+           status.reading_valid && status.calibrated && status.calibration_state != "running";
 }
 
 }  // namespace kynangso

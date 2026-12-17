@@ -333,6 +333,10 @@ static ToolResult StopRobot(kynangso::RobotController& controller, const Propert
 static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
                                           const std::string& action) {
     const auto current = controller.GetDistanceSensorStatus();
+    if (!current.supported)
+        return std::unexpected("Firmware hiện tại chưa biên dịch hỗ trợ VL53L0X.");
+    if (!current.extension_enabled)
+        return std::unexpected("Cảm biến VL53L0X đang tắt trong Phần mở rộng tùy chọn.");
     auto config = current.config;
 
     if (action == "calibrate") {
@@ -473,6 +477,8 @@ static ToolResult GetRobotStatus(kynangso::RobotController& controller, const Pr
     cJSON_AddStringToObject(status, "sd_card_message", sd.message.c_str());
     cJSON* distance_status = cJSON_CreateObject();
     if (distance_status != nullptr) {
+        cJSON_AddBoolToObject(distance_status, "supported", distance.supported);
+        cJSON_AddBoolToObject(distance_status, "extension_enabled", distance.extension_enabled);
         cJSON_AddBoolToObject(distance_status, "safety_enabled", distance.config.enabled);
         cJSON_AddBoolToObject(distance_status, "sensor_ready", distance.sensor_ready);
         cJSON_AddBoolToObject(distance_status, "reading_valid", distance.reading_valid);

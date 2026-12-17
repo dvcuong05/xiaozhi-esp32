@@ -87,6 +87,7 @@ public:
     TouchMotionStopResult ConsumeTouchStopForActiveMotion();
     void ShowDistanceSensorStatusOnOled();
     bool ConfigureDistanceSafety(const DistanceSafetyConfig& config);
+    bool ApplyDistanceSensorExtension();
     bool CalibrateDeskSurface();
     bool Move(RobotDrive::Direction direction, int steps, int delay_ms = 0);
     bool Step(int steps, int delay_ms = 0);

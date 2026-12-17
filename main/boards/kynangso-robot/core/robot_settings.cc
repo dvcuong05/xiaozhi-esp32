@@ -67,6 +67,7 @@ ExtensionConfig RobotSettings::LoadExtensions() const {
         config.bluetooth = ReadBool(handle.value, "bluetooth", false);
         config.oled = ReadBool(handle.value, "oled", false);
         config.touch = ReadBool(handle.value, "touch", false);
+        config.vl53l0x = ReadBool(handle.value, "vl53l0x", false);
     }
     return config;
 }
@@ -79,6 +80,8 @@ esp_err_t RobotSettings::SaveExtensions(const ExtensionConfig& config) {
             error = nvs_set_u8(handle, "oled", config.oled);
         if (error == ESP_OK)
             error = nvs_set_u8(handle, "touch", config.touch);
+        if (error == ESP_OK)
+            error = nvs_set_u8(handle, "vl53l0x", config.vl53l0x);
         return error;
     });
 }

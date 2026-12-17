@@ -36,12 +36,22 @@ từ chối khi các mẫu không ổn định. Đổi sang chế độ mặt b�
 
 ## Cách bảo vệ hoạt động
 
-- Cấu hình được lưu trong NVS (`distance_safe`). Bảo vệ mặc định tắt. Mỗi lần
-  đọc là một phép đo đơn lẻ, không phải chế độ đo liên tục: khi bảo vệ tắt,
-  robot lấy mẫu khoảng mỗi 3 giây và đưa VL53L0X vào standby giữa các mẫu; khi
-  bảo vệ bật, chu kỳ đo là khoảng 120 ms. Bật bảo vệ hoặc hiệu chuẩn đánh thức
-  tác vụ đo ngay. Standby là chế độ tiết kiệm qua phần mềm, không cắt nguồn vật
-  lý; muốn tắt nguồn hoàn toàn cần nối chân XSHUT hoặc thêm mạch công tắc nguồn.
+- Có hai công tắc độc lập. Switch **Phần mở rộng tùy chọn → VL53L0X** bật/tắt
+  toàn bộ phần cứng và task. Interlock **Bật interlock bảo vệ chuyển động** chỉ
+  quyết định cảm biến có chặn lệnh lái hay không.
+- Phần mở rộng VL53L0X mặc định tắt trong NVS `robot_ext`. Khi tắt, firmware
+  không tạo task đo, không khởi tạo driver/bus I²C và không thử khởi tạo lại cảm
+  biến. Có thể bật/tắt ngay trên dashboard mà không cần reboot. Cấu hình đo và
+  hiệu chuẩn vẫn được lưu trong NVS `distance_safe` để dùng lại khi bật lại.
+- Khi phần mở rộng bật, mỗi lần đọc là một phép đo đơn lẻ, không phải chế độ đo
+  liên tục. Nếu interlock tắt, robot lấy mẫu khoảng mỗi 3 giây và đưa VL53L0X
+  vào standby giữa các mẫu; nếu interlock bật, chu kỳ đo khoảng 120 ms. Bật bảo
+  vệ hoặc hiệu chuẩn đánh thức task đo ngay. Standby chỉ giảm tiêu thụ qua phần
+  mềm. Muốn cắt nguồn vật lý cần nối chân XSHUT hoặc thêm mạch công tắc nguồn.
+- Build chính thức có hỗ trợ VL53L0X (`CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT=y`)
+  để người dùng có thể bật switch runtime. Build biến thể đặt Kconfig này là
+  `n` sẽ không liên kết driver hoặc source cảm biến, switch bị khóa và API báo
+  cảm biến chưa được hỗ trợ.
 - Trong lúc hiệu chuẩn, mọi lệnh chạy bánh xe bị khóa; sau khi hiệu chuẩn cần
   chờ số đo mới trước khi dùng bảo vệ hoặc bắt đầu tự khám phá.
 - Task đọc/hiệu chuẩn VL53L0X dùng stack trong SRAM nội bộ. Hiệu chuẩn ghi

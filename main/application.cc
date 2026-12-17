@@ -1071,8 +1071,11 @@ void Application::InitializeProtocol() {
                         } else {
                             SetDeviceState(kDeviceStateListening);
                         }
-                        if (text_bridge_response_active_)
-                            FinishTextBridge(TextBridgeEvent::Completed);
+                        if (text_bridge_response_active_) {
+                            FinishTextBridge(text_bridge_prompt_consumed_.load()
+                                                 ? TextBridgeEvent::Completed
+                                                 : TextBridgeEvent::Failed);
+                        }
                     }
                 });
             } else if (strcmp(state->valuestring, "sentence_start") == 0) {
@@ -2523,6 +2526,7 @@ void Application::FinishTextBridge(TextBridgeEvent event) {
         text_bridge_active_ = false;
         text_bridge_response_active_ = false;
         listening_mode_ = text_bridge_previous_listening_mode_;
+        text_bridge_prompt_consumed_.store(false);
         auto callback = std::move(text_bridge_event_callback_);
         if (callback)
             callback(event);
@@ -2544,6 +2548,7 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
         }
         text_bridge_active_ = true;
         text_bridge_response_active_ = false;
+        text_bridge_prompt_consumed_.store(false);
         text_bridge_started_us_ = esp_timer_get_time();
         text_bridge_previous_listening_mode_ = listening_mode_;
         if (!SetDeviceState(kDeviceStateConnecting)) {
@@ -2587,6 +2592,7 @@ bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready
 }
 
 void Application::TextBridgePromptConsumed() {
+    text_bridge_prompt_consumed_.store(true);
     Schedule([this]() {
         if (text_bridge_active_)
             text_bridge_started_us_ = esp_timer_get_time();

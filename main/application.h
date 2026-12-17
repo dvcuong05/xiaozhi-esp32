@@ -239,6 +239,7 @@ private:
         false;  // Waiting for playback to drain before starting listening (auto mode)
     bool text_bridge_active_ = false;
     bool text_bridge_response_active_ = false;
+    std::atomic_bool text_bridge_prompt_consumed_{false};
     int64_t text_bridge_response_started_us_ = 0;
     ListeningMode text_bridge_previous_listening_mode_ = kListeningModeAutoStop;
     std::function<void(TextBridgeEvent)> text_bridge_event_callback_;

@@ -85,7 +85,8 @@ WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
                 }
                 case Application::TextBridgeEvent::Failed:
                     state->phase = Phase::Failed;
-                    state->error = "conversation_failed";
+                    state->error =
+                        state->pending.empty() ? "conversation_failed" : "prompt_not_consumed";
                     break;
             }
             if (state->phase == Phase::Failed || state->phase == Phase::Timeout)
@@ -148,14 +149,17 @@ WebPromptStatus WebChatBridge::Status(uint32_t request_id) {
 std::expected<std::string, std::string> WebChatBridge::Consume() {
     std::lock_guard<std::mutex> lock(state_->mutex);
     Expire(*state_);
-    if (state_->pending.empty() ||
-        (state_->phase != Phase::Queued && state_->phase != Phase::TriggerSent))
+    const bool response_started = state_->phase == Phase::Responding;
+    if (state_->pending.empty() || (state_->phase != Phase::Queued &&
+                                    state_->phase != Phase::TriggerSent && !response_started))
         return std::unexpected("No pending Web UI prompt");
     std::string prompt = std::move(state_->pending);
     state_->pending.clear();
-    state_->phase = Phase::Consumed;
-    ESP_LOGI("RobotWebChat", "Web prompt consumed by assistant tool (%u bytes)",
-             static_cast<unsigned>(prompt.size()));
+    if (!response_started)
+        state_->phase = Phase::Consumed;
+    ESP_LOGI("RobotWebChat",
+             "Web prompt consumed by assistant tool (%u bytes, response_started=%d)",
+             static_cast<unsigned>(prompt.size()), response_started);
     return prompt;
 }
 

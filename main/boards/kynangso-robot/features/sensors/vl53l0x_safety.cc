@@ -174,15 +174,15 @@ bool Vl53l0xSafety::InitializeSensor() {
     return true;
 }
 
-bool Vl53l0xSafety::ReadRange(int* range_mm, bool* communication_error) {
-    if (communication_error != nullptr)
-        *communication_error = false;
+bool Vl53l0xSafety::ReadRange(int* range_mm, VL53L0X_Error* failure) {
+    if (failure != nullptr)
+        *failure = VL53L0X_ERROR_NONE;
     if (sensor_standby_) {
         const VL53L0X_Error wake_error =
             VL53L0X_SetPowerMode(&sensor_, VL53L0X_POWERMODE_IDLE_LEVEL1);
         if (wake_error != VL53L0X_ERROR_NONE) {
-            if (communication_error != nullptr)
-                *communication_error = wake_error == VL53L0X_ERROR_CONTROL_INTERFACE;
+            if (failure != nullptr)
+                *failure = wake_error;
             CheckPal(wake_error, "Wake from standby");
             return false;
         }
@@ -191,8 +191,8 @@ bool Vl53l0xSafety::ReadRange(int* range_mm, bool* communication_error) {
     VL53L0X_RangingMeasurementData_t measurement{};
     const auto error = VL53L0X_PerformSingleRangingMeasurement(&sensor_, &measurement);
     if (error != VL53L0X_ERROR_NONE) {
-        if (communication_error != nullptr)
-            *communication_error = error == VL53L0X_ERROR_CONTROL_INTERFACE;
+        if (failure != nullptr)
+            *failure = error;
         const int64_t now_us = esp_timer_get_time();
         if (!ranging_error_active_ || now_us - last_ranging_error_log_us_ >=
                                           static_cast<int64_t>(kRangingErrorLogIntervalMs) * 1000) {
@@ -226,6 +226,7 @@ void Vl53l0xSafety::EnterStandby() {
 }
 
 void Vl53l0xSafety::RunSensorTask() {
+    int consecutive_failures = 0;
     while (!stopping_.load()) {
         if (!InitializeSensor()) {
             {
@@ -241,8 +242,9 @@ void Vl53l0xSafety::RunSensorTask() {
         }
         {
             std::lock_guard<std::mutex> lock(mutex_);
+            if (!sensor_ready_)
+                sensor_error_.clear();
             sensor_ready_ = true;
-            sensor_error_.clear();
         }
         PublishDriveSafety();
 
@@ -252,13 +254,17 @@ void Vl53l0xSafety::RunSensorTask() {
         }
 
         int range_mm = 0;
-        bool communication_error = false;
-        const bool valid = ReadRange(&range_mm, &communication_error);
+        VL53L0X_Error failure = VL53L0X_ERROR_NONE;
+        const bool valid = ReadRange(&range_mm, &failure);
+        const bool timeout = failure == VL53L0X_ERROR_TIME_OUT;
+        const bool bus_error = failure == VL53L0X_ERROR_CONTROL_INTERFACE;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (valid) {
                 sensor_error_.clear();
-            } else if (communication_error) {
+            } else if (timeout) {
+                sensor_error_ = "VL53L0X đo quá thời gian. Robot đã khóa chuyển động.";
+            } else if (bus_error) {
                 sensor_error_ = "Lỗi giao tiếp I²C với VL53L0X; robot đã khóa chuyển động.";
             } else {
                 sensor_error_ = "Mẫu đo VL53L0X không hợp lệ; robot đã khóa chuyển động.";
@@ -266,9 +272,12 @@ void Vl53l0xSafety::RunSensorTask() {
         }
         UpdateReading(valid, range_mm);
 
-        consecutive_i2c_errors_ = communication_error ? consecutive_i2c_errors_ + 1 : 0;
-        if (consecutive_i2c_errors_ >= 3) {
-            ESP_LOGW(kTag, "Three consecutive I2C read errors; restarting VL53L0X interface");
+        // A bus failure can leave subsequent measurements timing out.
+        // Optical range rejection alone must never restart the bus.
+        consecutive_failures = (timeout || bus_error) ? consecutive_failures + 1 : 0;
+        if (consecutive_failures >= 3) {
+            ESP_LOGW(kTag, "Three consecutive I2C/timeout failures (last=%d), restarting VL53L0X",
+                     failure);
             if (sensor_initialized_) {
                 vl53l0x_idf_deinit(&sensor_);
                 sensor_ = {};
@@ -279,9 +288,9 @@ void Vl53l0xSafety::RunSensorTask() {
                 std::lock_guard<std::mutex> lock(mutex_);
                 sensor_ready_ = false;
                 reading_valid_ = false;
-                sensor_error_ = "Mất giao tiếp I²C; đang khởi tạo lại cảm biến.";
+                sensor_error_ = "Đang khởi tạo lại VL53L0X sau lỗi I²C hoặc quá thời gian đo.";
             }
-            consecutive_i2c_errors_ = 0;
+            consecutive_failures = 0;
             PublishDriveSafety();
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(300));
             continue;
@@ -443,6 +452,9 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     } else if (calibration_running_) {
         status.state = "calibrating";
         status.message = "Đang đo mặt bàn; tạm khóa chuyển động.";
+    } else if (!status.reading_valid && !sensor_error_.empty()) {
+        status.state = "reading_unavailable";
+        status.message = sensor_error_;
     } else if (config_.mode == DistanceMountMode::Desk && !status.calibrated) {
         status.state = "calibration_required";
         status.message = "Cần hiệu chuẩn trên mặt bàn trước khi dùng bảo vệ mép.";

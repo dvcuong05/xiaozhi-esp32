@@ -55,7 +55,7 @@ private:
     static void SensorTask(void* context);
     void RunSensorTask();
     bool InitializeSensor();
-    bool ReadRange(int* range_mm, bool* communication_error = nullptr);
+    bool ReadRange(int* range_mm, VL53L0X_Error* failure = nullptr);
     void EnterStandby();
     bool Calibrate();
     void PublishDriveSafety();
@@ -83,7 +83,6 @@ private:
     int obstacle_samples_ = 0;
     int obstacle_clear_samples_ = 0;
     int edge_clear_samples_ = 0;
-    int consecutive_i2c_errors_ = 0;
     int64_t last_read_us_ = 0;
     std::array<int, 3> range_history_{};
     size_t history_count_ = 0;

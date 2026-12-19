@@ -33,6 +33,9 @@ struct DistanceSensorStatus {
     bool calibrated = false;
     int range_mm = 0;
     int age_ms = -1;
+    int raw_mm = -1;
+    int range_status = -1;
+    int driver_error = 0;
     std::string state;
     std::string message;
     std::string calibration_state;
@@ -54,12 +57,18 @@ public:
 private:
     static void SensorTask(void* context);
     void RunSensorTask();
-    bool InitializeSensor();
-    bool ReadRange(int* range_mm, VL53L0X_Error* failure = nullptr);
+    bool InitializeSensor(esp_err_t& probe);
+    struct Reading {
+        int mm = -1;
+        int status = -1;
+        VL53L0X_Error error = VL53L0X_ERROR_NONE;
+        bool Valid() const;
+    };
+    Reading ReadRange();
     void EnterStandby();
     bool Calibrate();
     void PublishDriveSafety();
-    void UpdateReading(bool valid, int range_mm);
+    void UpdateReading(const Reading& sample);
     static const char* PalError(VL53L0X_Error error, char* buffer, size_t size);
 
     RobotSettings& settings_;
@@ -79,6 +88,7 @@ private:
     bool calibration_running_ = false;
     std::string calibration_state_ = "idle";
     std::string sensor_error_;
+    Reading last_sample_;
     int range_mm_ = 0;
     int obstacle_samples_ = 0;
     int obstacle_clear_samples_ = 0;

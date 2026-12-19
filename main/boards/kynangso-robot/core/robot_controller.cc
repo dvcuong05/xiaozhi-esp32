@@ -1036,6 +1036,8 @@ void RobotController::ShowDistanceSensorStatusOnOled() {
         state_text = "LỖI CẢM BIẾN";
     } else if (status.state == "calibrating") {
         state_text = "ĐANG HIỆU CHUẨN";
+    } else if (status.state == "baseline_mismatch") {
+        state_text = "LỆCH MỐC BÀN";
     } else if (status.state == "calibration_required") {
         state_text = "CHƯA HIỆU CHUẨN";
     } else if (status.table_edge) {
@@ -1199,6 +1201,11 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
     if (sensor.config.mode == DistanceMountMode::Desk && !sensor.calibrated) {
         if (unavailable_reason != nullptr)
             *unavailable_reason = "Hiệu chuẩn mặt bàn trước khi tự khám phá ở chế độ mép bàn.";
+        return false;
+    }
+    if (sensor.state == "baseline_mismatch") {
+        if (unavailable_reason != nullptr)
+            *unavailable_reason = sensor.message;
         return false;
     }
     if (!drive_.IsRoutineRunning() && display_.IsExploring())

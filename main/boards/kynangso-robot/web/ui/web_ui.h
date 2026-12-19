@@ -165,6 +165,7 @@ static constexpr char kIndexHtml[] =
                 <article class="card wide"><div class="card-head"><div><h2>Cảm biến khoảng cách & an toàn</h2><p>VL53L0X · SDA GPIO42 · SCL GPIO41 · cấp nguồn 3,3 V</p></div><span class="tag">TOF · I²C</span></div>
                     <div class="stats"><div class="stat"><span>Khoảng cách</span><b id="distanceRange">Đang đọc…</b></div><div class="stat"><span>Cảm biến</span><b id="distanceSensorState">Đang khởi tạo</b></div><div class="stat"><span>An toàn chuyển động</span><b id="distanceSafetyState">Đang kiểm tra</b></div></div>
                     <p id="distanceMessage" class="mini-note">Đang khởi tạo VL53L0X.</p>
+                    <p id="distanceDiagnostic" class="mini-note"></p>
                     <div class="row"><label class="check"><input id="distanceEnabled" type="checkbox"> Bật interlock bảo vệ chuyển động</label><div class="field"><label for="distanceMode">Hướng cảm biến</label><select id="distanceMode"><option value="forward">Chĩa về trước · tránh vật cản</option><option value="desk">Chĩa xuống mặt bàn · bảo vệ mép</option></select></div></div>
                     <div class="row"><div class="field"><label for="distanceObstacle">Ngưỡng vật cản phía trước · mm</label><input id="distanceObstacle" type="number" min="80" max="1000" value="180"></div><div class="field"><label for="distanceEdgeMargin">Biên độ nhận diện mép bàn · mm</label><input id="distanceEdgeMargin" type="number" min="30" max="500" value="100"></div></div>
                     <p class="mini-note">Chỉ chọn một hướng mỗi lần: một cảm biến không thể đồng thời nhìn trước và nhìn xuống. Chế độ mặt bàn cần đặt robot trên mặt phẳng ổn định rồi hiệu chuẩn; thử lần đầu khi bánh được kê khỏi mép.</p>
@@ -703,25 +704,70 @@ static constexpr char kIndexHtml[] =
     }
     async function stopRobot(){releaseJoystick();try{await json('/api/stop',{method:'POST'});say('routineStatus','Đã dừng hành vi.',true)}catch(e){sayError('routineStatus',e.message)}}
     async function saveMotor(){const command=updateMotionLimit();if(!command){say('motorStatus','Kiểm tra lại độ dài lệnh và thời gian mỗi đơn vị.');return}if(!$('left_power').reportValidity()||!$('right_power').reportValidity())return;try{const d=await json('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({steps:command.steps,delay_ms:command.delay_ms,swap_motor_channels:$('swap_motor_channels').checked,left_inverted:$('left_inv').checked,right_inverted:$('right_inv').checked,left_power:Number($('left_power').value),right_power:Number($('right_power').value)})});say('motorStatus',d.result||'Đã lưu',true)}catch(e){say('motorStatus',e.message)}}
-    let distancePollTimer=null,distanceSensorReady=false,distanceCalibrationState='idle',distanceSensorSupported=false,distanceExtensionEnabled=false;
-    function updateDistanceControls(){const desk=$('distanceMode').value==='desk',unavailable=!distanceSensorSupported||!distanceExtensionEnabled;$('distanceEnabled').disabled=unavailable;$('distanceMode').disabled=unavailable;$('distanceObstacle').disabled=unavailable||desk;$('distanceEdgeMargin').disabled=unavailable;$('saveDistanceConfigButton').disabled=unavailable;$('calibrateDeskButton').disabled=unavailable||!desk||!distanceSensorReady||distanceCalibrationState==='running';['exploreSpeed','wheelTrack','edgeRetreatMin','edgeRetreatMax','edgeClearance','edgeTurnAngle'].forEach(id=>$(id).disabled=unavailable||!desk);updateExploreMotionEstimate()}
+    let distanceRequest=0,distancePollTimer=null,distanceSensorReady=false,distanceCalibrationState='idle',distanceSensorSupported=false,distanceExtensionEnabled=false;
+    function updateDistanceControls(){const desk=$('distanceMode').value==='desk',unavailable=!distanceSensorSupported||!distanceExtensionEnabled;$('distanceEnabled').disabled=unavailable;$('distanceMode').disabled=unavailable;$('distanceObstacle').disabled=unavailable||desk;$('distanceEdgeMargin').disabled=unavailable;$('saveDistanceConfigButton').disabled=unavailable||distanceCalibrationState==='running';$('calibrateDeskButton').disabled=unavailable||!desk||!distanceSensorReady||distanceCalibrationState==='running';['exploreSpeed','wheelTrack','edgeRetreatMin','edgeRetreatMax','edgeClearance','edgeTurnAngle'].forEach(id=>$(id).disabled=unavailable||!desk);updateExploreMotionEstimate()}
     function updateExploreMotionEstimate(){const speed=Math.max(1,Number($('exploreSpeed').value)||80),track=Number($('wheelTrack').value)||100,min=Number($('edgeRetreatMin').value)||180,max=Number($('edgeRetreatMax').value)||300,clearance=Number($('edgeClearance').value)||700,angle=Number($('edgeTurnAngle').value)||240;const minMs=Math.ceil(min*1000/speed),maxMs=Math.ceil(max*1000/speed),turnMs=Math.ceil(angle*Math.PI*track*1000/(360*speed)),requiredGap=Math.ceil(speed*clearance/1000),availableGap=max-min;const warning=availableGap<requiredGap?` Cảnh báo: khoảng lùi tối đa cần lớn hơn tối thiểu ít nhất ${requiredGap} mm để xác nhận mặt bàn (hiện ${availableGap} mm).`:'';$('exploreMotionEstimate').textContent=`Ước tính: lùi ${minMs}–${maxMs} ms; xác nhận mặt bàn ${clearance} ms; xoay ${turnMs} ms cho khoảng ${angle}° (các lần mép lặp có thể tăng tối đa đến 300°).${warning}`}
     function showDistanceStatus(d){
+        const wasCalibrating=distanceCalibrationState==='running';
         distanceSensorSupported=d.supported!==false;distanceExtensionEnabled=!!d.extension_enabled;distanceSensorReady=!!d.sensor_ready;distanceCalibrationState=d.calibration_state||'idle';
-        $('distanceRange').textContent=d.reading_valid?`${d.range_mm} mm · ${d.age_ms} ms`:'—';
-        $('distanceSensorState').textContent=!distanceSensorSupported?'Chưa có trong firmware':!distanceExtensionEnabled?'Đã tắt':d.sensor_ready?(d.reading_valid?'Sẵn sàng':'Đang lấy mẫu'):'Chưa sẵn sàng';
-        const stateNames={clear:'Thông thoáng',obstacle:'Vật cản',table_edge:'Mép bàn',calibrating:'Đang hiệu chuẩn',calibration_required:'Cần hiệu chuẩn',reading_unavailable:'Mất số đo',sensor_unavailable:'Cảm biến lỗi',monitoring:'Đang theo dõi'};
+        $('distanceRange').textContent=d.reading_valid?`${d.range_mm} mm · ${d.age_ms} ms`:d.state==='baseline_mismatch'?`${d.raw_mm} mm · ${d.age_ms} ms`:'—';
+        $('distanceSensorState').textContent=!distanceSensorSupported?'Chưa có trong firmware':!distanceExtensionEnabled?'Đã tắt':d.sensor_ready?((d.reading_valid||d.state==='baseline_mismatch')?'Sẵn sàng':d.driver_error?'Lỗi đọc':d.range_status>0?'Mẫu bị loại':'Đang lấy mẫu'):'Chưa sẵn sàng';
+        const stateNames={baseline_mismatch:'Lệch mốc bàn',confirming:'Đang xác nhận',clear:'Thông thoáng',obstacle:'Vật cản',table_edge:'Mép bàn',calibrating:'Đang hiệu chuẩn',calibration_required:'Cần hiệu chuẩn',reading_unavailable:'Mất số đo',sensor_unavailable:'Cảm biến lỗi',monitoring:'Đang theo dõi'};
         $('distanceSafetyState').textContent=!distanceSensorSupported?'Không hỗ trợ':!distanceExtensionEnabled?'Đã tắt hoàn toàn':d.enabled?(stateNames[d.state]||d.state):'Đang tắt';
-        $('distanceMessage').textContent=d.message+(d.calibration_state==='running'?' · Đang hiệu chuẩn…':d.calibration_state==='success'?' · Đã hiệu chuẩn.':d.calibration_state==='failed'?' · Hiệu chuẩn thất bại; đặt lại robot phẳng và thử lại.':'');
+        const failed=d.calibration_state==='failed', desk=d.mode==='desk';
+        const info=[];
+        if(desk && d.extension_enabled){
+            if(d.calibrated && d.desk_baseline_mm>0){
+                info.push(`Mốc bàn ${d.desk_baseline_mm} mm`,`Mép khi trên ${d.desk_baseline_mm+d.edge_margin_mm} mm`);
+            }else info.push('Đặt robot trên bánh ở độ cao chạy thực tế rồi hiệu chuẩn.');
+        }
+        if(d.extension_enabled && d.age_ms>=0){
+            if(d.driver_error)info.push(`Lỗi driver ${d.driver_error}`);
+            else if(d.range_status>=0)info.push(`Mẫu gốc ${d.raw_mm} mm (RangeStatus ${d.range_status})`);
+        }
+        $('distanceDiagnostic').textContent=info.join(' · ');
+        $('distanceMessage').textContent=d.message;
         $('distanceMessage').classList.toggle('good',d.enabled&&d.state==='clear');
+        if(failed)say('distanceConfigStatus','Hiệu chuẩn thất bại. Kiểm tra tín hiệu, đặt robot đứng yên và thử lại.');
+        else if(distanceCalibrationState==='running')say('distanceConfigStatus','Đang hiệu chuẩn mặt bàn…');
+        else if(wasCalibrating)say('distanceConfigStatus',d.calibration_state==='success'?`Đã hiệu chuẩn tại ${d.desk_baseline_mm} mm.`:'',d.calibration_state==='success');
         updateDistanceControls();
     }
-    async function refreshDistanceStatus(){showDistanceStatus(await json('/api/distance'))}
-    function scheduleDistancePoll(){if(distancePollTimer!==null){clearTimeout(distancePollTimer);distancePollTimer=null}if(distanceSensorSupported&&distanceExtensionEnabled)distancePollTimer=setTimeout(pollDistanceStatus,700)}
-    async function pollDistanceStatus(){distancePollTimer=null;try{await refreshDistanceStatus()}catch(e){$('distanceSensorState').textContent='Không kết nối';$('distanceMessage').textContent=e.message}finally{scheduleDistancePoll()}}
+    async function refreshDistanceStatus(){
+        const request=++distanceRequest;
+        const d=await json('/api/distance');
+        if(request===distanceRequest)showDistanceStatus(d);
+    }
+    function scheduleDistancePoll(){
+        clearTimeout(distancePollTimer);
+        if(distanceSensorSupported&&distanceExtensionEnabled&&!document.hidden)
+            distancePollTimer=setTimeout(pollDistanceStatus,$('distanceRange').getClientRects().length?300:1500);
+    }
+    document.addEventListener('visibilitychange',scheduleDistancePoll);
+    async function pollDistanceStatus(){
+        distancePollTimer=null;
+        try{await refreshDistanceStatus()}catch(e){
+            $('distanceSensorState').textContent='Không kết nối';
+            $('distanceRange').textContent=$('distanceSafetyState').textContent='—';
+            $('distanceDiagnostic').textContent='';
+            $('distanceMessage').classList.remove('good');
+            $('distanceMessage').textContent=e.message;
+        }finally{scheduleDistancePoll()}
+    }
     async function loadDistanceSafety(){try{const d=await json('/api/distance');$('distanceEnabled').checked=!!d.enabled;$('distanceMode').value=d.mode||'forward';$('distanceObstacle').value=d.obstacle_threshold_mm??180;$('distanceEdgeMargin').value=d.edge_margin_mm??100;$('exploreSpeed').value=d.explore_speed_mm_s??80;$('wheelTrack').value=d.wheel_track_mm??100;$('edgeRetreatMin').value=d.edge_retreat_min_mm??180;$('edgeRetreatMax').value=d.edge_retreat_max_mm??300;$('edgeClearance').value=d.edge_clearance_ms??700;$('edgeTurnAngle').value=d.edge_turn_angle_degrees??240;showDistanceStatus(d);scheduleDistancePoll()}catch(e){say('distanceConfigStatus','Không tải được cấu hình cảm biến: '+e.message)}}
     async function saveDistanceSafety(){if(!distanceSensorSupported||!distanceExtensionEnabled){say('distanceConfigStatus','Hãy bật phần mở rộng VL53L0X trước.');return}for(const id of ['exploreSpeed','wheelTrack','edgeRetreatMin','edgeRetreatMax','edgeClearance','edgeTurnAngle'])if(!$(id).reportValidity())return;const speed=Number($('exploreSpeed').value),min=Number($('edgeRetreatMin').value),max=Number($('edgeRetreatMax').value),clearance=Number($('edgeClearance').value);if(max<min||max-min<Math.ceil(speed*clearance/1000)){say('distanceConfigStatus','Tăng giới hạn lùi tối đa để có đủ quãng lùi xác nhận mặt bàn theo tốc độ và thời gian đã chọn.');return}try{const d=await json('/api/distance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('distanceEnabled').checked,mode:$('distanceMode').value,obstacle_threshold_mm:Number($('distanceObstacle').value),edge_margin_mm:Number($('distanceEdgeMargin').value),explore_speed_mm_s:speed,wheel_track_mm:Number($('wheelTrack').value),edge_retreat_min_mm:min,edge_retreat_max_mm:max,edge_clearance_ms:clearance,edge_turn_angle_degrees:Number($('edgeTurnAngle').value)})});say('distanceConfigStatus',d.result||'Đã lưu.',true);await refreshDistanceStatus()}catch(e){say('distanceConfigStatus',e.message)}}
-    async function calibrateDesk(){if(!distanceSensorSupported||!distanceExtensionEnabled)return;const button=$('calibrateDeskButton');button.disabled=true;try{const d=await json('/api/distance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'calibrate'})});say('distanceConfigStatus',d.result||'Đang hiệu chuẩn.',true)}catch(e){say('distanceConfigStatus',e.message)}finally{setTimeout(()=>refreshDistanceStatus().catch(()=>{}),400);setTimeout(updateDistanceControls,1200)}}
+    async function calibrateDesk(){
+        if(!distanceSensorSupported||!distanceExtensionEnabled||distanceCalibrationState==='running')return;
+        ++distanceRequest;
+        clearTimeout(distancePollTimer);
+        distanceCalibrationState='running';
+        updateDistanceControls();
+        try{
+            await json('/api/distance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'calibrate'})});
+            say('distanceConfigStatus','Đang hiệu chuẩn mặt bàn…');
+        }catch(e){distanceCalibrationState='idle';say('distanceConfigStatus',e.message)}
+        finally{updateDistanceControls();scheduleDistancePoll()}
+    }
     $('distanceMode').addEventListener('change',updateDistanceControls);
     ['exploreSpeed','wheelTrack','edgeRetreatMin','edgeRetreatMax','edgeClearance','edgeTurnAngle'].forEach(id=>$(id).addEventListener('input',updateExploreMotionEstimate));
     function useOledWiring(){$('oled_sda').value=1;$('oled_scl').value=2;say('oledStatus','Đã chọn SDA GPIO1 / SCL GPIO2. Bấm Lưu cài đặt để áp dụng.')}

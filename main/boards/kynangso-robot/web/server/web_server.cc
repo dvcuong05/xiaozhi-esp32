@@ -1763,6 +1763,9 @@ esp_err_t WebServer::ApiDistanceHandler(httpd_req_t* req) {
             cJSON_AddBoolToObject(response, "calibrated", status.calibrated);
             cJSON_AddNumberToObject(response, "range_mm", status.range_mm);
             cJSON_AddNumberToObject(response, "age_ms", status.age_ms);
+            cJSON_AddNumberToObject(response, "raw_mm", status.raw_mm);
+            cJSON_AddNumberToObject(response, "range_status", status.range_status);
+            cJSON_AddNumberToObject(response, "driver_error", status.driver_error);
             cJSON_AddStringToObject(response, "state", status.state.c_str());
             cJSON_AddStringToObject(response, "message", status.message.c_str());
             cJSON_AddStringToObject(response, "calibration_state",

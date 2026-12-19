@@ -13,11 +13,13 @@
 namespace kynangso {
 namespace {
 constexpr char kTag[] = "VL53L0XSafety";
-constexpr int kSensorPeriodEnabledMs = 120;
+// Delays follow single-shot conversion. Never shorten the optical timing budget.
+constexpr int kSensorPeriodEnabledMs = 60;
+constexpr int kSensorPeriodMovingMs = 10;
 constexpr int kSensorPeriodIdleMs = 3000;
-constexpr int kSensorFreshnessEnabledMs = 700;
+constexpr int kSensorFreshnessEnabledMs = RobotDrive::kSafetyFreshnessMs;
 constexpr int kSensorFreshnessIdleMs = 4500;
-constexpr int kSensorFailureRetryMs = 1500;
+constexpr int kSensorFailureRetryMs = 150;
 constexpr int kRangingErrorLogIntervalMs = 10000;
 constexpr int kMaxRangeMm = 2000;
 
@@ -63,6 +65,10 @@ bool Vl53l0xSafety::Start() {
     stopping_.store(false);
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        calibration_requested_.store(false);
+        history_count_ = history_index_ = 0;
+        obstacle_samples_ = obstacle_clear_samples_ = edge_clear_samples_ = 0;
+        last_sample_ = {};
         extension_enabled_ = true;
         sensor_ready_ = false;
         reading_valid_ = false;
@@ -129,7 +135,8 @@ void Vl53l0xSafety::SensorTask(void* context) {
     static_cast<Vl53l0xSafety*>(context)->RunSensorTask();
 }
 
-bool Vl53l0xSafety::InitializeSensor() {
+bool Vl53l0xSafety::InitializeSensor(esp_err_t& probe) {
+    probe = ESP_OK;
     if (sensor_initialized_)
         return true;
     const vl53l0x_idf_config_t config = {
@@ -146,6 +153,16 @@ bool Vl53l0xSafety::InitializeSensor() {
     const esp_err_t error = vl53l0x_idf_init(&sensor_, &config);
     if (error != ESP_OK) {
         ESP_LOGW(kTag, "I2C init failed on SDA42/SCL41: %s", esp_err_to_name(error));
+        return false;
+    }
+    // Registering an IDF device handle does not confirm a physical ACK.
+    const auto bus = static_cast<i2c_master_bus_handle_t>(sensor_.i2c_bus_handle);
+    probe = i2c_master_probe(bus, config.i2c_address_7bit, 50);
+    if (probe == ESP_ERR_TIMEOUT && sensor_.owns_i2c_bus && i2c_master_bus_reset(bus) == ESP_OK)
+        probe = i2c_master_probe(bus, config.i2c_address_7bit, 50);
+    if (probe != ESP_OK) {
+        vl53l0x_idf_deinit(&sensor_);
+        sensor_ = {};
         return false;
     }
     sensor_initialized_ = true;
@@ -174,25 +191,25 @@ bool Vl53l0xSafety::InitializeSensor() {
     return true;
 }
 
-bool Vl53l0xSafety::ReadRange(int* range_mm, VL53L0X_Error* failure) {
-    if (failure != nullptr)
-        *failure = VL53L0X_ERROR_NONE;
+bool Vl53l0xSafety::Reading::Valid() const {
+    // A valid near return is useful on low-mounted boards. Never convert a
+    // zero, missing return or failed optical quality check into a safe desk.
+    return error == VL53L0X_ERROR_NONE && status == 0 && mm > 0 && mm <= kMaxRangeMm;
+}
+
+Vl53l0xSafety::Reading Vl53l0xSafety::ReadRange() {
     if (sensor_standby_) {
         const VL53L0X_Error wake_error =
             VL53L0X_SetPowerMode(&sensor_, VL53L0X_POWERMODE_IDLE_LEVEL1);
         if (wake_error != VL53L0X_ERROR_NONE) {
-            if (failure != nullptr)
-                *failure = wake_error;
             CheckPal(wake_error, "Wake from standby");
-            return false;
+            return {.error = wake_error};
         }
         sensor_standby_ = false;
     }
     VL53L0X_RangingMeasurementData_t measurement{};
     const auto error = VL53L0X_PerformSingleRangingMeasurement(&sensor_, &measurement);
     if (error != VL53L0X_ERROR_NONE) {
-        if (failure != nullptr)
-            *failure = error;
         const int64_t now_us = esp_timer_get_time();
         if (!ranging_error_active_ || now_us - last_ranging_error_log_us_ >=
                                           static_cast<int64_t>(kRangingErrorLogIntervalMs) * 1000) {
@@ -202,18 +219,14 @@ bool Vl53l0xSafety::ReadRange(int* range_mm, VL53L0X_Error* failure) {
             last_ranging_error_log_us_ = now_us;
         }
         ranging_error_active_ = true;
-        return false;
+        return {.error = error};
     }
     if (ranging_error_active_) {
         ESP_LOGI(kTag, "Single ranging measurement recovered");
         ranging_error_active_ = false;
         last_ranging_error_log_us_ = 0;
     }
-    if (measurement.RangeStatus != 0 || measurement.RangeMilliMeter < 20 ||
-        measurement.RangeMilliMeter > kMaxRangeMm)
-        return false;
-    *range_mm = measurement.RangeMilliMeter;
-    return true;
+    return {.mm = measurement.RangeMilliMeter, .status = measurement.RangeStatus};
 }
 
 void Vl53l0xSafety::EnterStandby() {
@@ -227,50 +240,58 @@ void Vl53l0xSafety::EnterStandby() {
 
 void Vl53l0xSafety::RunSensorTask() {
     int consecutive_failures = 0;
+    int init_retry_ms = 500;
+    esp_err_t previous_probe = ESP_OK;
     while (!stopping_.load()) {
-        if (!InitializeSensor()) {
+        esp_err_t probe;
+        if (!InitializeSensor(probe)) {
+            if (probe != ESP_OK && probe != previous_probe)
+                ESP_LOGW(kTag, "VL53L0X probe at 0x29 (SDA42/SCL41): %s", esp_err_to_name(probe));
+            previous_probe = probe;
             {
                 std::lock_guard<std::mutex> lock(mutex_);
                 sensor_ready_ = false;
                 reading_valid_ = false;
-                sensor_error_ =
-                    "Không đọc được VL53L0X. Kiểm tra nguồn 3,3 V, GND, SDA42 và SCL41.";
+                last_read_us_ = 0;
+                range_mm_ = 0;
+                if (calibration_running_) {
+                    calibration_requested_.store(false);
+                    calibration_running_ = false;
+                    calibration_state_ = "failed";
+                }
+                if (probe == ESP_ERR_NOT_FOUND)
+                    sensor_error_ =
+                        "Không có phản hồi I²C tại 0x29. Kiểm tra 3,3 V, GND, SDA42 và SCL41.";
+                else if (probe == ESP_ERR_TIMEOUT)
+                    sensor_error_ =
+                        "Bus I²C quá thời gian. Kiểm tra dây và điện trở kéo lên SDA42/SCL41.";
+                else
+                    sensor_error_ = "Không khởi tạo được VL53L0X. Kiểm tra kết nối và nguồn.";
             }
             PublishDriveSafety();
-            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(init_retry_ms));
+            init_retry_ms = std::min(init_retry_ms * 2, 5000);
             continue;
         }
+        previous_probe = ESP_OK;
+        init_retry_ms = 500;
         {
             std::lock_guard<std::mutex> lock(mutex_);
             if (!sensor_ready_)
                 sensor_error_.clear();
             sensor_ready_ = true;
         }
-        PublishDriveSafety();
 
         if (calibration_requested_.exchange(false)) {
             Calibrate();
             continue;
         }
 
-        int range_mm = 0;
-        VL53L0X_Error failure = VL53L0X_ERROR_NONE;
-        const bool valid = ReadRange(&range_mm, &failure);
+        const Reading sample = ReadRange();
+        const auto failure = sample.error;
         const bool timeout = failure == VL53L0X_ERROR_TIME_OUT;
         const bool bus_error = failure == VL53L0X_ERROR_CONTROL_INTERFACE;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            if (valid) {
-                sensor_error_.clear();
-            } else if (timeout) {
-                sensor_error_ = "VL53L0X đo quá thời gian. Robot đã khóa chuyển động.";
-            } else if (bus_error) {
-                sensor_error_ = "Lỗi giao tiếp I²C với VL53L0X; robot đã khóa chuyển động.";
-            } else {
-                sensor_error_ = "Mẫu đo VL53L0X không hợp lệ; robot đã khóa chuyển động.";
-            }
-        }
-        UpdateReading(valid, range_mm);
+        UpdateReading(sample);
 
         // A bus failure can leave subsequent measurements timing out.
         // Optical range rejection alone must never restart the bus.
@@ -303,9 +324,12 @@ void Vl53l0xSafety::RunSensorTask() {
         }
         if (!protection_enabled)
             EnterStandby();
-        const int retry_ms = protection_enabled
-                                 ? (valid ? kSensorPeriodEnabledMs : kSensorFailureRetryMs)
-                                 : kSensorPeriodIdleMs;
+        int retry_ms = kSensorPeriodIdleMs;
+        if (protection_enabled) {
+            retry_ms = drive_.NeedsFastRanging() ? kSensorPeriodMovingMs : kSensorPeriodEnabledMs;
+            if (failure != VL53L0X_ERROR_NONE)
+                retry_ms = kSensorFailureRetryMs;
+        }
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(retry_ms));
     }
 
@@ -327,12 +351,40 @@ void Vl53l0xSafety::RunSensorTask() {
     vTaskDelete(nullptr);
 }
 
-void Vl53l0xSafety::UpdateReading(bool valid, int range_mm) {
+void Vl53l0xSafety::UpdateReading(const Reading& sample) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        last_read_us_ = esp_timer_get_time();
-        reading_valid_ = valid;
-        if (!valid) {
+        if (!extension_enabled_ || calibration_running_)
+            return;
+        const int range_mm = sample.mm;
+        const int64_t now = esp_timer_get_time();
+        if (config_.enabled && now - last_read_us_ >= kSensorFreshnessEnabledMs * 1000) {
+            history_count_ = history_index_ = 0;
+            edge_clear_samples_ = obstacle_clear_samples_ = 0;
+        }
+        last_sample_ = sample;
+        last_read_us_ = now;
+        reading_valid_ = sample.Valid();
+        if (!reading_valid_) {
+            range_mm_ = 0;
+            if (sample.error == VL53L0X_ERROR_TIME_OUT)
+                sensor_error_ = "VL53L0X đo quá thời gian.";
+            else if (sample.error == VL53L0X_ERROR_CONTROL_INTERFACE)
+                sensor_error_ = "Lỗi giao tiếp I²C với VL53L0X.";
+            else if (sample.error != VL53L0X_ERROR_NONE)
+                sensor_error_ = "Lỗi trình điều khiển VL53L0X.";
+            else if (sample.status == 1)
+                sensor_error_ = "Nhiễu quang học. Kiểm tra ánh sáng chiếu vào cảm biến.";
+            else if (sample.status == 2)
+                sensor_error_ = "Tín hiệu phản xạ yếu. Kiểm tra bề mặt và cửa sổ cảm biến.";
+            else if (sample.status == 3 || (sample.status == 0 && sample.mm == 0))
+                sensor_error_ = "Khoảng cách quá gần hoặc bằng 0. Thử nâng vị trí lắp cảm biến.";
+            else if (sample.status == 4)
+                sensor_error_ = "Lỗi pha đo. Kiểm tra vật che và phản xạ gần cảm biến.";
+            else if (sample.status == 5)
+                sensor_error_ = "VL53L0X báo lỗi phần cứng.";
+            else
+                sensor_error_ = "Mẫu đo ngoài dải hoặc chưa cập nhật.";
             obstacle_samples_ = 0;
             obstacle_ = false;
             obstacle_clear_samples_ = 0;
@@ -345,25 +397,39 @@ void Vl53l0xSafety::UpdateReading(bool valid, int range_mm) {
             range_history_ = {};
             history_count_ = history_index_ = 0;
         } else {
+            sensor_error_.clear();
             range_history_[history_index_] = range_mm;
             history_index_ = (history_index_ + 1) % range_history_.size();
             history_count_ = std::min(history_count_ + 1, range_history_.size());
             const int filtered = history_count_ == 3 ? Median3(range_history_) : range_mm;
             range_mm_ = filtered;
+            // After a gap never release the desk interlock on one clear sample.
+            if (config_.enabled && config_.mode == DistanceMountMode::Desk && history_count_ < 2) {
+                reading_valid_ = false;
+                sensor_error_ = "Đang xác nhận lại mặt bàn.";
+            }
 
-            bool obstacle_candidate = filtered <= config_.obstacle_threshold_mm;
+            const bool obstacle_candidate = config_.mode == DistanceMountMode::Forward &&
+                                            range_mm <= config_.obstacle_threshold_mm;
             bool edge_candidate = false;
             if (config_.mode == DistanceMountMode::Desk && config_.desk_baseline_mm > 0) {
                 const int object_delta = std::max<int32_t>(25, config_.edge_margin_mm / 3);
-                obstacle_candidate = filtered + object_delta < config_.desk_baseline_mm;
+                if (range_mm + object_delta < config_.desk_baseline_mm) {
+                    // A shifted mounting height is not evidence of an escape path.
+                    reading_valid_ = false;
+                    sensor_error_ =
+                        "Gần hơn nhiều so với mốc bàn. Kiểm tra vật che hoặc hiệu chuẩn lại khi "
+                        "robot đứng trên bánh.";
+                    history_count_ = history_index_ = 0;
+                }
                 // Invalid readings (including I2C failures) are unknown, not an edge.
                 // Use the current valid sample so filtering cannot delay a stop near a ledge.
                 edge_candidate = range_mm > config_.desk_baseline_mm + config_.edge_margin_mm;
             }
             if (obstacle_candidate) {
-                ++obstacle_samples_;
+                obstacle_samples_ = std::min(2, obstacle_samples_ + 1);
                 obstacle_clear_samples_ = 0;
-                obstacle_ = obstacle_ || obstacle_samples_ >= 2;
+                obstacle_ = obstacle_ || obstacle_samples_ >= 2 || range_mm < 20;
             } else {
                 obstacle_samples_ = 0;
                 obstacle_clear_samples_ = obstacle_ ? obstacle_clear_samples_ + 1 : 0;
@@ -375,6 +441,7 @@ void Vl53l0xSafety::UpdateReading(bool valid, int range_mm) {
             if (edge_candidate) {
                 // A false positive pauses motion; waiting for another sample can
                 // allow the chassis to pass the safe stopping point.
+                range_mm_ = range_mm;
                 table_edge_ = true;
                 edge_clear_samples_ = 0;
             } else {
@@ -396,6 +463,7 @@ void Vl53l0xSafety::PublishDriveSafety() {
         if (extension_enabled_) {
             safety.enabled = config_.enabled;
             safety.sensor_ready = sensor_ready_;
+            safety.sample_ms = static_cast<uint32_t>(last_read_us_ / 1000);
             safety.reading_valid = reading_valid_;
             const int64_t age_us = last_read_us_ == 0 ? std::numeric_limits<int64_t>::max()
                                                       : esp_timer_get_time() - last_read_us_;
@@ -406,8 +474,8 @@ void Vl53l0xSafety::PublishDriveSafety() {
             safety.obstacle = obstacle_;
             safety.table_edge = table_edge_;
             safety.desk_mode = config_.mode == DistanceMountMode::Desk;
-            safety.calibrated =
-                config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
+            safety.calibrated = config_.mode == DistanceMountMode::Forward ||
+                                (config_.desk_baseline_mm > 0 && calibration_state_ != "failed");
             safety.calibrating = calibration_running_;
             safety.range_mm = range_mm_;
             safety.explore_speed_mm_s = config_.explore_speed_mm_s;
@@ -431,8 +499,14 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     status.reading_valid = reading_valid_;
     status.obstacle = obstacle_;
     status.table_edge = table_edge_;
-    status.calibrated = config_.mode == DistanceMountMode::Forward || config_.desk_baseline_mm > 0;
+    status.calibrated = config_.mode == DistanceMountMode::Forward ||
+                        (config_.desk_baseline_mm > 0 && calibration_state_ != "failed");
     status.range_mm = range_mm_;
+    if (last_read_us_ != 0) {
+        status.raw_mm = last_sample_.mm;
+        status.range_status = last_sample_.status;
+        status.driver_error = last_sample_.error;
+    }
     status.age_ms =
         last_read_us_ == 0 ? -1 : static_cast<int>((esp_timer_get_time() - last_read_us_) / 1000);
     status.calibration_state = calibration_state_;
@@ -443,8 +517,12 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     }
     const bool stale =
         status.age_ms < 0 ||
-        status.age_ms > (config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs);
+        status.age_ms >= (config_.enabled ? kSensorFreshnessEnabledMs : kSensorFreshnessIdleMs);
     status.reading_valid = status.reading_valid && !stale;
+    if (!status.reading_valid) {
+        status.range_mm = 0;
+        status.obstacle = status.table_edge = false;
+    }
 
     if (!status.sensor_ready) {
         status.state = "sensor_unavailable";
@@ -452,6 +530,10 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
     } else if (calibration_running_) {
         status.state = "calibrating";
         status.message = "Đang đo mặt bàn; tạm khóa chuyển động.";
+    } else if (!stale && !status.reading_valid && last_sample_.Valid() &&
+               config_.mode == DistanceMountMode::Desk && status.calibrated) {
+        status.state = history_count_ == 0 ? "baseline_mismatch" : "confirming";
+        status.message = sensor_error_;
     } else if (!status.reading_valid && !sensor_error_.empty()) {
         status.state = "reading_unavailable";
         status.message = sensor_error_;
@@ -482,11 +564,13 @@ DistanceSensorStatus Vl53l0xSafety::GetStatus() const {
 bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
     if (!RobotSettings::ValidateDistanceSafety(config))
         return false;
+    std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
     DistanceSafetyConfig updated = config;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!extension_enabled_)
+        if (!extension_enabled_ || calibration_running_ || stopping_.load())
             return false;
+        updated.desk_baseline_mm = config_.desk_baseline_mm;
         if (updated.mode != config_.mode && updated.mode == DistanceMountMode::Desk)
             updated.desk_baseline_mm = 0;
     }
@@ -495,6 +579,7 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         config_ = updated;
+        sensor_error_.clear();
         obstacle_samples_ = 0;
         obstacle_clear_samples_ = edge_clear_samples_ = 0;
         obstacle_ = table_edge_ = false;
@@ -502,9 +587,11 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
         last_read_us_ = 0;
         range_history_ = {};
         history_count_ = history_index_ = 0;
-        calibration_state_ =
-            updated.mode == DistanceMountMode::Desk && updated.desk_baseline_mm == 0 ? "required"
-                                                                                     : "idle";
+        if (calibration_state_ != "failed" || updated.mode != DistanceMountMode::Desk)
+            calibration_state_ =
+                updated.mode == DistanceMountMode::Desk && updated.desk_baseline_mm == 0
+                    ? "required"
+                    : "idle";
     }
     PublishDriveSafety();
     if (task_ != nullptr && updated.enabled)
@@ -513,12 +600,19 @@ bool Vl53l0xSafety::Configure(const DistanceSafetyConfig& config) {
 }
 
 bool Vl53l0xSafety::CalibrateDeskSurface() {
+    std::lock_guard<std::mutex> lifecycle_lock(lifecycle_mutex_);
+    if (stopping_.load() || task_ == nullptr)
+        return false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!extension_enabled_ || !sensor_ready_ || config_.mode != DistanceMountMode::Desk ||
             calibration_running_)
             return false;
         calibration_running_ = true;
+        sensor_error_.clear();
+        history_count_ = history_index_ = 0;
+        obstacle_samples_ = obstacle_clear_samples_ = edge_clear_samples_ = 0;
+        obstacle_ = table_edge_ = false;
         calibration_state_ = "running";
         reading_valid_ = false;
         last_read_us_ = 0;
@@ -533,22 +627,35 @@ bool Vl53l0xSafety::CalibrateDeskSurface() {
 
 bool Vl53l0xSafety::Calibrate() {
     std::array<int, 7> samples{};
-    bool valid = true;
-    for (size_t index = 0; index < samples.size() && !stopping_.load(); ++index) {
-        if (!ReadRange(&samples[index])) {
-            valid = false;
+    // Allow transient optical rejection, but require seven consecutive
+    // usable returns. Never mix measurements across a communication error.
+    size_t count = 0;
+    for (int attempt = 0; attempt < 12 && count < samples.size(); ++attempt) {
+        if (stopping_.load())
+            return false;
+        const auto sample = ReadRange();
+        if (sample.error != VL53L0X_ERROR_NONE)
             break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(100));
+        if (sample.Valid())
+            samples[count++] = sample.mm;
+        else
+            count = 0;
+        if (count < samples.size())
+            vTaskDelay(pdMS_TO_TICKS(40));
     }
-
+    if (stopping_.load())
+        return false;
     std::sort(samples.begin(), samples.end());
     const int spread = samples.back() - samples.front();
-    if (!valid || spread > 40 || samples[3] < 20 || samples[3] > kMaxRangeMm) {
+    const int max_spread = std::clamp(samples[3] / 3, 12, 40);
+    if (count != samples.size() || spread > max_spread) {
+        ESP_LOGW(kTag, "Desk calibration rejected: valid streak=%u, spread=%d mm",
+                 static_cast<unsigned>(count), spread);
         {
             std::lock_guard<std::mutex> lock(mutex_);
             calibration_running_ = false;
             calibration_state_ = "failed";
+            reading_valid_ = false;
         }
         PublishDriveSafety();
         return false;
@@ -565,6 +672,7 @@ bool Vl53l0xSafety::Calibrate() {
             std::lock_guard<std::mutex> lock(mutex_);
             calibration_running_ = false;
             calibration_state_ = "failed";
+            reading_valid_ = false;
         }
         PublishDriveSafety();
         return false;

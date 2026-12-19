@@ -23,7 +23,9 @@ public:
     enum class LightCue { Off, Pause, Left, Right, Forward, Backward, DanceWarm, DanceCool };
     enum class SafetyBlockReason { None, SensorUnavailable, Hazard };
     using SafetyObserver = std::function<void(bool, SafetyBlockReason, int, bool)>;
+    static constexpr int kSafetyFreshnessMs = 250;
     struct SafetySnapshot {
+        uint32_t sample_ms = 0;
         bool enabled = false;
         bool sensor_ready = false;
         bool reading_valid = false;
@@ -55,6 +57,9 @@ public:
     SafetyBlockReason GetJoystickSafetyBlockReason(int x, int y) const;
     bool Step(int steps, int delay_ms = 0);
     bool StartRoutine(Routine routine);
+    bool NeedsFastRanging() const {
+        return running_.load() || emotion_active_.load() || IsRoutineRunning();
+    }
     bool IsRoutineRunning() const { return routine_running_.load(); }
     bool IsSafetyAlertActive() const { return safety_alert_active_.load(); }
     void CancelRoutineForManualControl();
@@ -84,6 +89,9 @@ private:
     std::atomic<bool> inhibited_{false};
     std::atomic<bool> safety_enabled_{false};
     std::atomic<bool> safety_sensor_ready_{false};
+    bool HasFreshReading() const;
+    int64_t NextStopCheckUs(int64_t remaining_us) const;
+    std::atomic<uint32_t> safety_sample_ms_{0};
     std::atomic<bool> safety_reading_valid_{false};
     std::atomic<bool> safety_obstacle_{false};
     std::atomic<bool> safety_table_edge_{false};
@@ -111,14 +119,14 @@ private:
     int right_power_ = 100;
     bool pwm_ready_ = false;
     bool InitPwmLocked();
-    bool running_ = false;
+    std::atomic<bool> running_{false};
     int active_left_ = 0;
     int active_right_ = 0;
     int64_t deadline_us_ = 0;
     esp_timer_handle_t emotion_timer_ = nullptr;
     bool emotion_enabled_ = false;
     bool speaking_ = false;
-    bool emotion_active_ = false;
+    std::atomic<bool> emotion_active_{false};
     bool emotion_preview_ = false;
     bool emotion_suppressed_ = false;
     int emotion_intensity_ = 60;

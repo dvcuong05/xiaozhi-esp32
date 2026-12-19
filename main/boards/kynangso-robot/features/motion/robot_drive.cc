@@ -309,8 +309,8 @@ RobotDrive::SafetyBlockReason RobotDrive::GetJoystickSafetyBlockReason(int x, in
 RobotDrive::SafetyBlockReason RobotDrive::GetMotionSafetyBlockReason(int left, int right) const {
     if (MotionAllowed(left, right))
         return SafetyBlockReason::None;
-    if (safety_calibrating_.load() || !safety_sensor_ready_.load() ||
-        !safety_reading_valid_.load() || (safety_desk_mode_.load() && !safety_calibrated_.load()))
+    if (safety_calibrating_.load() || !safety_sensor_ready_.load() || !HasFreshReading() ||
+        (safety_desk_mode_.load() && !safety_calibrated_.load()))
         return SafetyBlockReason::SensorUnavailable;
     return SafetyBlockReason::Hazard;
 }
@@ -368,9 +368,9 @@ bool RobotDrive::MoveWheels(int left, int right, int steps, int delay_ms, int po
     esp_timer_stop(stop_timer_);  // A new command replaces the previous timeout.
     // The old stepper API used steps * delay_ms; retain that duration contract.
     int64_t duration_us = duration_ms * 1000;
-    esp_err_t result = esp_timer_start_once(stop_timer_, duration_us);
+    deadline_us_ = esp_timer_get_time() + duration_us;
+    esp_err_t result = esp_timer_start_once(stop_timer_, NextStopCheckUs(duration_us));
     if (result == ESP_OK) {
-        deadline_us_ = esp_timer_get_time() + duration_us;
         SetOutputsLocked(left, right, power_override, right_power_override);
         active_left_ = left;
         active_right_ = right;
@@ -599,7 +599,7 @@ void RobotDrive::RunExploration() {
         if (!safety.enabled || safety.calibrating || !safety.sensor_ready ||
             (safety.desk_mode && !safety.calibrated))
             break;
-        if (safety.reading_valid || (safety.desk_mode && safety.table_edge)) {
+        if (safety.reading_valid) {
             initial_reading_ready = true;
             break;
         }
@@ -970,26 +970,54 @@ void RobotDrive::StopMotion() {
     xSemaphoreGive(mutex_);
 }
 
+bool RobotDrive::HasFreshReading() const {
+    if (!safety_reading_valid_.load())
+        return false;
+    const uint32_t sample_ms = safety_sample_ms_.load();
+    return !safety_enabled_.load() ||
+           static_cast<uint32_t>(esp_timer_get_time() / 1000) - sample_ms < kSafetyFreshnessMs;
+}
+
+// Check the sample deadline even when a blocking driver call stalls the sensor task.
+int64_t RobotDrive::NextStopCheckUs(int64_t remaining_us) const {
+    if (!safety_enabled_.load())
+        return remaining_us;
+    const uint32_t sample_ms = safety_sample_ms_.load();
+    const uint32_t age = static_cast<uint32_t>(esp_timer_get_time() / 1000) - sample_ms;
+    if (age >= kSafetyFreshnessMs)
+        return std::min<int64_t>(remaining_us, 50000);
+    return std::min<int64_t>(remaining_us, (kSafetyFreshnessMs - age) * 1000);
+}
+
 void RobotDrive::StopTimer(void* context) {
     auto* drive = static_cast<RobotDrive*>(context);
     xSemaphoreTake(drive->mutex_, portMAX_DELAY);
-    // A callback queued for an old command must not stop a newer move.
-    if (drive->running_ && esp_timer_get_time() >= drive->deadline_us_) {
-        drive->SetOutputsLocked(0, 0);
-        drive->active_left_ = drive->active_right_ = 0;
-        drive->running_ = false;
-        drive->deadline_us_ = 0;
+    // ESP-IDF reports the executing callback itself as active. A newer move
+    // may already have armed this timer, so reschedule from the current
+    // deadline while holding the motor lock.
+    if (drive->running_) {
+        esp_timer_stop(drive->stop_timer_);
+        const int64_t remaining = drive->deadline_us_ - esp_timer_get_time();
+        if (remaining <= 0 || !drive->MotionAllowed(drive->active_left_, drive->active_right_) ||
+            esp_timer_start_once(drive->stop_timer_, drive->NextStopCheckUs(remaining)) != ESP_OK) {
+            drive->SetOutputsLocked(0, 0);
+            drive->active_left_ = drive->active_right_ = 0;
+            drive->running_ = false;
+            drive->deadline_us_ = 0;
+        }
     }
     xSemaphoreGive(drive->mutex_);
 }
 
 bool RobotDrive::MotionAllowed(int left, int right) const {
-    if (!safety_enabled_.load() || (left == 0 && right == 0))
+    if (left == 0 && right == 0)
         return true;
     if (safety_calibrating_.load())
         return false;
+    if (!safety_enabled_.load())
+        return true;
     const bool desk_mode = safety_desk_mode_.load();
-    const bool sensor_unavailable = !safety_sensor_ready_.load() || !safety_reading_valid_.load();
+    const bool sensor_unavailable = !safety_sensor_ready_.load() || !HasFreshReading();
     // A downward sensor cannot certify a reverse or turning path while its
     // measurement is missing. In desk mode, fail closed for every direction.
     if (desk_mode && (sensor_unavailable || !safety_calibrated_.load()))
@@ -1011,7 +1039,10 @@ bool RobotDrive::MotionAllowed(int left, int right) const {
 }
 
 void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
+    if (mutex_ != nullptr)
+        xSemaphoreTake(mutex_, portMAX_DELAY);
     safety_enabled_.store(status.enabled);
+    safety_sample_ms_.store(status.sample_ms);
     safety_sensor_ready_.store(status.sensor_ready);
     safety_reading_valid_.store(status.reading_valid);
     safety_obstacle_.store(status.obstacle);
@@ -1029,7 +1060,6 @@ void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
 
     bool stopped_by_safety = false;
     if (mutex_ != nullptr) {
-        xSemaphoreTake(mutex_, portMAX_DELAY);
         if ((running_ || emotion_active_) && !MotionAllowed(active_left_, active_right_)) {
             stopped_by_safety = true;
             if (stop_timer_ != nullptr)
@@ -1055,9 +1085,9 @@ void RobotDrive::SetDistanceSafety(const SafetySnapshot& status) {
     }
 
     const bool safe =
-        !status.enabled || (status.sensor_ready && status.reading_valid && !status.calibrating &&
-                            (!status.desk_mode || (status.calibrated && !status.table_edge)) &&
-                            (status.desk_mode || !status.obstacle));
+        !status.enabled ||
+        (status.sensor_ready && status.reading_valid && !status.calibrating &&
+         (!status.desk_mode || (status.calibrated && !status.table_edge)) && !status.obstacle);
     if (safe)
         ClearSafetyBlock();
 }
@@ -1066,7 +1096,7 @@ RobotDrive::SafetySnapshot RobotDrive::GetDistanceSafety() const {
     SafetySnapshot status;
     status.enabled = safety_enabled_.load();
     status.sensor_ready = safety_sensor_ready_.load();
-    status.reading_valid = safety_reading_valid_.load();
+    status.reading_valid = HasFreshReading();
     status.obstacle = safety_obstacle_.load();
     status.table_edge = safety_table_edge_.load();
     status.desk_mode = safety_desk_mode_.load();
@@ -1202,7 +1232,11 @@ void RobotDrive::EmotionTimer(void* context) {
         {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}},  // confident
     };
     const int64_t now = esp_timer_get_time();
-    if (drive->emotion_active_ && now >= drive->emotion_deadline_) {
+    if (drive->emotion_active_ &&
+        !drive->MotionAllowed(drive->active_left_, drive->active_right_)) {
+        drive->CancelEmotionLocked();
+        blocked_by_safety = true;
+    } else if (drive->emotion_active_ && now >= drive->emotion_deadline_) {
         if (drive->emotion_phase_ >= 8) {
             drive->CancelEmotionLocked();
         } else {

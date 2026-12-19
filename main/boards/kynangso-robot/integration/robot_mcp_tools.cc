@@ -495,6 +495,11 @@ static ToolResult GetRobotStatus(kynangso::RobotController& controller, const Pr
         cJSON_AddNumberToObject(distance_status, "edge_margin_mm", distance.config.edge_margin_mm);
         cJSON_AddNumberToObject(distance_status, "range_mm", distance.range_mm);
         cJSON_AddNumberToObject(distance_status, "age_ms", distance.age_ms);
+        cJSON_AddNumberToObject(distance_status, "raw_mm", distance.raw_mm);
+        cJSON_AddNumberToObject(distance_status, "range_status", distance.range_status);
+        cJSON_AddNumberToObject(distance_status, "driver_error", distance.driver_error);
+        cJSON_AddNumberToObject(distance_status, "desk_baseline_mm",
+                                distance.config.desk_baseline_mm);
         cJSON_AddStringToObject(distance_status, "state", distance.state.c_str());
         cJSON_AddStringToObject(distance_status, "message", distance.message.c_str());
         cJSON_AddItemToObject(status, "distance_sensor", distance_status);

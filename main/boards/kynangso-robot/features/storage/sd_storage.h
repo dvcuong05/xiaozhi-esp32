@@ -96,6 +96,7 @@ public:
     SdStorage();
     ~SdStorage();
     void Start(bool diagnostics_enabled = false);
+    void SetMountedCallback(std::function<void()> callback);
     void SetDiagnosticsEnabled(bool enabled);
     void RecordDiagnostic(DiagnosticEvent event, int32_t code = 0);
     uint32_t DiagnosticDroppedCount() const { return diagnostic_dropped_.load(); }
@@ -136,8 +137,10 @@ public:
 
 private:
     mutable std::mutex status_mutex_;
+    mutable std::mutex mounted_callback_mutex_;
     std::mutex io_mutex_;
     Status status_;
+    std::function<void()> mounted_callback_;
     TaskHandle_t worker_ = nullptr;
     SemaphoreHandle_t stopped_ = nullptr;
     void* card_ = nullptr;

@@ -14,6 +14,7 @@
 #include "features/sensors/vl53l0x_safety.h"
 #include "features/time/lunar_calendar_event.h"
 #include "features/time/robot_time_service.h"
+#include "features/wait_screen/wait_screen_pack.h"
 #include "integration/web_chat_bridge.h"
 #include "sdkconfig.h"
 
@@ -62,6 +63,8 @@ public:
     bool AdvanceInfoShuttle();
     bool RefreshInfoShuttleWeather();
     bool SetInfoShuttleWeather(std::string summary, int icon_kind = -1);
+    cJSON* WaitScreenPacksSnapshot();
+    std::string SelectWaitScreenPack(const std::string& id);
     void ShowLunarCalendarResult(int solar_day, int solar_month, int solar_year,
                                  const VietnameseLunarDate& lunar, LunarCalendarEvents events = {},
                                  size_t event_count = 0, bool events_loaded = false);
@@ -176,12 +179,16 @@ private:
     std::shared_ptr<RobotTimeService> time_service_;
     std::shared_ptr<std::atomic<bool>> face_theme_alive_ =
         std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<bool>> wait_screen_alive_ =
+        std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> exploration_ui_alive_ =
         std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> safety_ui_alive_ = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<uint32_t>> exploration_ui_generation_ =
         std::make_shared<std::atomic<uint32_t>>(0);
     std::unique_ptr<FaceThemeService> face_themes_;
+    mutable std::mutex wait_screen_mutex_;
+    std::shared_ptr<const WaitScreenPack> wait_screen_pack_;
     BluetoothService bluetooth_;
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
     struct BluetoothUiLifetime {

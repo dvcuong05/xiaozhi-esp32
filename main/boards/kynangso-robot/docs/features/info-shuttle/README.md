@@ -1,29 +1,44 @@
-# Màn hình chính động (Dynamic Main Screen)
+# Màn hình chờ động
 
 Ngày 17/11/2026: người dùng đã thử và xác nhận hài lòng với tính năng thời tiết trên robot thật,
 sau các cập nhật lấy dữ liệu địa điểm, bố cục và glyph tiếng Việt.
 
-Khi robot rảnh, Màn hình chính động luân phiên ba nội dung trên TFT: khuôn mặt robot giữ nguyên
+Khi robot rảnh, Màn hình chờ động luân phiên ba nội dung trên TFT: khuôn mặt robot giữ nguyên
 giao diện gốc, thẻ lịch tiếp theo có giờ và tiêu đề nổi bật, cùng thẻ thời tiết có biểu tượng và
 khu vực nhiệt độ/điều kiện. Lịch và thời tiết có màu nhấn, nền riêng; thẻ khuôn mặt không chèn
 header, footer hay thành phần trang trí.
 
 ## Cấu hình
 
-Thẻ Màn hình chính động trên trang webserver cho phép bật/tắt, chọn thẻ, chọn thứ tự ngẫu nhiên
+Thẻ Màn hình chờ động trên trang webserver cho phép bật/tắt, chọn thẻ, chọn thứ tự ngẫu nhiên
 hoặc tuần tự và đặt chu kỳ 5-120 giây. Webserver cho phép đặt địa điểm thời tiết và chọn riêng một trong bốn tông màu cho thẻ lịch và thẻ thời tiết; trang khuôn mặt luôn giữ nguyên giao diện gốc. Cấu hình đọc/ghi
 qua GET/POST `/api/info_shuttle`. NVS đọc được record phiên bản 1/2 cũ và lưu phiên bản 3; địa điểm
 được lưu riêng trong namespace `info_shuttle` để không làm mất thiết lập hiện có.
 
+## 🎨 Theme TFT từ MyRobot Studio
+
+Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thiet-ke-man-hinh-cho) thiết kế riêng bố cục của thẻ **Thời tiết**. Người dùng chọn phong cách nền hoặc ảnh riêng, kéo thả các trường, bật/tắt lớp, đổi màu/cỡ chữ và thêm chữ/icon tĩnh. Bản xem trước dùng dữ liệu mẫu, còn robot thay đồng hồ, ngày, địa điểm, nhiệt độ và điều kiện bằng dữ liệu thiết bị.
+
+### Cài và chọn nhiều theme
+
+1. Xuất file `.packl` từ Studio.
+2. Mở trang **Thẻ nhớ** trên webserver robot và tải một hoặc nhiều pack vào `/robot/wait-screens/`.
+3. Trong **Dashboard → Màn hình chờ động**, bấm **Tải lại kho pack**, chọn thiết kế rồi bấm **Dùng pack đã chọn**.
+4. Chọn **Mặc định firmware** để trở lại giao diện thời tiết mặc định.
+
+Robot nhớ pack đang chọn trong NVS. File phải còn trên microSD để dùng sau khi khởi động lại. Pack có ZIP STORE, CRC, giới hạn 1 MiB và ảnh nền 240 × 240 RGB565 để vẽ trực tiếp. Schema JSON có cấu trúc theme thời tiết DND; ảnh RGB565 là phần mở rộng riêng cho runtime KyNangSo. Firmware ánh xạ cỡ chữ về font đã biên dịch và không giải mã PNG trên robot.
+
+Studio không tải thiết kế lên backend và không kết nối trực tiếp tới robot. Người dùng tải file về máy rồi chuyển lên microSD qua webserver nội bộ. Pack chỉ thay thẻ Thời tiết; cơ chế luân phiên khuôn mặt/lịch/thời tiết và các quyền ưu tiên TFT hiện có không đổi. Độ ẩm, gió, âm lịch và xác suất mưa chưa được vẽ live vì luồng thời tiết chưa cung cấp các trường đó.
+
 Luồng hội thoại, radio, nhạc, live TV, đồng hồ/đếm giờ, ảnh, Bluetooth, QR, boot console, xem
 trước khuôn mặt, phụ đề và thông báo có quyền ưu tiên TFT. Khi một trạng thái như vậy bắt đầu,
-Màn hình chính động ẩn ngay và timer luân phiên tạm dừng. Tính năng chỉ tiếp tục sau khi trạng
+Màn hình chờ động ẩn ngay và timer luân phiên tạm dừng. Tính năng chỉ tiếp tục sau khi trạng
 thái chiếm màn hình kết thúc hoặc bị hủy; khi ẩn phụ đề, tính năng cũng dừng.
 
 ## Điều khiển qua hội thoại giọng nói
 
 Robot đăng ký các MCP device tools self.robot.dynamic_main_screen.*, để người dùng điều khiển
-Màn hình chính động (Dynamic Main Screen) qua giọng nói trong chat:
+Màn hình chờ động qua giọng nói trong chat:
 
 - `self.robot.dynamic_main_screen.status`: đọc cấu hình hiện tại.
 - `self.robot.dynamic_main_screen.set_enabled`: bật/tắt, giữ nguyên danh sách thẻ và chu kỳ.
@@ -33,7 +48,7 @@ Màn hình chính động (Dynamic Main Screen) qua giọng nói trong chat:
 - `self.robot.dynamic_main_screen.next`: chuyển sang thẻ kế tiếp ngay khi TFT rảnh. Nội dung TFT
   có quyền ưu tiên vẫn được giữ nguyên.
 - `self.robot.dynamic_main_screen.refresh_weather`: xếp yêu cầu làm mới thẻ thời tiết trong worker
-  nền. Chỉ gọi khi Màn hình chính động và thẻ thời tiết đang bật; robot cần kết nối Device Bridge.
+  nền. Chỉ gọi khi Màn hình chờ động và thẻ thời tiết đang bật; robot cần kết nối Device Bridge.
   Lệnh không chặn audio/UI. Backend cache dữ liệu theo địa điểm 15 phút, vì vậy yêu cầu làm mới
   có thể nhận lại bản tin đang cache thay vì gọi provider liên tục.
 
@@ -68,7 +83,7 @@ Robot gửi `weather.current` kèm địa điểm NVS qua WSS đã xác thực. 
 chính RPC của robot đó, không dùng địa điểm mặc định chung cho fleet. Thay địa điểm sẽ bỏ
 kết quả đang tải của địa điểm cũ. Dữ liệu Open-Meteo được cache theo tên địa điểm 15 phút,
 tối đa 256 địa điểm. Robot làm mới mỗi 15–16 phút với jitter; lỗi thử lại sau 2–2,5 phút.
-Tắt màn hình chính động hoặc thẻ thời tiết sẽ dừng các lần lấy mới. Worker riêng dùng chung
+Tắt màn hình chờ động hoặc thẻ thời tiết sẽ dừng các lần lấy mới. Worker riêng dùng chung
 WSS, không chặn vòng lặp TFT hoặc âm thanh. Dữ liệu cuối được giữ khi lỗi kết nối.
 
 Backend bỏ các tiền tố như "Tỉnh", "Thủ đô", "Thành phố", "Phường" trước khi tra cứu và chỉ tìm tại Việt Nam. Nếu không tìm được phường/xã, server thử thành phố sau dấu phẩy và ghi rõ "theo thành phố". Khi có nhiều kết quả trùng tên, backend ưu tiên thủ đô `PPLC`; ví dụ "Thủ đô Hà Nội" chọn Hà Nội. Open-Meteo không phân giải ổn định tên tỉnh Đồng Tháp, nên truy vấn cấp tỉnh này dùng trung tâm hành chính hiện tại là Mỹ Tho và ghi chú khu vực được ước tính. Các địa danh vẫn mơ hồ sẽ yêu cầu bổ sung tỉnh/thành thay vì chọn ngẫu nhiên.

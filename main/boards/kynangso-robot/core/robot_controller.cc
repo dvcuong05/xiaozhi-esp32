@@ -8,6 +8,7 @@
 #include "features/storage/sd_storage.h"
 #include "settings.h"
 
+#include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_random.h>
 #include <cJSON.h>
@@ -64,8 +65,8 @@ constexpr WakeWordProfile kWakeWordProfiles[] = {
 std::string NormalizeWakeWordName(std::string value) {
     value.erase(std::remove_if(value.begin(), value.end(),
                                [](unsigned char ch) {
-                    return std::isspace(ch) || ch == ',' || ch == '-' || ch == '_';
-                }),
+                                   return std::isspace(ch) || ch == ',' || ch == '-' || ch == '_';
+                               }),
                 value.end());
     std::transform(value.begin(), value.end(), value.begin(),
                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
@@ -118,47 +119,66 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             });
         });
     face_themes_->Start();
-    drive_.SetExplorationObserver(
-        [alive = exploration_ui_alive_, generation = exploration_ui_generation_,
-         view = &display_](ExplorationCue cue, int range_mm) {
-            const uint32_t request_generation = generation->load();
-            Application::GetInstance().Schedule(
-                [alive, generation, view, request_generation, cue, range_mm]() {
-                    if (alive->load() && generation->load() == request_generation)
-                        view->SetExplorationCue(cue, range_mm);
-                });
+    storage_.SetMountedCallback([alive = wait_screen_alive_, controller = this]() {
+        if (!alive->load())
+            return;
+        const auto id = controller->settings_.LoadWaitScreenPackId();
+        if (id.empty())
+            return;
+        Application::GetInstance().Schedule([alive, controller, id]() {
+            if (!alive->load())
+                return;
+            {
+                std::lock_guard<std::mutex> lock(controller->wait_screen_mutex_);
+                if (controller->wait_screen_pack_ && controller->wait_screen_pack_->id == id)
+                    return;
+            }
+            const auto error = controller->SelectWaitScreenPack(id);
+            if (!error.empty())
+                ESP_LOGW(kTag, "Saved wait-screen pack '%s' is unavailable: %s", id.c_str(),
+                         error.c_str());
         });
+    });
+    drive_.SetExplorationObserver([alive = exploration_ui_alive_,
+                                   generation = exploration_ui_generation_,
+                                   view = &display_](ExplorationCue cue, int range_mm) {
+        const uint32_t request_generation = generation->load();
+        Application::GetInstance().Schedule(
+            [alive, generation, view, request_generation, cue, range_mm]() {
+                if (alive->load() && generation->load() == request_generation)
+                    view->SetExplorationCue(cue, range_mm);
+            });
+    });
     drive_.SetSafetyObserver(
         [alive = safety_ui_alive_, oled = &secondary_, lights = &edison_](
             bool active, RobotDrive::SafetyBlockReason reason, int range_mm, bool table_edge) {
-            Application::GetInstance().Schedule(
-                [alive, oled, lights, active, reason, range_mm, table_edge]() {
-                    if (!alive->load())
-                        return;
-                    if (!active) {
-                        oled->ClearSafetyAlert();
-                        return;
-                    }
+            Application::GetInstance().Schedule([alive, oled, lights, active, reason, range_mm,
+                                                 table_edge]() {
+                if (!alive->load())
+                    return;
+                if (!active) {
+                    oled->ClearSafetyAlert();
+                    return;
+                }
 
-                    const char* message = "CÓ VẬT CẢN PHÍA TRƯỚC";
-                    const char* detail_prefix = "Đã chặn di chuyển";
-                    if (reason == RobotDrive::SafetyBlockReason::SensorUnavailable) {
-                        message = "LỖI CẢM BIẾN";
-                        detail_prefix = "Kiểm tra VL53L0X";
-                    } else if (table_edge) {
-                        message = "MÉP BÀN PHÍA TRƯỚC";
-                        detail_prefix = "Lùi thẳng để an toàn";
-                    }
-                    char detail[48] = {};
-                    if (reason == RobotDrive::SafetyBlockReason::Hazard && range_mm > 0) {
-                        std::snprintf(detail, sizeof(detail), "%s · %d mm", detail_prefix,
-                                      range_mm);
-                    } else {
-                        std::snprintf(detail, sizeof(detail), "%s", detail_prefix);
-                    }
-                    oled->ShowSafetyAlert(message, detail);
-                    lights->PlaySafetyWarning();
-                });
+                const char* message = "CÓ VẬT CẢN PHÍA TRƯỚC";
+                const char* detail_prefix = "Đã chặn di chuyển";
+                if (reason == RobotDrive::SafetyBlockReason::SensorUnavailable) {
+                    message = "LỖI CẢM BIẾN";
+                    detail_prefix = "Kiểm tra VL53L0X";
+                } else if (table_edge) {
+                    message = "MÉP BÀN PHÍA TRƯỚC";
+                    detail_prefix = "Lùi thẳng để an toàn";
+                }
+                char detail[48] = {};
+                if (reason == RobotDrive::SafetyBlockReason::Hazard && range_mm > 0) {
+                    std::snprintf(detail, sizeof(detail), "%s · %d mm", detail_prefix, range_mm);
+                } else {
+                    std::snprintf(detail, sizeof(detail), "%s", detail_prefix);
+                }
+                oled->ShowSafetyAlert(message, detail);
+                lights->PlaySafetyWarning();
+            });
         });
     time_service_ = std::make_shared<RobotTimeService>(
         [this](const TimeView& view, TimeRingtone ringtone) {
@@ -522,8 +542,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             drive_.PlayEmotion(preset);
             if (preset != 0 || name == "happy" || name == "love") {
                 edison_.Play(preset == 4 || preset == 5 || preset == 6 ? RobotEdison::Effect::Cool
-                                 : preset == 2 ? RobotEdison::Effect::Warm
-                                               : RobotEdison::Effect::Celebrate);
+                             : preset == 2 ? RobotEdison::Effect::Warm
+                                           : RobotEdison::Effect::Celebrate);
             }
         });
     display_.SetFaceGifRequestCallback([this](const char* expression) {
@@ -545,6 +565,8 @@ RobotController::~RobotController() {
     drive_.Stop();
     display_.StopExploration();
     face_theme_alive_->store(false);
+    wait_screen_alive_->store(false);
+    storage_.SetMountedCallback({});
     display_.SetFaceGifRequestCallback({});
     face_themes_.reset();
     weather_stop_.store(true);
@@ -630,7 +652,7 @@ std::string RobotController::ArrivalPlan(const cJSON* command) {
     view.clock_ready = true;
     const auto* items = cJSON_GetObjectItemCaseSensitive(parsed.get(), "milestones");
     const cJSON* item = nullptr;
-    cJSON_ArrayForEach(item, items) {
+    cJSON_ArrayForEach (item, items) {
         const char* local = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "local"));
         const char* label = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(item, "label"));
         if (!local || std::strlen(local) < 16 || !label)
@@ -661,7 +683,7 @@ std::string RobotController::FocusNote(const cJSON* command, bool show_on_tft) {
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(parsed.get(), "active"))) {
         for (const auto& field :
              {std::pair{"next_step", "Bước tiếp theo"}, std::pair{"progress", "Đã làm đến đâu"},
-                                  std::pair{"title", "Tên việc"}}) {
+              std::pair{"title", "Tên việc"}}) {
             const char* value =
                 cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(parsed.get(), field.first));
             if (value && value[0])
@@ -705,7 +727,7 @@ cJSON* RobotController::DailyBriefing() {
         }
     }
     cJSON_AddBoolToObject(response, "display_queued",
-                         display_.StartDailyBriefing(std::move(schedules)));
+                          display_.StartDailyBriefing(std::move(schedules)));
     return response;
 }
 
@@ -739,6 +761,167 @@ bool RobotController::SetInfoShuttleWeather(std::string summary, int icon_kind) 
     return true;
 }
 
+cJSON* RobotController::WaitScreenPacksSnapshot() {
+    const auto storage_status = storage_.GetStatus();
+    cJSON* response = cJSON_CreateObject();
+    if (!response)
+        return nullptr;
+    cJSON_AddStringToObject(response, "storage_state", storage_status.state.c_str());
+    cJSON_AddBoolToObject(response, "available", storage_status.state == "mounted");
+    bool truncated = false;
+    {
+        std::lock_guard<std::mutex> lock(wait_screen_mutex_);
+        cJSON_AddStringToObject(response, "active_id",
+                                wait_screen_pack_ ? wait_screen_pack_->id.c_str() : "");
+        cJSON_AddStringToObject(response, "active_name",
+                                wait_screen_pack_ ? wait_screen_pack_->name.c_str() : "");
+    }
+    cJSON* packs = cJSON_AddArrayToObject(response, "packs");
+    std::string message;
+    if (storage_status.state != "mounted") {
+        message = storage_status.message;
+    } else if (packs != nullptr) {
+        constexpr size_t kMaxListedEntries = 240;
+        size_t offset = 0;
+        while (offset < kMaxListedEntries) {
+            SdStorage::Listing listing;
+            const auto listed = storage_.List("/robot/wait-screens", offset, listing);
+            if (!listed) {
+                message = listed.code == SdStorage::Code::NotFound
+                              ? "Chưa có thư mục /robot/wait-screens trên thẻ nhớ."
+                              : listed.message;
+                break;
+            }
+            for (const auto& file : listing.entries) {
+                if (file.directory || file.name.size() < 7 ||
+                    file.name.substr(file.name.size() - 6) != ".packl" || file.size == 0 ||
+                    file.size > kWaitScreenPackMaxBytes)
+                    continue;
+                const std::string id = file.name.substr(0, file.name.size() - 6);
+                bool valid_id = !id.empty() && id.size() <= 32;
+                for (const unsigned char c : id)
+                    valid_id = valid_id && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                                            c == '-' || c == '_');
+                if (!valid_id)
+                    continue;
+                cJSON* item = cJSON_CreateObject();
+                if (!item)
+                    continue;
+                cJSON_AddStringToObject(item, "id", id.c_str());
+                cJSON_AddStringToObject(item, "name", id.c_str());
+                cJSON_AddNumberToObject(item, "size", static_cast<double>(file.size));
+                cJSON_AddItemToArray(packs, item);
+            }
+            if (!listing.more)
+                break;
+            if (listing.next_offset <= offset || listing.next_offset >= kMaxListedEntries) {
+                truncated = true;
+                break;
+            }
+            offset = listing.next_offset;
+        }
+    }
+    cJSON_AddBoolToObject(response, "truncated", truncated);
+    if (message.empty())
+        message = "Đã đọc kho pack trên microSD.";
+    cJSON_AddStringToObject(response, "message", message.c_str());
+    return response;
+}
+
+std::string RobotController::SelectWaitScreenPack(const std::string& id) {
+    if (id.empty()) {
+        if (settings_.SaveWaitScreenPackId("") != ESP_OK)
+            return "Không lưu được lựa chọn trong bộ nhớ robot.";
+        {
+            std::lock_guard<std::mutex> lock(wait_screen_mutex_);
+            wait_screen_pack_.reset();
+        }
+        auto alive = wait_screen_alive_;
+        auto* view = &display_;
+        Application::GetInstance().Schedule([alive, view]() {
+            if (alive->load())
+                view->SetWaitScreenPack(nullptr);
+        });
+        return {};
+    }
+    if (id.size() > 32)
+        return "Mã pack không hợp lệ.";
+    for (const unsigned char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+            return "Mã pack không hợp lệ.";
+    if (storage_.GetStatus().state != "mounted")
+        return "Hãy gắn microSD và mở thư mục /robot/wait-screens trước.";
+
+    const std::string filename = id + ".packl";
+    SdStorage::Entry found;
+    bool pack_found = false;
+    size_t offset = 0;
+    for (; offset < 240;) {
+        SdStorage::Listing listing;
+        const auto listed = storage_.List("/robot/wait-screens", offset, listing);
+        if (!listed)
+            return listed.code == SdStorage::Code::NotFound
+                       ? "Chưa có thư mục /robot/wait-screens trên thẻ nhớ."
+                       : listed.message;
+        const auto match = std::find_if(
+            listing.entries.begin(), listing.entries.end(),
+            [&](const SdStorage::Entry& file) { return !file.directory && file.name == filename; });
+        if (match != listing.entries.end()) {
+            found = *match;
+            pack_found = true;
+            break;
+        }
+        if (!listing.more || listing.next_offset <= offset)
+            break;
+        offset = listing.next_offset;
+    }
+    if (!pack_found)
+        return "Không tìm thấy pack .packl trong /robot/wait-screens.";
+    if (found.size == 0 || found.size > kWaitScreenPackMaxBytes)
+        return "Pack phải có dung lượng từ 1 byte đến 1 MiB.";
+
+    auto* memory = static_cast<uint8_t*>(
+        heap_caps_malloc(static_cast<size_t>(found.size), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!memory)
+        memory = static_cast<uint8_t*>(
+            heap_caps_malloc(static_cast<size_t>(found.size), MALLOC_CAP_8BIT));
+    if (!memory)
+        return "Không đủ bộ nhớ để đọc pack.";
+    size_t used = 0;
+    const auto downloaded =
+        storage_.Download("/robot/wait-screens/" + filename, [&](const char* data, size_t size) {
+            if (size > found.size - used)
+                return false;
+            std::memcpy(memory + used, data, size);
+            used += size;
+            return true;
+        });
+    if (!downloaded || used != found.size) {
+        heap_caps_free(memory);
+        return downloaded ? "Không đọc đủ dữ liệu của pack từ thẻ nhớ." : downloaded.message;
+    }
+    std::shared_ptr<const uint8_t> archive(
+        memory, [](const uint8_t* pointer) { heap_caps_free(const_cast<uint8_t*>(pointer)); });
+    WaitScreenPack parsed;
+    std::string error;
+    if (!ParseWaitScreenPack(std::move(archive), used, id, parsed, error))
+        return error;
+    if (settings_.SaveWaitScreenPackId(id) != ESP_OK)
+        return "Pack hợp lệ nhưng không lưu được lựa chọn vào bộ nhớ robot.";
+    auto active = std::make_shared<WaitScreenPack>(std::move(parsed));
+    {
+        std::lock_guard<std::mutex> lock(wait_screen_mutex_);
+        wait_screen_pack_ = active;
+    }
+    auto alive = wait_screen_alive_;
+    auto* view = &display_;
+    Application::GetInstance().Schedule([alive, view, active]() {
+        if (alive->load())
+            view->SetWaitScreenPack(active);
+    });
+    return {};
+}
+
 void RobotController::ShowLunarCalendarResult(int solar_day, int solar_month, int solar_year,
                                               const VietnameseLunarDate& lunar,
                                               LunarCalendarEvents events, size_t event_count,
@@ -747,7 +930,7 @@ void RobotController::ShowLunarCalendarResult(int solar_day, int solar_month, in
         [this, solar_day, solar_month, solar_year, lunar, events, event_count, events_loaded]() {
             display_.ShowLunarCalendarResult(solar_day, solar_month, solar_year, lunar, events,
                                              event_count, events_loaded);
-    });
+        });
 }
 
 void RobotController::ShowCulturalReading(CulturalReading reading) {
@@ -805,8 +988,8 @@ bool RobotController::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
     }
 
     Application::GetInstance().Schedule([this, bulletin = std::move(bulletin)]() mutable {
-            display_.ShowMarketBulletin(std::move(bulletin));
-        });
+        display_.ShowMarketBulletin(std::move(bulletin));
+    });
     return true;
 }
 
@@ -1060,11 +1243,11 @@ void RobotController::ShowDistanceSensorStatusOnOled() {
         std::snprintf(detail, sizeof(detail), "I2C GPIO42 / GPIO41");
     }
 
-    Application::GetInstance().Schedule(
-        [this, title = std::string(title), value = std::string(value), state = std::string(state),
-         detail = std::string(detail)]() {
-            secondary_.ShowInfo(title.c_str(), value.c_str(), state.c_str(), detail.c_str(), 15000);
-        });
+    Application::GetInstance().Schedule([this, title = std::string(title),
+                                         value = std::string(value), state = std::string(state),
+                                         detail = std::string(detail)]() {
+        secondary_.ShowInfo(title.c_str(), value.c_str(), state.c_str(), detail.c_str(), 15000);
+    });
 }
 
 bool RobotController::ConfigureDistanceSafety(const DistanceSafetyConfig& config) {
@@ -1219,7 +1402,8 @@ bool RobotController::StartExploration(std::string* unavailable_reason) {
         display_.StopExploration();
         if (unavailable_reason != nullptr)
             *unavailable_reason =
-                "Cảm biến chưa xác nhận vùng an toàn hoặc robot vừa bận; hãy kiểm tra trạng thái rồi thử lại.";
+                "Cảm biến chưa xác nhận vùng an toàn hoặc robot vừa bận; hãy kiểm tra trạng thái "
+                "rồi thử lại.";
         return false;
     }
     edison_.SetTurnSignal(0, 0);
@@ -1295,8 +1479,8 @@ bool RobotController::ShowOledText(std::string text, int duration_ms, int speed)
         !OledDisplayController::IsValidSpeed(speed) || !secondary_.IsAvailable())
         return false;
     Application::GetInstance().Schedule([this, text = std::move(text), duration_ms, speed]() {
-            secondary_.ShowText(text, duration_ms, speed);
-        });
+        secondary_.ShowText(text, duration_ms, speed);
+    });
     return true;
 }
 

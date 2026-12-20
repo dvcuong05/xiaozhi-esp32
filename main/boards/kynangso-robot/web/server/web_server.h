@@ -71,6 +71,7 @@ private:
     static esp_err_t ApiFaceThemesHandler(httpd_req_t* req);
     static esp_err_t ApiFaceThemeNormalizerHandler(httpd_req_t* req);
     static esp_err_t ApiInfoShuttleHandler(httpd_req_t* req);
+    static esp_err_t ApiWaitScreenPacksHandler(httpd_req_t* req);
     static esp_err_t ApiFacePreviewHandler(httpd_req_t* req);
     static esp_err_t ApiEmotionPreviewHandler(httpd_req_t* req);
     static esp_err_t ApiBootConfigHandler(httpd_req_t* req);

@@ -603,6 +603,8 @@ bool WebServer::Start(int port) {
         {"/api/face_config", HTTP_POST, ApiFaceConfigHandler, this},
         {"/api/info_shuttle", HTTP_GET, ApiInfoShuttleHandler, this},
         {"/api/info_shuttle", HTTP_POST, ApiInfoShuttleHandler, this},
+        {"/api/wait_screen_packs", HTTP_GET, ApiWaitScreenPacksHandler, this},
+        {"/api/wait_screen_packs", HTTP_POST, ApiWaitScreenPacksHandler, this},
         {"/api/face/preview", HTTP_POST, ApiFacePreviewHandler, this},
         {"/api/emotion/preview", HTTP_POST, ApiEmotionPreviewHandler, this},
         {"/api/boot_config", HTTP_GET, ApiBootConfigHandler, this},
@@ -2269,12 +2271,12 @@ esp_err_t WebServer::ApiInfoShuttleHandler(httpd_req_t* req) {
         if (!valid || !kynangso::RobotSettings::ValidateInfoShuttle(config)) {
             httpd_resp_send_err(
                 req, HTTPD_400_BAD_REQUEST,
-                "Cấu hình màn hình chính động không hợp lệ (5-120 giây; cần chọn ít nhất một thẻ)");
+                "Cấu hình màn hình chờ động không hợp lệ (5-120 giây; cần chọn ít nhất một thẻ)");
             return ESP_FAIL;
         }
         if (!controller.ConfigureInfoShuttle(config)) {
             httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
-                                "Không lưu được cấu hình màn hình chính động");
+                                "Không lưu được cấu hình màn hình chờ động");
             return ESP_FAIL;
         }
     }
@@ -2293,6 +2295,34 @@ esp_err_t WebServer::ApiInfoShuttleHandler(httpd_req_t* req) {
     }
     return SendJson(req, response);
 }
+
+esp_err_t WebServer::ApiWaitScreenPacksHandler(httpd_req_t* req) {
+    auto& controller = GetServer(req)->controller_;
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    if (req->method == HTTP_POST) {
+        cJSON* root = ParseBody(req);
+        if (root == nullptr)
+            return ESP_FAIL;
+        const auto* action = cJSON_GetObjectItemCaseSensitive(root, "action");
+        const auto* id = cJSON_GetObjectItemCaseSensitive(root, "id");
+        const bool valid = cJSON_IsString(action) && action->valuestring != nullptr &&
+                           std::strcmp(action->valuestring, "select") == 0 && cJSON_IsString(id) &&
+                           id->valuestring != nullptr;
+        const std::string pack_id = valid ? id->valuestring : "";
+        cJSON_Delete(root);
+        if (!valid) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Yêu cầu chọn pack không hợp lệ.");
+            return ESP_FAIL;
+        }
+        const auto error = controller.SelectWaitScreenPack(pack_id);
+        if (!error.empty()) {
+            httpd_resp_set_status(req, "400 Bad Request");
+            return httpd_resp_sendstr(req, error.c_str());
+        }
+    }
+    return SendJson(req, controller.WaitScreenPacksSnapshot());
+}
+
 esp_err_t WebServer::ApiFacePreviewHandler(httpd_req_t* req) {
     cJSON* root = ParseBody(req);
     if (root == nullptr)

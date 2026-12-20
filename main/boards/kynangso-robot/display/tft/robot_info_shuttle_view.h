@@ -4,10 +4,12 @@
 #include <lvgl.h>
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "features/time/robot_time_service.h"
+#include "features/wait_screen/wait_screen_pack.h"
 
 namespace kynangso {
 
@@ -28,6 +30,7 @@ public:
                       const char* title = "Calendar");
     void ShowWeather(const std::string& summary, const std::string& configured_location,
                      int icon_kind = -1);
+    void SetWaitScreenPack(std::shared_ptr<const WaitScreenPack> pack);
     void SetVisible(bool visible);
 
 private:
@@ -44,6 +47,15 @@ private:
     lv_obj_t* schedule_heading_ = nullptr;
     lv_obj_t* schedule_list_ = nullptr;
     std::vector<lv_obj_t*> schedule_rows_;
+    struct PackLabel {
+        std::string id;
+        lv_obj_t* object = nullptr;
+        std::string text;
+    };
+    std::vector<PackLabel> pack_labels_;
+    std::shared_ptr<const WaitScreenPack> wait_screen_pack_;
+    lv_image_dsc_t wait_screen_image_{};
+    lv_timer_t* pack_clock_timer_ = nullptr;
     lv_timer_t* schedule_scroll_timer_ = nullptr;
     std::size_t schedule_scroll_index_ = 0;
     std::size_t schedule_first_scroll_index_ = 0;
@@ -69,9 +81,19 @@ private:
     void StopWeatherAnimation();
     int weather_icon_kind_ = -1;
     bool weather_animation_active_ = false;
+    std::string latest_weather_summary_;
+    std::string latest_weather_location_;
+    int latest_weather_icon_ = -1;
+    std::string latest_pack_temperature_;
+    std::string latest_pack_location_;
+    std::string latest_pack_condition_;
 
     void BuildSchedulePage();
     void BuildWeatherPage();
+    void BuildPackedWeatherPage();
+    void UpdatePackLabels(const std::string& temperature, const std::string& location,
+                          const std::string& condition);
+    static void OnPackClockTimer(lv_timer_t* timer);
     void SelectPage(lv_obj_t* page);
     void StartScheduleScroll();
     void StopScheduleScroll();

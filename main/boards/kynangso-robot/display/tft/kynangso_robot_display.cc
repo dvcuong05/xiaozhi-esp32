@@ -64,7 +64,8 @@ KyNangSoRobotDisplay::KyNangSoRobotDisplay(esp_lcd_panel_io_handle_t panel_io,
 }
 
 KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
-    if (bluetooth_overlay_) lv_obj_delete(bluetooth_overlay_);
+    if (bluetooth_overlay_)
+        lv_obj_delete(bluetooth_overlay_);
     if (traffic_camera_selection_overlay_)
         lv_obj_delete(traffic_camera_selection_overlay_);
     if (live_tv_overlay_)
@@ -396,13 +397,13 @@ void KyNangSoRobotDisplay::SetupUI() {
         lv_timer_ready(info_shuttle_timer_);
     name_wheel_view_ = std::make_unique<kynangso::RobotNameWheelView>(
         width_, height_, text_font, [this]() { NameWheelFinished(); });
-    random_list_view_ =
-        std::make_unique<kynangso::RobotRandomListView>(width_, height_, text_font);
-    lunar_calendar_view_ = std::make_unique<kynangso::RobotLunarCalendarView>(
-        width_, height_, text_font);
-    cultural_reading_view_ = std::make_unique<kynangso::RobotCulturalReadingView>(width_, height_, text_font);
-    market_bulletin_view_ = std::make_unique<kynangso::RobotMarketBulletinView>(width_, height_,
-                                                                                text_font);
+    random_list_view_ = std::make_unique<kynangso::RobotRandomListView>(width_, height_, text_font);
+    lunar_calendar_view_ =
+        std::make_unique<kynangso::RobotLunarCalendarView>(width_, height_, text_font);
+    cultural_reading_view_ =
+        std::make_unique<kynangso::RobotCulturalReadingView>(width_, height_, text_font);
+    market_bulletin_view_ =
+        std::make_unique<kynangso::RobotMarketBulletinView>(width_, height_, text_font);
     market_bulletin_timer_ = lv_timer_create(OnMarketBulletinTimer, 7000, this);
     if (market_bulletin_timer_ != nullptr)
         lv_timer_pause(market_bulletin_timer_);
@@ -436,8 +437,7 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetBaseUiMode() const {
         (audio_playback_active_ || music_session_.IsActive())) {
         return UiMode::AudioVisualizer;
     }
-    if (boot_state_ == BootState::Finished && name_wheel_view_ &&
-        name_wheel_view_->IsActive()) {
+    if (boot_state_ == BootState::Finished && name_wheel_view_ && name_wheel_view_->IsActive()) {
         return UiMode::NameWheel;
     }
     if (sd_image_active_) {
@@ -450,9 +450,9 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetBaseUiMode() const {
 
 KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
     const UiMode base_mode = GetBaseUiMode();
-    const bool market_can_use_base_screen =
-        base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList ||
-        (base_mode == UiMode::Time && !time_alert_);
+    const bool market_can_use_base_screen = base_mode == UiMode::NormalFace ||
+                                            base_mode == UiMode::RandomList ||
+                                            (base_mode == UiMode::Time && !time_alert_);
     if (market_can_use_base_screen && lottery_draw_active_)
         return UiMode::LotteryDraw;
     if (market_can_use_base_screen && market_bulletin_active_)
@@ -470,11 +470,10 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
 }
 
 bool KyNangSoRobotDisplay::CanPresentInfoShuttle(UiMode base_mode) const {
-    return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled && boot_state_ == BootState::Finished &&
-           base_mode == UiMode::NormalFace && !market_bulletin_active_ &&
-           !lottery_draw_active_ &&
-           !lunar_calendar_active_ && !cultural_reading_active_ && !random_list_active_ &&
-           !conversation_active_ &&
+    return daily_briefing_stage_ == 0 && info_shuttle_config_.enabled &&
+           boot_state_ == BootState::Finished && base_mode == UiMode::NormalFace &&
+           !market_bulletin_active_ && !lottery_draw_active_ && !lunar_calendar_active_ &&
+           !cultural_reading_active_ && !random_list_active_ && !conversation_active_ &&
            (screen_layout_ == nullptr || !screen_layout_->HasLearning()) &&
            face_preview_timer_ == nullptr && !exploring_.load() && info_shuttle_view_ != nullptr &&
            screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
@@ -516,8 +515,9 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
             market_bulletin_timer_paused_ = false;
         } else if (mode != UiMode::MarketBulletin && !market_bulletin_timer_paused_) {
             const uint32_t elapsed = lv_tick_elaps(market_bulletin_started_at_);
-            market_bulletin_remaining_ms_ =
-                elapsed >= market_bulletin_remaining_ms_ ? 1 : market_bulletin_remaining_ms_ - elapsed;
+            market_bulletin_remaining_ms_ = elapsed >= market_bulletin_remaining_ms_
+                                                ? 1
+                                                : market_bulletin_remaining_ms_ - elapsed;
             lv_timer_pause(market_bulletin_timer_);
             market_bulletin_timer_paused_ = true;
         }
@@ -550,9 +550,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
         }
     };
 
-    const bool face_shuttle =
-        mode == UiMode::InfoShuttle && daily_briefing_stage_ == 0 &&
-        info_shuttle_card_ == InfoShuttleCard::Face;
+    const bool face_shuttle = mode == UiMode::InfoShuttle && daily_briefing_stage_ == 0 &&
+                              info_shuttle_card_ == InfoShuttleCard::Face;
     if (screen_layout_ != nullptr) {
         screen_layout_->SetInfoRegionVisible(!face_shuttle);
         screen_layout_->SetVisible(mode == UiMode::NormalFace || face_shuttle);
@@ -725,9 +724,8 @@ void KyNangSoRobotDisplay::RenderTrafficCameraSelection() {
 
 bool KyNangSoRobotDisplay::CanStartNameWheel() {
     DisplayLockGuard lock(this);
-    return lock && name_wheel_view_ && boot_state_ == BootState::Finished &&
-           !payment_qr_active_ && !bluetooth_active_ && !live_tv_active_ && !time_visible_ &&
-           !time_alert_ &&
+    return lock && name_wheel_view_ && boot_state_ == BootState::Finished && !payment_qr_active_ &&
+           !bluetooth_active_ && !live_tv_active_ && !time_visible_ && !time_alert_ &&
            !audio_playback_active_ && !music_session_.IsActive() && !sd_image_active_;
 }
 
@@ -790,9 +788,7 @@ bool KyNangSoRobotDisplay::StartNameWheel(std::vector<std::string> names, std::s
     return true;
 }
 
-void KyNangSoRobotDisplay::NameWheelFinished() {
-    ApplyUiMode();
-}
+void KyNangSoRobotDisplay::NameWheelFinished() { ApplyUiMode(); }
 
 void KyNangSoRobotDisplay::OnRandomListTimer(lv_timer_t* timer) {
     auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
@@ -878,9 +874,10 @@ void KyNangSoRobotDisplay::SetTimeView(const kynangso::TimeView& view) {
     ApplyUiMode();
 }
 
-void KyNangSoRobotDisplay::ShowLunarCalendarResult(
-    int solar_day, int solar_month, int solar_year, const kynangso::VietnameseLunarDate& lunar,
-    const kynangso::LunarCalendarEvents& events, size_t event_count, bool events_loaded) {
+void KyNangSoRobotDisplay::ShowLunarCalendarResult(int solar_day, int solar_month, int solar_year,
+                                                   const kynangso::VietnameseLunarDate& lunar,
+                                                   const kynangso::LunarCalendarEvents& events,
+                                                   size_t event_count, bool events_loaded) {
     DisplayLockGuard lock(this);
     if (!lock || !setup_ui_called_ || lunar_calendar_view_ == nullptr)
         return;
@@ -945,8 +942,7 @@ void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin)
     market_bulletin_started_at_ = 0;
     market_bulletin_timer_paused_ = true;
     market_bulletin_active_ = true;
-    market_bulletin_view_->SetTile(market_bulletin_.tiles[0], 0,
-                                   market_bulletin_.tile_count);
+    market_bulletin_view_->SetTile(market_bulletin_.tiles[0], 0, market_bulletin_.tile_count);
     ApplyUiMode();
 }
 
@@ -1221,14 +1217,24 @@ void KyNangSoRobotDisplay::SetInfoShuttleWeather(const std::string& summary, int
                                         info_shuttle_weather_icon_);
 }
 
+void KyNangSoRobotDisplay::SetWaitScreenPack(std::shared_ptr<const kynangso::WaitScreenPack> pack) {
+    DisplayLockGuard lock(this);
+    if (!lock || info_shuttle_view_ == nullptr)
+        return;
+    info_shuttle_view_->SetWaitScreenPack(std::move(pack));
+    if (info_shuttle_active_ && info_shuttle_card_ == InfoShuttleCard::Weather &&
+        GetUiMode() == UiMode::InfoShuttle)
+        RenderInfoShuttleCard();
+}
+
 bool KyNangSoRobotDisplay::CanPresentDailyBriefing(UiMode base_mode) const {
     return daily_briefing_stage_ != 0 &&
            (base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList) &&
-           boot_state_ == BootState::Finished && !conversation_active_ && !market_bulletin_active_ &&
+           boot_state_ == BootState::Finished && !conversation_active_ &&
+           !market_bulletin_active_ &&
            (screen_layout_ == nullptr || !screen_layout_->HasLearning()) &&
            !lunar_calendar_active_ && face_preview_timer_ == nullptr && !exploring_.load() &&
-           screen_layout_ != nullptr &&
-           screen_layout_->CanShowInfoShuttle() &&
+           screen_layout_ != nullptr && screen_layout_->CanShowInfoShuttle() &&
            (notification_label_ == nullptr ||
             lv_obj_has_flag(notification_label_, LV_OBJ_FLAG_HIDDEN));
 }
@@ -1241,8 +1247,8 @@ std::string KyNangSoRobotDisplay::BriefingWeather() {
 }
 
 bool KyNangSoRobotDisplay::StartDailyBriefing(kynangso::UpcomingScheduleList schedules,
-                                             bool single_card, const char* heading,
-                                             bool page_each_item, const char* title) {
+                                              bool single_card, const char* heading,
+                                              bool page_each_item, const char* title) {
     DisplayLockGuard lock(this);
     if (!lock || !info_shuttle_view_ || boot_state_ != BootState::Finished)
         return false;
@@ -1271,7 +1277,9 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
                           !self->daily_schedules_.events.front().prepare_at.empty();
     const int page_count = self->briefing_page_each_item_
                                ? static_cast<int>(self->daily_schedules_.events.size())
-                               : self->single_briefing_card_ ? 1 : has_prep ? 3 : 2;
+                           : self->single_briefing_card_ ? 1
+                           : has_prep                    ? 3
+                                                         : 2;
     if (lv_tick_elaps(self->daily_briefing_started_at_) >= 90000 ||
         self->daily_briefing_stage_ > page_count) {
         lv_timer_delete(timer);
@@ -1295,7 +1303,7 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
         } else if (stage == 1 && self->briefing_title_ == "SePay" &&
                    !self->daily_schedules_.events.empty()) {
             self->info_shuttle_view_->ShowCredit(self->daily_schedules_.events.front().title,
-                                                self->briefing_heading_);
+                                                 self->briefing_heading_);
         } else if (stage == 1) {
             self->info_shuttle_view_->ShowSchedule(self->daily_schedules_,
                                                    self->briefing_heading_.c_str(),
@@ -1303,8 +1311,8 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
         } else if (stage == 2) {
             const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
             self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",
-                                                 self->info_shuttle_config_.weather_location,
-                                                 fresh ? self->info_shuttle_weather_icon_ : -1);
+                                                  self->info_shuttle_config_.weather_location,
+                                                  fresh ? self->info_shuttle_weather_icon_ : -1);
         } else {
             auto next = self->daily_schedules_.events.front();
             next.time = next.prepare_at.substr(11, 5);
@@ -1438,8 +1446,7 @@ bool KyNangSoRobotDisplay::StartExploration(std::string* unavailable_reason) {
         return reject("TFT đang xem thử biểu cảm; đợi preview kết thúc rồi thử lại.");
     if (boot_state_ != BootState::Finished)
         return reject("TFT vẫn đang khởi động; hãy thử lại sau.");
-    if (GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ ||
-        lunar_calendar_active_)
+    if (GetBaseUiMode() != UiMode::NormalFace || market_bulletin_active_ || lunar_calendar_active_)
         return reject("TFT đang hiển thị nội dung khác; đợi màn hình trở về khuôn mặt robot.");
     if (state != kDeviceStateIdle && state != kDeviceStateSpeaking &&
         state != kDeviceStateListening)
@@ -2242,10 +2249,11 @@ void KyNangSoRobotDisplay::ShowBluetooth(const kynangso::BluetoothStatus& status
         lv_obj_set_style_line_color(icon, lv_color_hex(0x42dfbd), 0);
         if (bluetooth_touch_enabled_) {
             static const lv_point_precise_t touch_points[] = {
-                {3, 17}, {3, 7}, {4, 5}, {6, 5}, {7, 7}, {7, 12},
-                {10, 10}, {12, 11}, {12, 13}, {10, 16}, {7, 18}, {4, 18}, {3, 17}};
+                {3, 17},  {3, 7},   {4, 5},   {6, 5},  {7, 7},  {7, 12}, {10, 10},
+                {12, 11}, {12, 13}, {10, 16}, {7, 18}, {4, 18}, {3, 17}};
             auto* touch_icon = lv_line_create(panel);
-            lv_line_set_points(touch_icon, touch_points, sizeof(touch_points) / sizeof(touch_points[0]));
+            lv_line_set_points(touch_icon, touch_points,
+                               sizeof(touch_points) / sizeof(touch_points[0]));
             lv_obj_set_pos(touch_icon, 160, 0);
             lv_obj_set_style_line_width(touch_icon, 2, 0);
             lv_obj_set_style_line_color(touch_icon, lv_color_hex(0xffd166), 0);

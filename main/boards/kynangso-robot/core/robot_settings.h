@@ -120,6 +120,8 @@ public:
     esp_err_t DeleteLocalFaceTheme(const std::string& id);
     InfoShuttleConfig LoadInfoShuttle() const;
     esp_err_t SaveInfoShuttle(const InfoShuttleConfig& config);
+    std::string LoadWaitScreenPackId() const;
+    esp_err_t SaveWaitScreenPackId(const std::string& id);
     bool LoadOfflineDiagnostics() const;
     esp_err_t SaveOfflineDiagnostics(bool enabled);
 

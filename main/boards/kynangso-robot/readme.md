@@ -438,9 +438,9 @@ HTTP adapter: `GET/POST /api/face_config` với `eyes`, `animation`,
 display với `RobotDrive`; timer chỉ hoạt động trong chuỗi chuyển động,
 không tạo task mới và không chờ hoàn tất motor trong HTTP/audio/main loop.
 
-## Màn hình chính động (Dynamic Main Screen)
+## Màn hình chờ động
 
-Dashboard có thẻ Màn hình chính động để bật luân phiên, chọn thẻ khuôn mặt/lịch tiếp theo/thời
+Dashboard có thẻ Màn hình chờ động để bật luân phiên, chọn thẻ khuôn mặt/lịch tiếp theo/thời
 tiết, chọn thứ tự ngẫu nhiên hoặc tuần tự và đặt chu kỳ 5-120 giây. Thẻ khuôn mặt giữ nguyên
 giao diện robot gốc; lịch và thời tiết mở thành trang toàn màn hình có màu nhấn riêng.
 Cấu hình qua GET/POST /api/info_shuttle được lưu trong NVS. Radio, nhạc, TV, đồng hồ/đếm giờ,
@@ -453,8 +453,10 @@ provider không cố định thành phố. Nếu tên thành phố trả nhiều
 đô `PPLC` khi tên khớp (ví dụ Hà Nội), còn trường hợp vẫn mơ hồ thì yêu cầu bổ sung tỉnh/thành.
 MCP `self.robot.dynamic_main_screen.refresh_weather` xếp yêu cầu cập nhật bằng worker
 nền khi người dùng yêu cầu, không chặn audio/UI. Điều khiển còn lại dùng các MCP tool
-`self.robot.dynamic_main_screen.*`.
-Xem [workflow chi tiết](docs/features/info-shuttle/README.md).
+`self.robot.dynamic_main_screen.*`. Theme riêng cho thẻ Thời tiết xuất từ MyRobot Studio
+vào `.packl`, lưu trong `/robot/wait-screens/` trên microSD và chọn tại Dashboard robot.
+Có thể lưu nhiều pack, đổi lựa chọn và trở về giao diện mặc định. Xem
+[workflow chi tiết](docs/features/info-shuttle/README.md).
 
 ## Quay chọn ngẫu nhiên qua MCP
 

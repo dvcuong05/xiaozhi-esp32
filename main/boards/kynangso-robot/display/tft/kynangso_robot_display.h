@@ -65,6 +65,7 @@ public:
                             const char* heading = nullptr, bool page_each_item = false,
                             const char* title = "Calendar");
     void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
+    void SetWaitScreenPack(std::shared_ptr<const kynangso::WaitScreenPack> pack);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     bool StartExploration(std::string* unavailable_reason = nullptr);
     void SetExplorationCue(kynangso::ExplorationCue cue, int range_mm);

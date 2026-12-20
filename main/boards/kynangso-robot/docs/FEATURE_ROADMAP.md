@@ -69,6 +69,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | --- | --- | --- |
 | Phân tách service/domain | Chủ dự án xác nhận toàn bộ phase và kiểm thử robot thật đạt | Admin dùng quantri.kynangso.com; firmware kết nối API/WSS trên robot.kynangso.com qua cổng 443. Trình nạp USB/Web Serial và các tính năng trong phạm vi phase chạy ổn định. |
 | Hôm nay của tôi | Chủ robot xác nhận hoạt động như mô tả (13/12/2026) | Nút `/time` và câu thoại hiển thị lịch, thời tiết và mốc chuẩn bị; lịch giải trí/xổ số không lẫn vào lịch cá nhân. |
+| [Màn hình chờ động](features/info-shuttle/README.md) | Luân phiên TFT và theme `.packl` đã triển khai, chờ build N16R8 và xác nhận trên robot | Nhiều theme trong `/robot/wait-screens/`; người dùng chọn pack trong Dashboard. Pack tùy biến thẻ Thời tiết, các thẻ khuôn mặt/lịch và quyền ưu tiên TFT vẫn giữ nguyên. |
 | [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Radio/TV và lịch xổ số sau sửa retry đã được chủ robot xác nhận hoạt động (13/12/2026) | `/time` quản lý lịch dịch vụ riêng. Xổ số lặp theo thứ/giờ, retry tối đa 3 lần cách nhau 10 phút khi chưa có kết quả. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Chủ robot xác nhận hoàn tất (13/12/2026) | Khối di chuyển tối đa 30 giây, ghép biểu cảm, đèn và chờ. |
 | [Thông báo tiền vào SePay](features/sepay/README.md) | V1 đã thử trên robot · V1.1 chờ kiểm tra TFT và loa | Lọc theo tiền, từ khóa và giờ. Thẻ ví nhận tiền, chuông hoặc giọng Việt tùy chọn trên microSD, hỗ trợ ẩn số tiền. |

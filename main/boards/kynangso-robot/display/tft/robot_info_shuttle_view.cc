@@ -2,7 +2,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <iterator>
 
 LV_FONT_DECLARE(robot_time_font_14);
 LV_FONT_DECLARE(robot_info_font_16);
@@ -79,6 +83,16 @@ lv_obj_t* IconGroup(lv_obj_t* parent, int x, int y) {
     return group;
 }
 
+const lv_font_t* FontForSize(int size) {
+    if (size >= 29)
+        return &robot_info_bold_36;
+    if (size >= 18)
+        return &robot_info_bold_20;
+    if (size >= 15)
+        return &robot_info_font_16;
+    return &robot_time_font_14;
+}
+
 void AddCloud(lv_obj_t* group) {
     Shape(group, 11, 20, 25, 19, 0xDCEBFA, LV_RADIUS_CIRCLE);
     Shape(group, 20, 14, 23, 25, 0xF8FAFC, LV_RADIUS_CIRCLE);
@@ -145,6 +159,7 @@ RobotInfoShuttleView::RobotInfoShuttleView(int width, int height, const lv_font_
               Palette(weather_theme_).weather_end);
     BuildWeatherPage();
 
+    pack_clock_timer_ = lv_timer_create(OnPackClockTimer, 1000, this);
     lv_obj_add_flag(root_, LV_OBJ_FLAG_HIDDEN);
     SelectPage(face_page_);
 }
@@ -152,6 +167,8 @@ RobotInfoShuttleView::RobotInfoShuttleView(int width, int height, const lv_font_
 RobotInfoShuttleView::~RobotInfoShuttleView() {
     StopScheduleScroll();
     StopWeatherAnimation();
+    if (pack_clock_timer_ != nullptr)
+        lv_timer_delete(pack_clock_timer_);
     if (root_ != nullptr)
         lv_obj_delete(root_);
 }
@@ -193,7 +210,12 @@ void RobotInfoShuttleView::BuildSchedulePage() {
 }
 
 void RobotInfoShuttleView::BuildWeatherPage() {
+    if (wait_screen_pack_) {
+        BuildPackedWeatherPage();
+        return;
+    }
     const auto& palette = Palette(weather_theme_);
+    StylePage(weather_page_, width_, height_, palette.weather_start, palette.weather_end);
     Label(weather_page_, 17, 12, width_ - 34, 22, "Weather", palette.weather_header, &title_font_);
 
     weather_temperature_ =
@@ -261,6 +283,155 @@ void RobotInfoShuttleView::BuildWeatherPage() {
         Label(footer, 8, 4, 150, 16, "BẢN TIN TRỰC TIẾP", palette.weather_header, &text_font_);
     Shape(weather_page_, width_ - 40, height_ - 29, 5, 5, 0x22D3EE, LV_RADIUS_CIRCLE);
     Shape(weather_page_, width_ - 30, height_ - 29, 5, 5, 0x40526A, LV_RADIUS_CIRCLE);
+}
+
+void RobotInfoShuttleView::BuildPackedWeatherPage() {
+    const auto& pack = *wait_screen_pack_;
+    StylePage(weather_page_, width_, height_, pack.background_color, pack.background_color);
+    lv_obj_set_style_bg_color(weather_page_, lv_color_hex(pack.background_color), 0);
+    pack_labels_.clear();
+    weather_temperature_ = nullptr;
+    weather_location_ = nullptr;
+    weather_condition_ = nullptr;
+    weather_footer_ = nullptr;
+    weather_icon_sun_ = nullptr;
+    weather_icon_cloud_ = nullptr;
+    weather_icon_storm_ = nullptr;
+    weather_icon_rain_group_ = nullptr;
+    weather_icon_wind_group_ = nullptr;
+    weather_icon_snow_ = nullptr;
+    weather_icon_fog_ = nullptr;
+    weather_icon_flash_ = nullptr;
+    std::fill(std::begin(weather_icon_rain_), std::end(weather_icon_rain_), nullptr);
+    std::fill(std::begin(weather_icon_storm_rain_), std::end(weather_icon_storm_rain_), nullptr);
+
+    if (pack.background_rgb565 && pack.background_size == kWaitScreenRgb565Bytes) {
+        std::memset(&wait_screen_image_, 0, sizeof(wait_screen_image_));
+        wait_screen_image_.header.magic = LV_IMAGE_HEADER_MAGIC;
+        wait_screen_image_.header.cf = LV_COLOR_FORMAT_RGB565;
+        wait_screen_image_.header.w = kWaitScreenWidth;
+        wait_screen_image_.header.h = kWaitScreenHeight;
+        wait_screen_image_.header.stride = kWaitScreenWidth * 2;
+        wait_screen_image_.data_size = static_cast<uint32_t>(pack.background_size);
+        wait_screen_image_.data = const_cast<uint8_t*>(pack.background_rgb565);
+        auto* background = lv_image_create(weather_page_);
+        lv_image_set_src(background, &wait_screen_image_);
+        lv_obj_set_pos(background, 0, 0);
+        lv_obj_set_size(background, width_, height_);
+        lv_obj_remove_flag(background, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(background, LV_OBJ_FLAG_SCROLLABLE);
+    }
+
+    for (const auto& element : pack.elements) {
+        if (element.id == "time_group.hh" || element.id == "time_group.colon" ||
+            element.id == "time_group.mm")
+            continue;
+        const auto* font = FontForSize(element.size);
+        const int line_height = font->line_height + 5;
+        auto* label =
+            Label(weather_page_, element.x, element.y, std::min(element.width, width_ - element.x),
+                  line_height, "", element.color, font, LV_TEXT_ALIGN_LEFT, LV_LABEL_LONG_DOT);
+        pack_labels_.push_back({element.id, label, element.text});
+    }
+
+    if (pack.weather_icon.enabled) {
+        const int x = pack.weather_icon.x;
+        const int y = pack.weather_icon.y;
+        weather_icon_sun_ = IconGroup(weather_page_, x, y);
+        Shape(weather_icon_sun_, 17, 17, 24, 24, 0xFBBF24, LV_RADIUS_CIRCLE);
+        Shape(weather_icon_sun_, 27, 3, 4, 10, 0xFDE68A, 2);
+        Shape(weather_icon_sun_, 27, 45, 4, 10, 0xFDE68A, 2);
+        Shape(weather_icon_sun_, 3, 27, 10, 4, 0xFDE68A, 2);
+        Shape(weather_icon_sun_, 45, 27, 10, 4, 0xFDE68A, 2);
+
+        weather_icon_cloud_ = IconGroup(weather_page_, x, y);
+        AddCloud(weather_icon_cloud_);
+        weather_icon_rain_group_ = IconGroup(weather_page_, x, y);
+        AddCloud(weather_icon_rain_group_);
+        for (int i = 0; i < 3; ++i)
+            weather_icon_rain_[i] =
+                Shape(weather_icon_rain_group_, 15 + i * 12, 43, 4, 10, 0x54C8FF, 2);
+        weather_icon_storm_ = IconGroup(weather_page_, x, y);
+        AddCloud(weather_icon_storm_);
+        for (int i = 0; i < 3; ++i)
+            weather_icon_storm_rain_[i] =
+                Shape(weather_icon_storm_, 15 + i * 12, 43, 4, 10, 0x54C8FF, 2);
+        weather_icon_flash_ = Shape(weather_icon_storm_, 28, 32, 8, 15, 0xFDE047, 2);
+        weather_icon_wind_group_ = IconGroup(weather_page_, x, y);
+        Shape(weather_icon_wind_group_, 7, 15, 42, 5, 0xDCEBFA, 3);
+        Shape(weather_icon_wind_group_, 12, 27, 37, 5, 0xF8FAFC, 3);
+        Shape(weather_icon_wind_group_, 9, 39, 30, 5, 0xA5D8FF, 3);
+        weather_icon_snow_ = IconGroup(weather_page_, x, y);
+        AddCloud(weather_icon_snow_);
+        for (int i = 0; i < 3; ++i)
+            Shape(weather_icon_snow_, 15 + i * 13, 44, 5, 5, 0xBFEAFF, LV_RADIUS_CIRCLE);
+        weather_icon_fog_ = IconGroup(weather_page_, x, y);
+        AddCloud(weather_icon_fog_);
+        Shape(weather_icon_fog_, 8, 43, 42, 4, 0xDCEBFA, 2);
+        Shape(weather_icon_fog_, 14, 50, 31, 4, 0xA5D8FF, 2);
+        const int scale = std::clamp(pack.weather_icon.size * 256 / 58, 80, 420);
+        for (auto* icon :
+             {weather_icon_sun_, weather_icon_cloud_, weather_icon_storm_, weather_icon_rain_group_,
+              weather_icon_wind_group_, weather_icon_snow_, weather_icon_fog_}) {
+            lv_obj_set_style_transform_scale(icon, scale, 0);
+            lv_obj_add_flag(icon, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    if (pack_clock_timer_ != nullptr)
+        lv_timer_ready(pack_clock_timer_);
+}
+
+void RobotInfoShuttleView::SetWaitScreenPack(std::shared_ptr<const WaitScreenPack> pack) {
+    wait_screen_pack_ = std::move(pack);
+    StopWeatherAnimation();
+    if (weather_page_ != nullptr)
+        lv_obj_delete(weather_page_);
+    weather_page_ = lv_obj_create(root_);
+    BuildWeatherPage();
+    ShowWeather(latest_weather_summary_, latest_weather_location_, latest_weather_icon_);
+}
+
+void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
+                                            const std::string& location,
+                                            const std::string& condition) {
+    if (!wait_screen_pack_)
+        return;
+    std::time_t now = std::time(nullptr);
+    std::tm local{};
+    localtime_r(&now, &local);
+    char clock[8] = {}, date[16] = {};
+    std::snprintf(clock, sizeof(clock), "%02d:%02d", local.tm_hour, local.tm_min);
+    std::strftime(date, sizeof(date), "%d/%m/%Y", &local);
+    static constexpr const char* weekdays[] = {"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư",
+                                               "Thứ năm",  "Thứ sáu", "Thứ bảy"};
+    for (auto& field : pack_labels_) {
+        const char* value = field.text.c_str();
+        if (field.id == "time_group")
+            value = clock;
+        else if (field.id == "date")
+            value = date;
+        else if (field.id == "dow")
+            value = weekdays[std::clamp(local.tm_wday, 0, 6)];
+        else if (field.id == "location")
+            value = location.c_str();
+        else if (field.id == "temp")
+            value = temperature.c_str();
+        else if (field.id == "description")
+            value = condition.c_str();
+        else if (field.id == "humidity" || field.id == "wind" || field.id == "rainprob" ||
+                 field.id == "amlich")
+            value = "—";
+        lv_label_set_text(field.object, value);
+    }
+}
+
+void RobotInfoShuttleView::OnPackClockTimer(lv_timer_t* timer) {
+    auto* self = static_cast<RobotInfoShuttleView*>(lv_timer_get_user_data(timer));
+    if (!self || !self->wait_screen_pack_ || !self->weather_page_ ||
+        lv_obj_has_flag(self->weather_page_, LV_OBJ_FLAG_HIDDEN))
+        return;
+    self->UpdatePackLabels(self->latest_pack_temperature_, self->latest_pack_location_,
+                           self->latest_pack_condition_);
 }
 
 void RobotInfoShuttleView::SetFont(const lv_font_t* font) {
@@ -350,8 +521,8 @@ void RobotInfoShuttleView::ShowCredit(const std::string& label, const std::strin
     const bool visible = !label.empty() && label.front() == '+';
     Label(page, 14, 10, 90, 28, "SePay", 0xFFFFFF, &robot_info_bold_20);
     Shape(page, width_ - 102, 10, 90, 27, demo ? gold : mint, 14, LV_OPA_20);
-    Label(page, width_ - 102, 13, 90, 23, heading.c_str(), demo ? gold : mint,
-          &robot_info_font_16, LV_TEXT_ALIGN_CENTER);
+    Label(page, width_ - 102, 13, 90, 23, heading.c_str(), demo ? gold : mint, &robot_info_font_16,
+          LV_TEXT_ALIGN_CENTER);
 
     // Coin sliding into a wallet.
     Shape(page, x - 50, 43, 100, 100, mint, LV_RADIUS_CIRCLE, LV_OPA_10);
@@ -366,25 +537,25 @@ void RobotInfoShuttleView::ShowCredit(const std::string& label, const std::strin
     Shape(page, x + 14, 106, 6, 6, 0xFFFFFF, LV_RADIUS_CIRCLE);
 
     const auto* font = &robot_info_bold_20;
-    for (auto* candidate : {&robot_info_bold_36, &robot_info_bold_20, &robot_info_font_16,
-                            &robot_time_font_14}) {
+    for (auto* candidate :
+         {&robot_info_bold_36, &robot_info_bold_20, &robot_info_font_16, &robot_time_font_14}) {
         lv_point_t size;
         lv_text_get_size(&size, label.c_str(), candidate, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         font = candidate;
         if (size.x <= width_ - 8)
             break;
     }
-    Label(page, 4, 170 - font->line_height / 2, width_ - 8, font->line_height + 2,
-          label.c_str(), mint, font, LV_TEXT_ALIGN_CENTER);
+    Label(page, 4, 170 - font->line_height / 2, width_ - 8, font->line_height + 2, label.c_str(),
+          mint, font, LV_TEXT_ALIGN_CENTER);
     Shape(page, x - 83, 211, 32, 2, gold, 1);
     Shape(page, x + 51, 211, 32, 2, gold, 1);
-    Label(page, 0, 201, width_, 24, visible ? "VND" : "Đã ẩn tiền", gold,
-          &robot_info_font_16, LV_TEXT_ALIGN_CENTER);
+    Label(page, 0, 201, width_, 24, visible ? "VND" : "Đã ẩn tiền", gold, &robot_info_font_16,
+          LV_TEXT_ALIGN_CENTER);
     SelectPage(page);
 }
 
 void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, const char* heading,
-                                       const char* title) {
+                                        const char* title) {
     lv_label_set_text(schedule_title_, title);
     lv_label_set_text(schedule_heading_, heading);
     StopScheduleScroll();
@@ -433,8 +604,8 @@ void RobotInfoShuttleView::ShowSchedule(const UpcomingScheduleList& schedules, c
         add_row("", "Chưa có lịch sắp tới", true);
     } else {
         for (const auto& event : schedules.events)
-            add_row(event.date.empty() ? event.time : event.date + " · " + event.time,
-                    event.title, event.date.empty() && event.time.empty());
+            add_row(event.date.empty() ? event.time : event.date + " · " + event.time, event.title,
+                    event.date.empty() && event.time.empty());
     }
 
     SelectPage(schedule_page_);
@@ -497,6 +668,9 @@ void RobotInfoShuttleView::OnScheduleScrollTimer(lv_timer_t* timer) {
 
 void RobotInfoShuttleView::ShowWeather(const std::string& summary,
                                        const std::string& configured_location, int icon_kind) {
+    latest_weather_summary_ = summary;
+    latest_weather_location_ = configured_location;
+    latest_weather_icon_ = icon_kind;
     std::string temperature;
     std::string location;
     std::string condition;
@@ -527,6 +701,20 @@ void RobotInfoShuttleView::ShowWeather(const std::string& summary,
     }
     if (location.empty())
         location = configured_location;
+
+    latest_pack_temperature_ = temperature;
+    latest_pack_location_ = location;
+    latest_pack_condition_ = condition;
+    if (wait_screen_pack_) {
+        UpdatePackLabels(temperature, location, condition);
+        if (wait_screen_pack_->weather_icon.enabled) {
+            SetWeatherIcon(icon_kind);
+        } else {
+            StopWeatherAnimation();
+        }
+        SelectPage(weather_page_);
+        return;
+    }
 
     lv_label_set_text(weather_temperature_, temperature.empty() ? "--°" : temperature.c_str());
     lv_label_set_text(weather_location_, location.empty() ? "DỰ BÁO THỜI TIẾT" : location.c_str());

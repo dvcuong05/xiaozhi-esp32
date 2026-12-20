@@ -27,6 +27,7 @@
 #include <memory>
 #include <new>
 #include <string_view>
+#include <utility>
 
 namespace kynangso {
 namespace {
@@ -887,6 +888,22 @@ void SdStorage::Start(bool diagnostics_enabled) {
     Request("mount");
 }
 
+void SdStorage::SetMountedCallback(std::function<void()> callback) {
+    {
+        std::lock_guard<std::mutex> lock(mounted_callback_mutex_);
+        mounted_callback_ = std::move(callback);
+    }
+    if (GetStatus().state != "mounted")
+        return;
+    std::function<void()> ready;
+    {
+        std::lock_guard<std::mutex> lock(mounted_callback_mutex_);
+        ready = mounted_callback_;
+    }
+    if (ready)
+        ready();
+}
+
 void SdStorage::Worker(void* context) {
     auto& self = *static_cast<SdStorage*>(context);
     while (true) {
@@ -1051,11 +1068,22 @@ SdStorage::Status SdStorage::GetStatus() const {
 }
 
 void SdStorage::SetState(const char* state, const std::string& message) {
-    std::lock_guard<std::mutex> lock(status_mutex_);
-    status_.state = state;
-    status_.message = message;
-    if (status_.state != "mounted")
-        status_.space_valid = false;
+    {
+        std::lock_guard<std::mutex> lock(status_mutex_);
+        status_.state = state;
+        status_.message = message;
+        if (status_.state != "mounted")
+            status_.space_valid = false;
+    }
+    if (std::strcmp(state, "mounted") != 0)
+        return;
+    std::function<void()> callback;
+    {
+        std::lock_guard<std::mutex> lock(mounted_callback_mutex_);
+        callback = mounted_callback_;
+    }
+    if (callback)
+        callback();
 }
 
 SdStorage::Result SdStorage::Request(const std::string& action) {
@@ -2274,7 +2302,8 @@ SdStorage::Result SdStorage::RemoveTree(const std::string& full_path, unsigned d
 }
 
 SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, uint64_t total,
-                                    const char* chunk, size_t chunk_size, bool replace_touch_sound) {
+                                    const char* chunk, size_t chunk_size,
+                                    bool replace_touch_sound) {
     std::string full;
     if (auto result = Resolve(path, full, false); !result)
         return result;
@@ -2291,7 +2320,8 @@ SdStorage::Result SdStorage::Upload(const std::string& path, uint64_t offset, ui
             }
         }
         if (!valid_slot || offset != 0 || total == 0 || total != chunk_size)
-            return {Code::Invalid, "Âm báo phải là một file MP3 trong ô biểu cảm hợp lệ, tối đa 1 MiB."};
+            return {Code::Invalid,
+                    "Âm báo phải là một file MP3 trong ô biểu cảm hợp lệ, tối đa 1 MiB."};
     }
     std::unique_lock<std::mutex> lock(io_mutex_, std::try_to_lock);
     if (!lock)

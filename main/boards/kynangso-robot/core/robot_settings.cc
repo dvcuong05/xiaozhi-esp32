@@ -744,6 +744,30 @@ esp_err_t RobotSettings::SaveInfoShuttle(const InfoShuttleConfig& config) {
     });
 }
 
+std::string RobotSettings::LoadWaitScreenPackId() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    NvsHandle handle("wait_screen", NVS_READONLY);
+    if (handle.error != ESP_OK)
+        return {};
+    char id[33] = {};
+    size_t length = sizeof(id);
+    if (nvs_get_str(handle.value, "active_pack", id, &length) != ESP_OK || length <= 1 ||
+        length > sizeof(id))
+        return {};
+    return std::string(id, length - 1);
+}
+
+esp_err_t RobotSettings::SaveWaitScreenPackId(const std::string& id) {
+    if (id.size() > 32 || std::any_of(id.begin(), id.end(), [](unsigned char c) {
+            return !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_');
+        }))
+        return ESP_ERR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(mutex_);
+    return WriteNamespace("wait_screen", [&id](nvs_handle_t handle) {
+        return nvs_set_str(handle, "active_pack", id.c_str());
+    });
+}
+
 bool RobotSettings::LoadOfflineDiagnostics() const {
     std::lock_guard<std::mutex> lock(mutex_);
     NvsHandle handle("robot_diag", NVS_READONLY);

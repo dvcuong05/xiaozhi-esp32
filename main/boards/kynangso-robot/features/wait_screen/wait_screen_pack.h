@@ -34,6 +34,7 @@ struct WaitScreenPack {
     size_t background_size = 0;
     std::vector<WaitScreenElement> elements;
     WaitScreenWeatherIcon weather_icon;
+    bool flip_clock = false;
 };
 
 inline constexpr int kWaitScreenWidth = 240;

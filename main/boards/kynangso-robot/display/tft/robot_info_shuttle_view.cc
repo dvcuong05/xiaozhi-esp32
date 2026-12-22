@@ -167,6 +167,7 @@ RobotInfoShuttleView::RobotInfoShuttleView(int width, int height, const lv_font_
 RobotInfoShuttleView::~RobotInfoShuttleView() {
     StopScheduleScroll();
     StopWeatherAnimation();
+    StopPackFlipAnimations();
     if (pack_clock_timer_ != nullptr)
         lv_timer_delete(pack_clock_timer_);
     if (root_ != nullptr)
@@ -290,6 +291,9 @@ void RobotInfoShuttleView::BuildPackedWeatherPage() {
     StylePage(weather_page_, width_, height_, pack.background_color, pack.background_color);
     lv_obj_set_style_bg_color(weather_page_, lv_color_hex(pack.background_color), 0);
     pack_labels_.clear();
+    pack_flip_clock_active_ = false;
+    for (auto& digit : pack_flip_digits_)
+        digit = {};
     weather_temperature_ = nullptr;
     weather_location_ = nullptr;
     weather_condition_ = nullptr;
@@ -322,9 +326,16 @@ void RobotInfoShuttleView::BuildPackedWeatherPage() {
         lv_obj_remove_flag(background, LV_OBJ_FLAG_SCROLLABLE);
     }
 
+    const auto clock = std::find_if(pack.elements.begin(), pack.elements.end(),
+                                    [](const auto& item) { return item.id == "time_group"; });
+    if (pack.flip_clock && clock != pack.elements.end())
+        BuildPackFlipClock(*clock);
+
     for (const auto& element : pack.elements) {
         if (element.id == "time_group.hh" || element.id == "time_group.colon" ||
             element.id == "time_group.mm")
+            continue;
+        if (pack_flip_clock_active_ && element.id == "time_group")
             continue;
         const auto* font = FontForSize(element.size);
         const int line_height = font->line_height + 5;
@@ -384,6 +395,7 @@ void RobotInfoShuttleView::BuildPackedWeatherPage() {
 void RobotInfoShuttleView::SetWaitScreenPack(std::shared_ptr<const WaitScreenPack> pack) {
     wait_screen_pack_ = std::move(pack);
     StopWeatherAnimation();
+    StopPackFlipAnimations();
     if (weather_page_ != nullptr)
         lv_obj_delete(weather_page_);
     weather_page_ = lv_obj_create(root_);
@@ -405,8 +417,12 @@ void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
     std::strftime(date, sizeof(date), "%d/%m/%Y", &local);
     static constexpr const char* weekdays[] = {"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư",
                                                "Thứ năm",  "Thứ sáu", "Thứ bảy"};
-    const std::string humidity = latest_humidity_ < 0 ? "—" : std::to_string(latest_humidity_) + "%";
-    const std::string wind = latest_wind_kmh_ < 0 ? "—" : std::to_string(latest_wind_kmh_) + " km/h";
+    const std::string humidity =
+        latest_humidity_ < 0 ? "—" : std::to_string(latest_humidity_) + "%";
+    const std::string wind =
+        latest_wind_kmh_ < 0 ? "—" : std::to_string(latest_wind_kmh_) + " km/h";
+    if (pack_flip_clock_active_)
+        UpdatePackFlipClock(clock);
     for (auto& field : pack_labels_) {
         const char* value = field.text.c_str();
         if (field.id == "time_group")
@@ -429,6 +445,123 @@ void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
             value = "—";
         lv_label_set_text(field.object, value);
     }
+}
+
+void RobotInfoShuttleView::BuildPackFlipClock(const WaitScreenElement& element) {
+    const int origin_x = std::clamp(element.x, 0, width_ - 1);
+    const int available_width = std::max(1, std::min(width_ - origin_x, element.width));
+    const int gap = std::max(2, element.size / 10);
+    int digit_width = std::max(16, element.size * 9 / 10);
+    int colon_width = std::max(8, element.size * 2 / 5);
+    const int total_width = digit_width * 4 + colon_width + gap * 4;
+    if (total_width > available_width) {
+        const int fitted = std::max(12, (available_width - gap * 4 - 7) / 5);
+        digit_width = std::min(digit_width, fitted);
+        colon_width =
+            std::max(7, std::min(colon_width, available_width - digit_width * 4 - gap * 4));
+    }
+    const auto* font = FontForSize(element.size);
+    const int card_height = std::clamp(
+        std::max(element.size * 13 / 10, static_cast<int>(font->line_height) + 4), 24, 68);
+    const int y = std::clamp(element.y, 0, std::max(0, height_ - card_height));
+    int x = origin_x;
+    const auto create_digit = [&](FlipClockDigit& digit, int position_x) {
+        auto* card =
+            Shape(weather_page_, position_x, y, digit_width, card_height, 0x101827, 5, LV_OPA_90);
+        lv_obj_set_style_border_color(card, lv_color_hex(0x536174), 0);
+        lv_obj_set_style_border_width(card, 1, 0);
+        auto* label = Label(card, 0, 0, digit_width, card_height, "", element.color, font,
+                            LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_CLIP);
+        lv_obj_set_style_transform_pivot_y(label, card_height / 2, 0);
+        lv_obj_set_style_transform_scale_y(label, 256, 0);
+        Shape(card, 2, card_height / 2, std::max(1, digit_width - 4), 1, 0x070C14, 0);
+        digit.label = label;
+    };
+    create_digit(pack_flip_digits_[0], x);
+    x += digit_width + gap;
+    create_digit(pack_flip_digits_[1], x);
+    x += digit_width + gap;
+
+    auto* colon = Label(weather_page_, x, y, colon_width, card_height, ":", element.color, font,
+                        LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_transform_pivot_y(colon, card_height / 2, 0);
+    x += colon_width + gap;
+    create_digit(pack_flip_digits_[2], x);
+    x += digit_width + gap;
+    create_digit(pack_flip_digits_[3], x);
+    pack_flip_clock_active_ =
+        std::all_of(std::begin(pack_flip_digits_), std::end(pack_flip_digits_),
+                    [](const auto& digit) { return digit.label != nullptr; });
+}
+
+void RobotInfoShuttleView::UpdatePackFlipClock(const char* time) {
+    if (time == nullptr)
+        return;
+    int index = 0;
+    for (const char* current = time; *current != '\0' && index < 4; ++current) {
+        if (*current < '0' || *current > '9')
+            continue;
+        auto& digit = pack_flip_digits_[index++];
+        const std::string value(1, *current);
+        if (digit.text.empty()) {
+            digit.text = value;
+            lv_label_set_text(digit.label, digit.text.c_str());
+            continue;
+        }
+        if (digit.text == value || digit.pending == value)
+            continue;
+        digit.pending = value;
+        if (digit.animating)
+            continue;
+        digit.animating = true;
+        lv_anim_t animation;
+        lv_anim_init(&animation);
+        lv_anim_set_var(&animation, digit.label);
+        lv_anim_set_user_data(&animation, &digit);
+        lv_anim_set_exec_cb(&animation, SetPackFlipScale);
+        lv_anim_set_values(&animation, 256, 0);
+        lv_anim_set_duration(&animation, 150);
+        lv_anim_set_path_cb(&animation, lv_anim_path_ease_in);
+        lv_anim_set_completed_cb(&animation, OnPackFlipCollapseComplete);
+        lv_anim_start(&animation);
+    }
+}
+
+void RobotInfoShuttleView::StopPackFlipAnimations() {
+    for (auto& digit : pack_flip_digits_) {
+        if (digit.label != nullptr)
+            lv_anim_delete(digit.label, SetPackFlipScale);
+        digit = {};
+    }
+    pack_flip_clock_active_ = false;
+}
+
+void RobotInfoShuttleView::SetPackFlipScale(void* object, int32_t scale) {
+    lv_obj_set_style_transform_scale_y(static_cast<lv_obj_t*>(object), scale, 0);
+}
+
+void RobotInfoShuttleView::OnPackFlipCollapseComplete(lv_anim_t* animation) {
+    auto* digit = static_cast<FlipClockDigit*>(animation->user_data);
+    if (digit == nullptr || digit->label == nullptr)
+        return;
+    digit->text = digit->pending;
+    lv_label_set_text(digit->label, digit->text.c_str());
+    lv_anim_t expand;
+    lv_anim_init(&expand);
+    lv_anim_set_var(&expand, digit->label);
+    lv_anim_set_user_data(&expand, digit);
+    lv_anim_set_exec_cb(&expand, SetPackFlipScale);
+    lv_anim_set_values(&expand, 0, 256);
+    lv_anim_set_duration(&expand, 190);
+    lv_anim_set_path_cb(&expand, lv_anim_path_ease_out);
+    lv_anim_set_completed_cb(&expand, OnPackFlipExpandComplete);
+    lv_anim_start(&expand);
+}
+
+void RobotInfoShuttleView::OnPackFlipExpandComplete(lv_anim_t* animation) {
+    auto* digit = static_cast<FlipClockDigit*>(animation->user_data);
+    if (digit != nullptr)
+        digit->animating = false;
 }
 
 void RobotInfoShuttleView::OnPackClockTimer(lv_timer_t* timer) {

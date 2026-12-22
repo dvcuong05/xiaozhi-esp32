@@ -108,11 +108,20 @@ bool ParseTheme(const uint8_t* bytes, size_t size, const std::string& expected_i
     const auto* version = cJSON_GetObjectItemCaseSensitive(root.get(), "schema_version");
     const auto* screen = cJSON_GetObjectItemCaseSensitive(root.get(), "screen");
     const auto* elements = cJSON_GetObjectItemCaseSensitive(root.get(), "elements");
+    const auto* clock_style = cJSON_GetObjectItemCaseSensitive(root.get(), "clock_style");
     if (!cJSON_IsNumber(version) || version->valuedouble != 1 || !cJSON_IsObject(screen) ||
         !cJSON_IsObject(elements) || cJSON_GetArraySize(elements) > 32) {
         error = "Theme cần schema_version 1, screen và elements.";
         return false;
     }
+    if (clock_style && (!cJSON_IsString(clock_style) || clock_style->valuestring == nullptr ||
+                        (std::strcmp(clock_style->valuestring, "standard") != 0 &&
+                         std::strcmp(clock_style->valuestring, "flip") != 0))) {
+        error = "Kiểu đồng hồ trong theme không hợp lệ.";
+        return false;
+    }
+    pack.flip_clock =
+        cJSON_IsString(clock_style) && std::strcmp(clock_style->valuestring, "flip") == 0;
     int width = 0, height = 0;
     if (!ReadInteger(screen, "width", kWaitScreenWidth, kWaitScreenWidth, width) ||
         !ReadInteger(screen, "height", kWaitScreenHeight, kWaitScreenHeight, height) ||

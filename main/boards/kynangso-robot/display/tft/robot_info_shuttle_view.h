@@ -52,7 +52,15 @@ private:
         lv_obj_t* object = nullptr;
         std::string text;
     };
+    struct FlipClockDigit {
+        lv_obj_t* label = nullptr;
+        std::string text;
+        std::string pending;
+        bool animating = false;
+    };
     std::vector<PackLabel> pack_labels_;
+    FlipClockDigit pack_flip_digits_[4];
+    bool pack_flip_clock_active_ = false;
     std::shared_ptr<const WaitScreenPack> wait_screen_pack_;
     lv_image_dsc_t wait_screen_image_{};
     lv_timer_t* pack_clock_timer_ = nullptr;
@@ -93,8 +101,14 @@ private:
     void BuildSchedulePage();
     void BuildWeatherPage();
     void BuildPackedWeatherPage();
+    void BuildPackFlipClock(const WaitScreenElement& element);
     void UpdatePackLabels(const std::string& temperature, const std::string& location,
                           const std::string& condition);
+    void UpdatePackFlipClock(const char* time);
+    void StopPackFlipAnimations();
+    static void SetPackFlipScale(void* object, int32_t scale);
+    static void OnPackFlipCollapseComplete(lv_anim_t* animation);
+    static void OnPackFlipExpandComplete(lv_anim_t* animation);
     static void OnPackClockTimer(lv_timer_t* timer);
     void SelectPage(lv_obj_t* page);
     void StartScheduleScroll();

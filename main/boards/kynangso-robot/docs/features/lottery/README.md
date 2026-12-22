@@ -21,8 +21,12 @@ sequenceDiagram
   participant OLED as OLED phụ (nếu có)
   MCP->>API: lấy forecast qua service token
   API->>Model: học từ kho lịch sử đến hôm qua
-  Model-->>MCP: số Vietlott hoặc đuôi XSKT xếp hạng
-  MCP->>WSS: display.lottery_draw
+  Model-->>MCP: sáu số Vietlott hoặc một số cho từng đài hôm nay
+  alt XSKT
+    MCP->>WSS: display.lottery_tables · tên đài và số
+  else Vietlott
+    MCP->>WSS: display.lottery_draw · sáu bóng
+  end
   WSS->>App: kiểm tra game, mode, số và giới hạn text
   App->>TFT: các ô số gold chạy rồi dừng lần lượt
   App->>OLED: tóm tắt số trong thời gian ngắn
@@ -31,14 +35,15 @@ sequenceDiagram
 
 ### `display.lottery_draw`
 
-Backend gửi payload ngắn qua Device Bridge WSS. Robot chỉ chấp nhận ba loại `game`: `province`,
-`mega645`, `power655`; `mode` là `result` hoặc `lucky`. Payload bị từ chối nếu số lượng, miền số,
-số Power đặc biệt hoặc độ dài nội dung không hợp lệ. Robot không truy cập API và không tự suy đoán kết quả.
+Backend gửi payload qua Device Bridge WSS. Robot chấp nhận các trang giải XSKT qua
+`display.lottery_tables` và ba loại `game` qua `display.lottery_draw`. Payload bị từ chối nếu
+số lượng, miền số, số Power đặc biệt hoặc độ dài nội dung không hợp lệ. Robot không truy cập API
+và không tự suy đoán kết quả.
 
 | Trường hợp | TFT | OLED phụ |
 | --- | --- | --- |
 | Tra Mega/Power theo kỳ | Sáu số chính lớn, đậm; Power có thêm ô số đặc biệt | Tóm tắt ngắn nếu màn hình khả dụng |
-| Xin số tham khảo XSKT | Một đuôi hai chữ số từ LR1-365; mặc định Miền Nam nếu không nêu miền | Tóm tắt ngắn nếu màn hình khả dụng |
+| Xin số tham khảo XSKT | Một trang cho từng đài mở thưởng hôm nay, kèm đuôi hai chữ số LR1-365 | Tóm tắt ngắn nếu màn hình khả dụng |
 | Xin số may mắn Mega/Power | Sáu bóng chính do LR1-365 xếp hạng trong miền hợp lệ | Tóm tắt ngắn nếu màn hình khả dụng |
 | Có vé trúng/không trúng | Dòng trạng thái tương ứng, giữ màu tương phản | Không khẳng định thưởng tiền mặt |
 
@@ -61,12 +66,12 @@ Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XS
 
 **Trạng thái:** đã tích hợp, build và được chủ robot nghiệm thu trên thiết bị thật.
 
-Khi người dùng hỏi, Backend MCP gọi Lottery API nội bộ qua service token và lấy
-dự báo LR1-365 từ kho kết quả tự host. XSKT hiển thị số xếp hạng đầu tiên, năm
-lựa chọn phụ được đọc trong câu trả lời; Vietlott hiển thị sáu bóng chính.
-Firmware vẫn nhận payload `display.lottery_draw` cũ, không có API key và
-không tự tính số. Không có polling hay lưu lựa chọn. Mô hình thống kê lịch sử
-không bảo đảm trúng hoặc làm tăng cơ hội. Chi tiết xem
+Khi người dùng hỏi, Backend MCP luôn gọi Lottery API nội bộ qua service token.
+XSKT lấy một dự báo riêng cho từng đài mở thưởng trong miền hôm nay, đọc cặp
+tên đài - số và gửi một trang TFT cho mỗi đài bằng `display.lottery_tables`.
+Vietlott gửi sáu bóng qua `display.lottery_draw`. Firmware không có API key,
+không tự tính số, không polling và không lưu lựa chọn. Mô hình lịch sử không
+bảo đảm trúng hoặc làm tăng cơ hội. Chi tiết xem
 [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).
 
 ### Lịch xổ số theo thứ trong tuần

@@ -13,10 +13,15 @@
 ```mermaid
 sequenceDiagram
   participant MCP as Backend MCP
+  participant API as Lottery API nội bộ
+  participant Model as Mô hình LR1-365
   participant WSS as Device Bridge WSS
   participant App as RobotController
   participant TFT as TFT KyNangSo
   participant OLED as OLED phụ (nếu có)
+  MCP->>API: lấy forecast qua service token
+  API->>Model: học từ kho lịch sử đến hôm qua
+  Model-->>MCP: số Vietlott hoặc đuôi XSKT xếp hạng
   MCP->>WSS: display.lottery_draw
   WSS->>App: kiểm tra game, mode, số và giới hạn text
   App->>TFT: các ô số gold chạy rồi dừng lần lượt
@@ -33,8 +38,8 @@ số Power đặc biệt hoặc độ dài nội dung không hợp lệ. Robot k
 | Trường hợp | TFT | OLED phụ |
 | --- | --- | --- |
 | Tra Mega/Power theo kỳ | Sáu số chính lớn, đậm; Power có thêm ô số đặc biệt | Tóm tắt ngắn nếu màn hình khả dụng |
-| Xin số tham khảo XSKT | Một số hai chữ số từ API; mặc định Miền Nam nếu không nêu miền | Tóm tắt ngắn nếu màn hình khả dụng |
-| Xin số may mắn Mega/Power | Sáu số khác nhau trong miền hợp lệ | Tóm tắt ngắn nếu màn hình khả dụng |
+| Xin số tham khảo XSKT | Một đuôi hai chữ số từ LR1-365; mặc định Miền Nam nếu không nêu miền | Tóm tắt ngắn nếu màn hình khả dụng |
+| Xin số may mắn Mega/Power | Sáu bóng chính do LR1-365 xếp hạng trong miền hợp lệ | Tóm tắt ngắn nếu màn hình khả dụng |
 | Có vé trúng/không trúng | Dòng trạng thái tương ứng, giữ màu tương phản | Không khẳng định thưởng tiền mặt |
 
 Các ô số dùng nền tối, viền và chữ vàng gold; hiệu ứng chạy liên tục rồi dừng từng ô theo thứ tự. Với một số XSKT, chữ số lớn hơn và căn giữa trong ô. Tiêu đề giữ gọn là “Số may mắn”; loại hình/miền nằm ở dòng dưới, còn footer được nâng lên để không bị cắt.
@@ -56,8 +61,12 @@ Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XS
 
 **Trạng thái:** đã tích hợp, build và được chủ robot nghiệm thu trên thiết bị thật.
 
-Backend chỉ gọi XoSoAPI khi người dùng hỏi. Số tham khảo XSKT dùng API soi cầu, mặc định miền Nam;
-số Mega/Power vẫn ngẫu nhiên tại backend. Không có polling, webhook hay lưu kết quả. Chi tiết xem
+Khi người dùng hỏi, Backend MCP gọi Lottery API nội bộ qua service token và lấy
+dự báo LR1-365 từ kho kết quả tự host. XSKT hiển thị số xếp hạng đầu tiên, năm
+lựa chọn phụ được đọc trong câu trả lời; Vietlott hiển thị sáu bóng chính.
+Firmware vẫn nhận payload `display.lottery_draw` cũ, không có API key và
+không tự tính số. Không có polling hay lưu lựa chọn. Mô hình thống kê lịch sử
+không bảo đảm trúng hoặc làm tăng cơ hội. Chi tiết xem
 [tài liệu dịch vụ xổ số](../../../../../../../xiaozhi-kynangso-services/docs/features/lottery/README.md).
 
 ### Lịch xổ số theo thứ trong tuần

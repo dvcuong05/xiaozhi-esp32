@@ -17,9 +17,11 @@ qua GET/POST `/api/info_shuttle`. NVS đọc được record phiên bản 1/2 c�
 
 ## 🎨 Theme TFT từ MyRobot Studio
 
-Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thu-vien/man-hinh-cho-dong) thiết kế riêng bố cục của thẻ **Thời tiết**. Người dùng chọn phong cách nền hoặc ảnh riêng, kéo thả các trường, bật/tắt lớp, đổi màu/cỡ chữ và thêm chữ/icon tĩnh. Bản xem trước lấy thời tiết hiện tại của TP. Hồ Chí Minh. Robot dùng địa điểm đã cấu hình để cập nhật nhiệt độ, độ ẩm, gió, điều kiện và biểu tượng tự đổi. Mẫu **Đồng hồ lật** hiển thị bốn chữ số trên các lá số riêng và chạy hiệu ứng co/lật mỗi khi phút hoặc giờ đổi.
+Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thu-vien/man-hinh-cho-dong) thiết kế riêng bố cục của thẻ **Thời tiết**. Người dùng chọn phong cách nền hoặc ảnh riêng, kéo thả các trường, bật/tắt lớp, đổi màu/cỡ chữ và thêm chữ/icon tĩnh. Bản xem trước lấy thời tiết hiện tại của TP. Hồ Chí Minh. Robot dùng địa điểm đã cấu hình để cập nhật nhiệt độ, độ ẩm, gió, điều kiện và biểu tượng tự đổi. Mẫu **Đồng hồ lật** hiển thị giờ bằng nét số 7 đoạn vuông kiểu đồng hồ điện tử trên các lá số riêng và chạy hiệu ứng co/lật mỗi khi phút hoặc giờ đổi. Mẫu **Đồng hồ đo** thêm các ô nhiệt độ, độ ẩm và gió có vòng chia độ trang trí; số liệu vẫn lấy từ trường động của robot.
 
 Trong Studio, chọn lớp **Đồng hồ** để chuyển **Kiểu đồng hồ** giữa **Thông thường** và **Lật kiểu xé lịch**. Kiểu này được ghi vào trường tùy chọn `clock_style` trong `theme.json`; pack cũ không có trường đó tiếp tục dùng đồng hồ thông thường.
+
+Các mẫu dùng đồng hồ lật mặc định lấy hình số 7 đoạn từ firmware. Nền, viền và họa tiết vòng đo của mẫu **Đồng hồ đo** nằm trong ảnh RGB565 của pack, còn giờ và số liệu thời tiết tiếp tục được firmware cập nhật động.
 
 ### Cài và chọn nhiều theme
 

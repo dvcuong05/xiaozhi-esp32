@@ -3,6 +3,7 @@
 
 #include <lvgl.h>
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -53,9 +54,11 @@ private:
         std::string text;
     };
     struct FlipClockDigit {
-        lv_obj_t* label = nullptr;
+        lv_obj_t* card = nullptr;
+        std::array<lv_obj_t*, 7> segments{};
         std::string text;
         std::string pending;
+        uint32_t color = 0xEAFBFF;
         bool animating = false;
     };
     std::vector<PackLabel> pack_labels_;
@@ -105,6 +108,8 @@ private:
     void UpdatePackLabels(const std::string& temperature, const std::string& location,
                           const std::string& condition);
     void UpdatePackFlipClock(const char* time);
+    static void SetPackFlipDigit(FlipClockDigit& digit, char value);
+    static void StartPackFlipCollapse(FlipClockDigit& digit);
     void StopPackFlipAnimations();
     static void SetPackFlipScale(void* object, int32_t scale);
     static void OnPackFlipCollapseComplete(lv_anim_t* animation);

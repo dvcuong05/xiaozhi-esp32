@@ -44,6 +44,9 @@ const CardPalette& Palette(int color_theme) {
     return kCardPalettes[index];
 }
 
+constexpr std::array<uint8_t, 10> kSevenSegmentDigits = {0x3F, 0x06, 0x5B, 0x4F, 0x66,
+                                                         0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+
 lv_obj_t* Shape(lv_obj_t* parent, int x, int y, int width, int height, uint32_t color,
                 int radius = 6, lv_opa_t opacity = LV_OPA_COVER) {
     auto* object = lv_obj_create(parent);
@@ -460,38 +463,66 @@ void RobotInfoShuttleView::BuildPackFlipClock(const WaitScreenElement& element) 
         colon_width =
             std::max(7, std::min(colon_width, available_width - digit_width * 4 - gap * 4));
     }
-    const auto* font = FontForSize(element.size);
-    const int card_height = std::clamp(
-        std::max(element.size * 13 / 10, static_cast<int>(font->line_height) + 4), 24, 68);
+    const int card_height = std::clamp(element.size * 15 / 10, 30, 72);
     const int y = std::clamp(element.y, 0, std::max(0, height_ - card_height));
     int x = origin_x;
     const auto create_digit = [&](FlipClockDigit& digit, int position_x) {
         auto* card =
-            Shape(weather_page_, position_x, y, digit_width, card_height, 0x101827, 5, LV_OPA_90);
+            Shape(weather_page_, position_x, y, digit_width, card_height, 0x101827, 2, LV_OPA_90);
         lv_obj_set_style_border_color(card, lv_color_hex(0x536174), 0);
         lv_obj_set_style_border_width(card, 1, 0);
-        auto* label = Label(card, 0, 0, digit_width, card_height, "", element.color, font,
-                            LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_CLIP);
-        lv_obj_set_style_transform_pivot_y(label, card_height / 2, 0);
-        lv_obj_set_style_transform_scale_y(label, 256, 0);
         Shape(card, 2, card_height / 2, std::max(1, digit_width - 4), 1, 0x070C14, 0);
-        digit.label = label;
+        digit.card = card;
+        digit.color = element.color;
+
+        const int thickness = std::max(3, std::min(digit_width, card_height) / 9);
+        const int horizontal_x = thickness;
+        const int horizontal_width = std::max(1, digit_width - thickness * 2);
+        const int top_y = thickness;
+        const int middle_y = (card_height - thickness) / 2;
+        const int bottom_y = card_height - thickness * 2;
+        const int upper_y = thickness * 2;
+        const int vertical_height = std::max(1, middle_y - upper_y);
+        const int lower_y = middle_y + thickness;
+        const int lower_height = std::max(1, bottom_y - lower_y);
+        const int left_x = std::max(1, thickness / 2);
+        const int right_x = digit_width - left_x - thickness;
+        const std::array<int, 7> segment_x = {horizontal_x, right_x, right_x,     horizontal_x,
+                                              left_x,       left_x,  horizontal_x};
+        const std::array<int, 7> segment_y = {top_y,   upper_y, lower_y, bottom_y,
+                                              lower_y, upper_y, middle_y};
+        const std::array<int, 7> segment_width = {horizontal_width, thickness, thickness,
+                                                  horizontal_width, thickness, thickness,
+                                                  horizontal_width};
+        const std::array<int, 7> segment_height = {thickness, vertical_height, lower_height,
+                                                   thickness, lower_height,    vertical_height,
+                                                   thickness};
+        for (std::size_t i = 0; i < digit.segments.size(); ++i) {
+            auto* segment = Shape(card, segment_x[i], segment_y[i], segment_width[i],
+                                  segment_height[i], 0x334252, 0, LV_OPA_50);
+            lv_obj_set_style_transform_pivot_x(segment, digit_width / 2 - segment_x[i], 0);
+            lv_obj_set_style_transform_pivot_y(segment, card_height / 2 - segment_y[i], 0);
+            lv_obj_set_style_transform_scale_y(segment, 256, 0);
+            digit.segments[i] = segment;
+        }
     };
     create_digit(pack_flip_digits_[0], x);
     x += digit_width + gap;
     create_digit(pack_flip_digits_[1], x);
     x += digit_width + gap;
 
-    auto* colon = Label(weather_page_, x, y, colon_width, card_height, ":", element.color, font,
-                        LV_TEXT_ALIGN_CENTER, LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_transform_pivot_y(colon, card_height / 2, 0);
+    const int colon_dot = std::max(3, element.size / 9);
+    Shape(weather_page_, x + (colon_width - colon_dot) / 2, y + card_height / 3 - colon_dot / 2,
+          colon_dot, colon_dot, element.color, 0);
+    Shape(weather_page_, x + (colon_width - colon_dot) / 2, y + card_height * 2 / 3 - colon_dot / 2,
+          colon_dot, colon_dot, element.color, 0);
     x += colon_width + gap;
     create_digit(pack_flip_digits_[2], x);
     x += digit_width + gap;
     create_digit(pack_flip_digits_[3], x);
     pack_flip_clock_active_ =
         std::all_of(std::begin(pack_flip_digits_), std::end(pack_flip_digits_),
-                    [](const auto& digit) { return digit.label != nullptr; });
+                    [](const auto& digit) { return digit.card != nullptr; });
 }
 
 void RobotInfoShuttleView::UpdatePackFlipClock(const char* time) {
@@ -505,50 +536,80 @@ void RobotInfoShuttleView::UpdatePackFlipClock(const char* time) {
         const std::string value(1, *current);
         if (digit.text.empty()) {
             digit.text = value;
-            lv_label_set_text(digit.label, digit.text.c_str());
+            SetPackFlipDigit(digit, *current);
             continue;
         }
-        if (digit.text == value || digit.pending == value)
+        if (digit.text == value) {
+            if (digit.animating)
+                digit.pending = digit.text;
+            continue;
+        }
+        if (digit.pending == value)
             continue;
         digit.pending = value;
         if (digit.animating)
             continue;
-        digit.animating = true;
-        lv_anim_t animation;
-        lv_anim_init(&animation);
-        lv_anim_set_var(&animation, digit.label);
-        lv_anim_set_user_data(&animation, &digit);
-        lv_anim_set_exec_cb(&animation, SetPackFlipScale);
-        lv_anim_set_values(&animation, 256, 0);
-        lv_anim_set_duration(&animation, 150);
-        lv_anim_set_path_cb(&animation, lv_anim_path_ease_in);
-        lv_anim_set_completed_cb(&animation, OnPackFlipCollapseComplete);
-        lv_anim_start(&animation);
+        StartPackFlipCollapse(digit);
     }
+}
+
+void RobotInfoShuttleView::SetPackFlipDigit(FlipClockDigit& digit, char value) {
+    if (value < '0' || value > '9')
+        return;
+    const uint8_t mask = kSevenSegmentDigits[static_cast<std::size_t>(value - '0')];
+    for (std::size_t i = 0; i < digit.segments.size(); ++i) {
+        auto* segment = digit.segments[i];
+        if (segment == nullptr)
+            continue;
+        const bool active = (mask & (1U << i)) != 0;
+        lv_obj_set_style_bg_color(segment, lv_color_hex(active ? digit.color : 0x334252), 0);
+        lv_obj_set_style_bg_opa(segment, active ? LV_OPA_COVER : LV_OPA_50, 0);
+    }
+}
+
+void RobotInfoShuttleView::StartPackFlipCollapse(FlipClockDigit& digit) {
+    digit.animating = true;
+    lv_anim_t animation;
+    lv_anim_init(&animation);
+    lv_anim_set_var(&animation, &digit);
+    lv_anim_set_user_data(&animation, &digit);
+    lv_anim_set_exec_cb(&animation, SetPackFlipScale);
+    lv_anim_set_values(&animation, 256, 0);
+    lv_anim_set_duration(&animation, 150);
+    lv_anim_set_path_cb(&animation, lv_anim_path_ease_in);
+    lv_anim_set_completed_cb(&animation, OnPackFlipCollapseComplete);
+    lv_anim_start(&animation);
 }
 
 void RobotInfoShuttleView::StopPackFlipAnimations() {
     for (auto& digit : pack_flip_digits_) {
-        if (digit.label != nullptr)
-            lv_anim_delete(digit.label, SetPackFlipScale);
+        if (digit.card != nullptr)
+            lv_anim_delete(&digit, SetPackFlipScale);
         digit = {};
     }
     pack_flip_clock_active_ = false;
 }
 
-void RobotInfoShuttleView::SetPackFlipScale(void* object, int32_t scale) {
-    lv_obj_set_style_transform_scale_y(static_cast<lv_obj_t*>(object), scale, 0);
+void RobotInfoShuttleView::SetPackFlipScale(void* data, int32_t scale) {
+    auto* digit = static_cast<FlipClockDigit*>(data);
+    if (digit == nullptr)
+        return;
+    for (std::size_t i = 0; i < digit->segments.size(); ++i) {
+        if (digit->segments[i] != nullptr)
+            lv_obj_set_style_transform_scale_y(digit->segments[i], scale, 0);
+    }
 }
 
 void RobotInfoShuttleView::OnPackFlipCollapseComplete(lv_anim_t* animation) {
     auto* digit = static_cast<FlipClockDigit*>(animation->user_data);
-    if (digit == nullptr || digit->label == nullptr)
+    if (digit == nullptr || digit->card == nullptr)
         return;
     digit->text = digit->pending;
-    lv_label_set_text(digit->label, digit->text.c_str());
+    if (!digit->text.empty())
+        SetPackFlipDigit(*digit, digit->text.front());
     lv_anim_t expand;
     lv_anim_init(&expand);
-    lv_anim_set_var(&expand, digit->label);
+    lv_anim_set_var(&expand, digit);
     lv_anim_set_user_data(&expand, digit);
     lv_anim_set_exec_cb(&expand, SetPackFlipScale);
     lv_anim_set_values(&expand, 0, 256);
@@ -560,8 +621,11 @@ void RobotInfoShuttleView::OnPackFlipCollapseComplete(lv_anim_t* animation) {
 
 void RobotInfoShuttleView::OnPackFlipExpandComplete(lv_anim_t* animation) {
     auto* digit = static_cast<FlipClockDigit*>(animation->user_data);
-    if (digit != nullptr)
+    if (digit != nullptr) {
         digit->animating = false;
+        if (!digit->pending.empty() && digit->pending != digit->text)
+            StartPackFlipCollapse(*digit);
+    }
 }
 
 void RobotInfoShuttleView::OnPackClockTimer(lv_timer_t* timer) {

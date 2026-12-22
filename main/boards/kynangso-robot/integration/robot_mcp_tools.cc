@@ -362,8 +362,7 @@ static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
         config.mode = kynangso::DistanceMountMode::Desk;
         config.enabled = true;
     } else {
-        return std::unexpected(
-            "action nhận enable, disable, forward, desk hoặc calibrate.");
+        return std::unexpected("action nhận enable, disable, forward, desk hoặc calibrate.");
     }
 
     if (!controller.ConfigureDistanceSafety(config))
@@ -375,7 +374,8 @@ static ToolResult ConfigureDistanceSafety(kynangso::RobotController& controller,
     if (action == "disable")
         return "Đã tắt interlock VL53L0X. Cảm biến vẫn đo để có thể truy vấn trạng thái.";
     if (updated.config.mode == kynangso::DistanceMountMode::Desk && !updated.calibrated)
-        return "Đã bật bảo vệ mép bàn. Đặt robot yên trên mặt phẳng rồi yêu cầu hiệu chuẩn mặt bàn.";
+        return "Đã bật bảo vệ mép bàn. Đặt robot yên trên mặt phẳng rồi yêu cầu hiệu chuẩn mặt "
+               "bàn.";
     if (!updated.sensor_ready || !updated.reading_valid)
         return "Đã lưu cấu hình bảo vệ. Chưa có số đo cảm biến mới nên lệnh tiến đang bị chặn.";
     if (action == "forward")
@@ -518,7 +518,7 @@ static ToolResult GetInfoShuttleStatus(kynangso::RobotController& controller) {
     const auto config = controller.GetInfoShuttleConfig();
     cJSON* status = cJSON_CreateObject();
     if (status == nullptr)
-        return std::unexpected("Không cấp phát được phản hồi trạng thái màn hình chính động");
+        return std::unexpected("Không cấp phát được phản hồi trạng thái màn hình chờ động");
 
     cJSON_AddBoolToObject(status, "enabled", config.enabled);
     cJSON_AddStringToObject(status, "order", config.random ? "random" : "sequence");
@@ -530,7 +530,7 @@ static ToolResult GetInfoShuttleStatus(kynangso::RobotController& controller) {
     char* json = cJSON_PrintUnformatted(status);
     cJSON_Delete(status);
     if (json == nullptr)
-        return std::unexpected("Không mã hóa được trạng thái màn hình chính động");
+        return std::unexpected("Không mã hóa được trạng thái màn hình chờ động");
     std::string result(json);
     cJSON_free(json);
     return result;
@@ -541,7 +541,7 @@ static ToolResult SetInfoShuttleEnabled(kynangso::RobotController& controller,
     auto config = controller.GetInfoShuttleConfig();
     config.enabled = properties["enabled"].value<bool>();
     if (!controller.ConfigureInfoShuttle(config))
-        return std::unexpected("Không lưu được cấu hình màn hình chính động");
+        return std::unexpected("Không lưu được cấu hình màn hình chờ động");
     return GetInfoShuttleStatus(controller);
 }
 
@@ -554,14 +554,13 @@ static ToolResult ConfigureInfoShuttle(kynangso::RobotController& controller,
     config.show_schedule = properties["show_schedule"].value<bool>();
     config.show_weather = properties["show_weather"].value<bool>();
     if (!controller.ConfigureInfoShuttle(config))
-        return std::unexpected(
-            "Cấu hình màn hình chính động không hợp lệ; cần bật ít nhất một thẻ");
+        return std::unexpected("Cấu hình màn hình chờ động không hợp lệ; cần bật ít nhất một thẻ");
     return GetInfoShuttleStatus(controller);
 }
 
 static ToolResult AdvanceInfoShuttle(kynangso::RobotController& controller) {
     if (!controller.AdvanceInfoShuttle())
-        return std::unexpected("Màn hình chính động đang tắt; hãy bật trước khi chuyển thẻ");
+        return std::unexpected("Màn hình chờ động đang tắt; hãy bật trước khi chuyển thẻ");
     return "Đã gửi yêu cầu chuyển thẻ. Nội dung TFT được ưu tiên vẫn giữ nguyên.";
 }
 
@@ -660,9 +659,9 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     mcp.AddUserOnlyTool(
         "self.robot.edison",
         "Bật hoặc tắt đèn Edison, hoặc thử hiệu ứng vàng/xanh. "
-                            "mode: on, off, warm_on, warm_off, cool_on, cool_off, auto, police, "
-                            "burst, strobe, double, triple, sweep, hazard, music, duet, find, night, beacon, "
-                            "warm, cool, celebrate.",
+        "mode: on, off, warm_on, warm_off, cool_on, cool_off, auto, police, "
+        "burst, strobe, double, triple, sweep, hazard, music, duet, find, night, beacon, "
+        "warm, cool, celebrate.",
         PropertyList({edison_mode}), [&controller](const PropertyList& properties) -> ToolResult {
             auto& edison = controller.Edison();
             return edison.SetMode(properties["mode"].value<std::string>());
@@ -792,7 +791,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
             cJSON_AddNumberToObject(
                 j, "days", op == "repeat" ? p["repeat_days"].value<int>() : p["days"].value<int>());
             auto result = op.starts_with("focus_") ? controller.FocusNote(j, op == "focus_status")
-                              : controller.TimeService().Command(j);
+                                                   : controller.TimeService().Command(j);
             cJSON_Delete(j);
             return result;
         });
@@ -1027,9 +1026,10 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                 std::string unavailable_reason;
                 if (controller.StartExploration(&unavailable_reason))
                     return "Robot bắt đầu tự khám phá chậm. Nói dừng để kết thúc.";
-                return std::unexpected(unavailable_reason.empty()
-                                           ? "Chưa thể bắt đầu tự khám phá; hãy kiểm tra trạng thái robot."
-                                           : unavailable_reason);
+                return std::unexpected(
+                    unavailable_reason.empty()
+                        ? "Chưa thể bắt đầu tự khám phá; hãy kiểm tra trạng thái robot."
+                        : unavailable_reason);
             }
             if (mode != "lively")
                 return std::unexpected("Hành vi không hợp lệ.");
@@ -1075,7 +1075,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                     return true;
                 return std::unexpected(
                     "Đèn Edison đang tắt hoặc chế độ không hợp lệ. "
-                                       "Hãy bật đèn trước khi chọn hiệu ứng.");
+                    "Hãy bật đèn trước khi chọn hiệu ứng.");
             }
             return SetRobotEmotion(controller, properties);
         });
@@ -1088,12 +1088,13 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     oled_text.SetMaxLength(240);
     mcp.AddTool(
         "self.robot.oled",
-        "Quản lý OLED phụ khi người dùng yêu cầu. action=set_mode với mode=clock/marquee/status/off; "
+        "Quản lý OLED phụ khi người dùng yêu cầu. action=set_mode với "
+        "mode=clock/marquee/status/off; "
         "action=set_speed với speed=1..5 (lưu tốc độ chữ chạy); action=show_text với text, "
         "duration_ms=1000..30000 và speed=1..5 để hiện chữ tạm thời. Không dùng để ghi nội dung "
         "vào TFT chính.",
-        PropertyList({oled_action, oled_mode,
-                      Property("speed", kPropertyTypeInteger, 2, 1, 5), oled_text,
+        PropertyList({oled_action, oled_mode, Property("speed", kPropertyTypeInteger, 2, 1, 5),
+                      oled_text,
                       Property("duration_ms", kPropertyTypeInteger, 10000, 1000, 30000)}),
         [&controller](const PropertyList& p) -> ToolResult {
             const auto action = p["action"].value<std::string>();
@@ -1108,17 +1109,16 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
     // Keep the former OLED operation names available to explicit user-tool clients.
     Property legacy_oled_mode("mode", kPropertyTypeString);
     legacy_oled_mode.SetMaxLength(16);
-    mcp.AddUserOnlyTool(
-        "self.robot.set_oled_mode", "Chọn chế độ màn hình OLED phụ.",
-        PropertyList({legacy_oled_mode}), [&controller](const PropertyList& properties) {
-            return SetRobotOledMode(controller, properties);
-        });
-    mcp.AddUserOnlyTool(
-        "self.robot.set_oled_marquee_speed", "Đặt tốc độ chữ chạy OLED phụ.",
-        PropertyList({Property("speed", kPropertyTypeInteger, 2, 1, 5)}),
-        [&controller](const PropertyList& properties) {
-            return SetRobotOledMarqueeSpeed(controller, properties);
-        });
+    mcp.AddUserOnlyTool("self.robot.set_oled_mode", "Chọn chế độ màn hình OLED phụ.",
+                        PropertyList({legacy_oled_mode}),
+                        [&controller](const PropertyList& properties) {
+                            return SetRobotOledMode(controller, properties);
+                        });
+    mcp.AddUserOnlyTool("self.robot.set_oled_marquee_speed", "Đặt tốc độ chữ chạy OLED phụ.",
+                        PropertyList({Property("speed", kPropertyTypeInteger, 2, 1, 5)}),
+                        [&controller](const PropertyList& properties) {
+                            return SetRobotOledMarqueeSpeed(controller, properties);
+                        });
     mcp.AddTool("self.robot.show_ip",
                 "Hiển thị địa chỉ IP Wi-Fi nội bộ của robot và trả IP để thông báo cho người dùng. "
                 "Dùng khi người dùng hỏi IP/địa chỉ webserver; cần robot đã kết nối Wi-Fi.",
@@ -1165,7 +1165,8 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         "Chỉ gọi khi người dùng muốn xáo trộn toàn bộ thứ tự một danh sách; hỗ trợ yêu cầu "
         "tiếng Việt và English. Chuyển các nhãn được đọc/nêu thành chuỗi `items`, mỗi nhãn một "
         "dòng, giữ nguyên nội dung và cả mục trùng lặp, không thêm số thứ tự/gạch đầu dòng. "
-        "Robot xáo trộn đồng đều 2-16 nhãn rồi vẽ danh sách đánh số từ 1 trên TFT, mỗi nhãn có màu nổi bật "
+        "Robot xáo trộn đồng đều 2-16 nhãn rồi vẽ danh sách đánh số từ 1 trên TFT, mỗi nhãn có màu "
+        "nổi bật "
         "ngẫu nhiên; màn hình hiển thị 30 giây và tự cuộn nếu danh sách dài. Không dùng tool này "
         "khi người dùng chỉ muốn chọn một mục thắng cuộc; trường hợp đó dùng random_choice. "
         "Nếu radio/nhạc/TV/đồng hồ hoặc giao diện TFT ưu tiên đang chạy, robot giữ nguyên giao "
@@ -1176,12 +1177,12 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
 
     mcp.AddTool(
         "self.robot.dynamic_main_screen.status",
-        "Chỉ gọi khi người dùng hỏi về Màn hình chính động (Dynamic Main Screen) trên TFT. "
+        "Chỉ gọi khi người dùng hỏi về Màn hình chờ động trên TFT. "
         "Trả cấu hình bật/tắt, thứ tự ngẫu nhiên hay tuần tự, chu kỳ và các thẻ đang được chọn.",
         PropertyList(),
         [&controller](const PropertyList&) { return GetInfoShuttleStatus(controller); });
     mcp.AddTool("self.robot.dynamic_main_screen.set_enabled",
-                "Bật hoặc tắt Màn hình chính động (Dynamic Main Screen) khi người dùng yêu cầu. "
+                "Bật hoặc tắt Màn hình chờ động khi người dùng yêu cầu. "
                 "enabled=true để bật, false để tắt; giữ nguyên các thẻ và chu kỳ đã cấu hình.",
                 PropertyList({Property("enabled", kPropertyTypeBoolean)}),
                 [&controller](const PropertyList& properties) {
@@ -1189,7 +1190,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
                 });
     mcp.AddTool(
         "self.robot.dynamic_main_screen.configure",
-        "Cấu hình các thẻ và chu kỳ của Màn hình chính động (Dynamic Main Screen) khi người dùng "
+        "Cấu hình các thẻ và chu kỳ của Màn hình chờ động khi người dùng "
         "nói rõ muốn chọn thẻ nào, đổi ngẫu nhiên/tuần tự hoặc đổi khoảng thời gian. random=true "
         "là "
         "ngẫu nhiên; false là khuôn mặt -> lịch -> thời tiết. interval_seconds từ 5 đến 120. Bật "
@@ -1207,7 +1208,7 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         });
     mcp.AddTool(
         "self.robot.dynamic_main_screen.next",
-        "Chuyển ngay sang thẻ tiếp theo trong các thẻ đã bật của Màn hình chính động. Chỉ gọi khi "
+        "Chuyển ngay sang thẻ tiếp theo trong các thẻ đã bật của Màn hình chờ động. Chỉ gọi khi "
         "người dùng yêu cầu đổi/bỏ qua thẻ; không dùng để che radio, nhạc, TV, đồng hồ hoặc màn "
         "hình "
         "ưu tiên khác. Nếu tính năng đang tắt, yêu cầu bật trước.",
@@ -1215,14 +1216,14 @@ void RegisterRobotMcpTools(kynangso::RobotController& controller) {
         [&controller](const PropertyList&) { return AdvanceInfoShuttle(controller); });
     mcp.AddTool(
         "self.robot.dynamic_main_screen.refresh_weather",
-        "Yêu cầu cập nhật thẻ thời tiết trên Màn hình chính động khi người dùng muốn làm mới thời "
+        "Yêu cầu cập nhật thẻ thời tiết trên Màn hình chờ động khi người dùng muốn làm mới thời "
         "tiết. "
-        "Chỉ dùng khi màn hình chính động và thẻ thời tiết đang bật; robot cần kết nối MCP server. "
+        "Chỉ dùng khi màn hình chờ động và thẻ thời tiết đang bật; robot cần kết nối MCP server. "
         "Lệnh chạy nền, không chặn hội thoại. Backend có thể trả dữ liệu cache tối đa 15 phút.",
         PropertyList(), [&controller](const PropertyList&) -> ToolResult {
             if (!controller.RefreshInfoShuttleWeather())
                 return std::unexpected(
-                    "Không thể làm mới thời tiết: hãy bật Màn hình chính động và thẻ Thời tiết, "
+                    "Không thể làm mới thời tiết: hãy bật Màn hình chờ động và thẻ Thời tiết, "
                     "đồng thời kiểm tra kết nối MCP server.");
             return "Đã xếp yêu cầu cập nhật thẻ thời tiết. Kết quả sẽ xuất hiện khi TFT rảnh.";
         });

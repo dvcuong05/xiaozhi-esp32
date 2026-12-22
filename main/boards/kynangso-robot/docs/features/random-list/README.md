@@ -24,7 +24,7 @@ Trợ lý giữ nguyên từng nhãn và gửi mỗi mục trên một dòng. Ro
    sách dài hơn vùng hiển thị, các mục cuộn từ trên xuống rồi lặp lại.
 4. Thẻ hiện trong 30 giây khi TFT rảnh. Radio, nhạc, TV, đồng hồ, ảnh và các màn hình ưu tiên
    khác luôn được giữ quyền hiển thị; bộ đếm danh sách tạm dừng khi bị che và tiếp tục khi TFT
-   rảnh. Sau khi thẻ kết thúc, Màn hình chính động được phép tiếp tục theo cấu hình.
+   rảnh. Sau khi thẻ kết thúc, Màn hình chờ động được phép tiếp tục theo cấu hình.
 
 ## Giới hạn
 

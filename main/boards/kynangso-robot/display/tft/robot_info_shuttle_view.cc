@@ -388,7 +388,8 @@ void RobotInfoShuttleView::SetWaitScreenPack(std::shared_ptr<const WaitScreenPac
         lv_obj_delete(weather_page_);
     weather_page_ = lv_obj_create(root_);
     BuildWeatherPage();
-    ShowWeather(latest_weather_summary_, latest_weather_location_, latest_weather_icon_);
+    ShowWeather(latest_weather_summary_, latest_weather_location_, latest_weather_icon_,
+                latest_humidity_, latest_wind_kmh_);
 }
 
 void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
@@ -404,6 +405,8 @@ void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
     std::strftime(date, sizeof(date), "%d/%m/%Y", &local);
     static constexpr const char* weekdays[] = {"Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư",
                                                "Thứ năm",  "Thứ sáu", "Thứ bảy"};
+    const std::string humidity = latest_humidity_ < 0 ? "—" : std::to_string(latest_humidity_) + "%";
+    const std::string wind = latest_wind_kmh_ < 0 ? "—" : std::to_string(latest_wind_kmh_) + " km/h";
     for (auto& field : pack_labels_) {
         const char* value = field.text.c_str();
         if (field.id == "time_group")
@@ -418,8 +421,11 @@ void RobotInfoShuttleView::UpdatePackLabels(const std::string& temperature,
             value = temperature.c_str();
         else if (field.id == "description")
             value = condition.c_str();
-        else if (field.id == "humidity" || field.id == "wind" || field.id == "rainprob" ||
-                 field.id == "amlich")
+        else if (field.id == "humidity")
+            value = humidity.c_str();
+        else if (field.id == "wind")
+            value = wind.c_str();
+        else if (field.id == "rainprob" || field.id == "amlich")
             value = "—";
         lv_label_set_text(field.object, value);
     }
@@ -667,10 +673,13 @@ void RobotInfoShuttleView::OnScheduleScrollTimer(lv_timer_t* timer) {
 }
 
 void RobotInfoShuttleView::ShowWeather(const std::string& summary,
-                                       const std::string& configured_location, int icon_kind) {
+                                       const std::string& configured_location, int icon_kind,
+                                       int humidity, int wind_kmh) {
     latest_weather_summary_ = summary;
     latest_weather_location_ = configured_location;
     latest_weather_icon_ = icon_kind;
+    latest_humidity_ = humidity;
+    latest_wind_kmh_ = wind_kmh;
     std::string temperature;
     std::string location;
     std::string condition;

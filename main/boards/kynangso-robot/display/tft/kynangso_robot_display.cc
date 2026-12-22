@@ -1177,8 +1177,11 @@ void KyNangSoRobotDisplay::ConfigureInfoShuttle(const kynangso::InfoShuttleConfi
         (info_shuttle_config_.color_theme != config.color_theme ||
          info_shuttle_config_.calendar_theme != config.calendar_theme))
         info_shuttle_view_->SetColorThemes(config.calendar_theme, config.color_theme);
-    if (config.weather_location != info_shuttle_config_.weather_location)
+    if (config.weather_location != info_shuttle_config_.weather_location) {
         info_shuttle_weather_.clear();
+        info_shuttle_humidity_ = info_shuttle_wind_kmh_ = -1;
+        info_shuttle_weather_icon_ = -1;
+    }
     info_shuttle_config_ = config;
     info_shuttle_card_ = InfoShuttleCard::None;
     info_shuttle_active_ = false;
@@ -1203,18 +1206,22 @@ void KyNangSoRobotDisplay::SetUpcomingScheduleProvider(
         upcoming_schedule_provider_ = std::move(provider);
 }
 
-void KyNangSoRobotDisplay::SetInfoShuttleWeather(const std::string& summary, int icon_kind) {
+void KyNangSoRobotDisplay::SetInfoShuttleWeather(const std::string& summary, int icon_kind,
+                                              int humidity, int wind_kmh) {
     DisplayLockGuard lock(this);
     if (!lock)
         return;
     info_shuttle_weather_ = summary;
     weather_received_at_ = lv_tick_get();
     info_shuttle_weather_icon_ = icon_kind;
+    info_shuttle_humidity_ = humidity;
+    info_shuttle_wind_kmh_ = wind_kmh;
     if (info_shuttle_active_ && info_shuttle_card_ == InfoShuttleCard::Weather &&
         GetUiMode() == UiMode::InfoShuttle && info_shuttle_view_ != nullptr)
         info_shuttle_view_->ShowWeather(info_shuttle_weather_,
                                         info_shuttle_config_.weather_location,
-                                        info_shuttle_weather_icon_);
+                                        info_shuttle_weather_icon_,
+                                        info_shuttle_humidity_, info_shuttle_wind_kmh_);
 }
 
 void KyNangSoRobotDisplay::SetWaitScreenPack(std::shared_ptr<const kynangso::WaitScreenPack> pack) {
@@ -1312,7 +1319,9 @@ void KyNangSoRobotDisplay::OnDailyBriefingTimer(lv_timer_t* timer) {
             const bool fresh = lv_tick_elaps(self->weather_received_at_) <= 30 * 60 * 1000;
             self->info_shuttle_view_->ShowWeather(fresh ? self->info_shuttle_weather_ : "",
                                                   self->info_shuttle_config_.weather_location,
-                                                  fresh ? self->info_shuttle_weather_icon_ : -1);
+                                                  fresh ? self->info_shuttle_weather_icon_ : -1,
+                                                  fresh ? self->info_shuttle_humidity_ : -1,
+                                                  fresh ? self->info_shuttle_wind_kmh_ : -1);
         } else {
             auto next = self->daily_schedules_.events.front();
             next.time = next.prepare_at.substr(11, 5);
@@ -1388,7 +1397,8 @@ void KyNangSoRobotDisplay::RenderInfoShuttleCard() {
         case InfoShuttleCard::Weather:
             info_shuttle_view_->ShowWeather(info_shuttle_weather_,
                                             info_shuttle_config_.weather_location,
-                                            info_shuttle_weather_icon_);
+                                            info_shuttle_weather_icon_,
+                                        info_shuttle_humidity_, info_shuttle_wind_kmh_);
             break;
         case InfoShuttleCard::None:
             break;

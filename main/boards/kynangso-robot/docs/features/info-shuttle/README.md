@@ -17,7 +17,7 @@ qua GET/POST `/api/info_shuttle`. NVS đọc được record phiên bản 1/2 c�
 
 ## 🎨 Theme TFT từ MyRobot Studio
 
-Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thiet-ke-man-hinh-cho) thiết kế riêng bố cục của thẻ **Thời tiết**. Người dùng chọn phong cách nền hoặc ảnh riêng, kéo thả các trường, bật/tắt lớp, đổi màu/cỡ chữ và thêm chữ/icon tĩnh. Bản xem trước dùng dữ liệu mẫu, còn robot thay đồng hồ, ngày, địa điểm, nhiệt độ và điều kiện bằng dữ liệu thiết bị.
+Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thu-vien/man-hinh-cho-dong) thiết kế riêng bố cục của thẻ **Thời tiết**. Người dùng chọn phong cách nền hoặc ảnh riêng, kéo thả các trường, bật/tắt lớp, đổi màu/cỡ chữ và thêm chữ/icon tĩnh. Bản xem trước lấy thời tiết hiện tại của TP. Hồ Chí Minh. Robot dùng địa điểm đã cấu hình để cập nhật nhiệt độ, độ ẩm, gió, điều kiện và biểu tượng tự đổi.
 
 ### Cài và chọn nhiều theme
 
@@ -28,7 +28,7 @@ Studio [Màn hình chờ động trên MyRobot](https://myrobot.kynangso.com/thi
 
 Robot nhớ pack đang chọn trong NVS. File phải còn trên microSD để dùng sau khi khởi động lại. Pack có ZIP STORE, CRC, giới hạn 1 MiB và ảnh nền 240 × 240 RGB565 để vẽ trực tiếp. Schema JSON có cấu trúc theme thời tiết DND; ảnh RGB565 là phần mở rộng riêng cho runtime KyNangSo. Firmware ánh xạ cỡ chữ về font đã biên dịch và không giải mã PNG trên robot.
 
-Studio không tải thiết kế lên backend và không kết nối trực tiếp tới robot. Người dùng tải file về máy rồi chuyển lên microSD qua webserver nội bộ. Pack chỉ thay thẻ Thời tiết; cơ chế luân phiên khuôn mặt/lịch/thời tiết và các quyền ưu tiên TFT hiện có không đổi. Độ ẩm, gió, âm lịch và xác suất mưa chưa được vẽ live vì luồng thời tiết chưa cung cấp các trường đó.
+Studio không tải thiết kế lên backend và không kết nối trực tiếp tới robot. Người dùng tải file về máy rồi chuyển lên microSD qua webserver nội bộ. Pack chỉ thay thẻ Thời tiết; cơ chế luân phiên khuôn mặt/lịch/thời tiết và các quyền ưu tiên TFT hiện có không đổi. Nếu backend chưa trả độ ẩm hoặc tốc độ gió, các lớp tương ứng hiện dấu gạch. Âm lịch và xác suất mưa chưa có dữ liệu.
 
 Luồng hội thoại, radio, nhạc, live TV, đồng hồ/đếm giờ, ảnh, Bluetooth, QR, boot console, xem
 trước khuôn mặt, phụ đề và thông báo có quyền ưu tiên TFT. Khi một trạng thái như vậy bắt đầu,

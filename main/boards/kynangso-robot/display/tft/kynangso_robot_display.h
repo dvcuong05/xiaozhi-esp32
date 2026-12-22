@@ -64,7 +64,8 @@ public:
     bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules, bool single_card = false,
                             const char* heading = nullptr, bool page_each_item = false,
                             const char* title = "Calendar");
-    void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1);
+    void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1,
+                               int humidity = -1, int wind_kmh = -1);
     void SetWaitScreenPack(std::shared_ptr<const kynangso::WaitScreenPack> pack);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     bool StartExploration(std::string* unavailable_reason = nullptr);
@@ -261,6 +262,8 @@ private:
     int daily_briefing_rendered_stage_ = 0;
     static void OnDailyBriefingTimer(lv_timer_t* timer);
     bool CanPresentDailyBriefing(UiMode base_mode) const;
+    int info_shuttle_humidity_ = -1;
+    int info_shuttle_wind_kmh_ = -1;
     int info_shuttle_weather_icon_ = -1;
     InfoShuttleCard info_shuttle_card_ = InfoShuttleCard::None;
     bool info_shuttle_active_ = false;

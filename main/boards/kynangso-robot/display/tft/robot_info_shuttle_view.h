@@ -29,7 +29,7 @@ public:
     void ShowSchedule(const UpcomingScheduleList& schedules, const char* heading = "- TODO",
                       const char* title = "Calendar");
     void ShowWeather(const std::string& summary, const std::string& configured_location,
-                     int icon_kind = -1);
+                     int icon_kind = -1, int humidity = -1, int wind_kmh = -1);
     void SetWaitScreenPack(std::shared_ptr<const WaitScreenPack> pack);
     void SetVisible(bool visible);
 
@@ -83,6 +83,8 @@ private:
     bool weather_animation_active_ = false;
     std::string latest_weather_summary_;
     std::string latest_weather_location_;
+    int latest_humidity_ = -1;
+    int latest_wind_kmh_ = -1;
     int latest_weather_icon_ = -1;
     std::string latest_pack_temperature_;
     std::string latest_pack_location_;

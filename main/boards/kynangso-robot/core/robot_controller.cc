@@ -468,8 +468,17 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
             if (!weather_stop_.load() && cJSON_IsString(summary) && summary->valuestring &&
                 std::strlen(summary->valuestring) <= 192 &&
                 settings_.LoadInfoShuttle().weather_location == config.weather_location) {
+                const auto read_metric = [response](const char* name, int maximum) {
+                    const auto* value = cJSON_GetObjectItemCaseSensitive(response, name);
+                    if (!cJSON_IsNumber(value) || !(value->valuedouble >= 0 &&
+                                                    value->valuedouble <= maximum))
+                        return -1;
+                    return static_cast<int>(value->valuedouble + 0.5);
+                };
                 display_.SetInfoShuttleWeather(summary->valuestring,
-                                               cJSON_IsNumber(icon) ? icon->valueint : -1);
+                                               cJSON_IsNumber(icon) ? icon->valueint : -1,
+                                               read_metric("humidity_percent", 100),
+                                               read_metric("wind_speed_kmh", 500));
                 next = std::chrono::steady_clock::now() +
                        std::chrono::seconds(900 + esp_random() % 61);
             } else if (!weather_stop_.load() &&

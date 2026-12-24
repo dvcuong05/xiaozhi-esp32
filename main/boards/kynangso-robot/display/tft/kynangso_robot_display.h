@@ -14,6 +14,7 @@
 #include "display/tft/robot_random_list_view.h"
 #include "display/tft/robot_screen_layout.h"
 #include "display/tft/robot_spectrum.h"
+#include "display/tft/robot_story_view.h"
 #include "display/tft/robot_time_view.h"
 #include "features/bluetooth/bluetooth_service.h"
 #include "features/football/football_bulletin.h"
@@ -64,8 +65,8 @@ public:
     bool StartDailyBriefing(kynangso::UpcomingScheduleList schedules, bool single_card = false,
                             const char* heading = nullptr, bool page_each_item = false,
                             const char* title = "Calendar");
-    void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1,
-                               int humidity = -1, int wind_kmh = -1);
+    void SetInfoShuttleWeather(const std::string& summary, int icon_kind = -1, int humidity = -1,
+                               int wind_kmh = -1);
     void SetWaitScreenPack(std::shared_ptr<const kynangso::WaitScreenPack> pack);
     void PreviewFaceEmotion(const char* emotion, int duration_ms = 2000);
     bool StartExploration(std::string* unavailable_reason = nullptr);
@@ -114,6 +115,9 @@ public:
                                  const kynangso::LunarCalendarEvents& events = {},
                                  size_t event_count = 0, bool events_loaded = false);
     void ShowCulturalReading(const kynangso::CulturalReading& reading);
+    bool ShowStory(const std::string& title, const std::string& category, int duration_ms);
+    bool StopStory();
+    void SetStoryFinishedCallback(std::function<void()> callback);
 
 protected:
     void OnThemeTextFontChanged(const lv_font_t* text_font) override;
@@ -129,6 +133,7 @@ private:
         LotteryDraw,
         LunarCalendar,
         CulturalReading,
+        Story,
         AudioVisualizer,
         NameWheel,
         SdImage,
@@ -175,6 +180,10 @@ private:
     lv_timer_t* cultural_reading_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotCulturalReadingView> cultural_reading_view_;
     bool cultural_reading_active_ = false;
+    lv_timer_t* story_timer_ = nullptr;
+    std::unique_ptr<kynangso::RobotStoryView> story_view_;
+    bool story_active_ = false;
+    std::function<void()> story_finished_callback_;
     lv_timer_t* random_list_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotRandomListView> random_list_view_;
     bool random_list_active_ = false;
@@ -279,6 +288,7 @@ private:
     static void OnPaymentQrTimer(lv_timer_t* timer);
     static void OnLunarCalendarTimer(lv_timer_t* timer);
     static void OnCulturalReadingTimer(lv_timer_t* timer);
+    static void OnStoryTimer(lv_timer_t* timer);
     static void OnRandomListTimer(lv_timer_t* timer);
     static void OnMarketBulletinTimer(lv_timer_t* timer);
     static void OnSdImageTimer(lv_timer_t* timer);
@@ -294,6 +304,7 @@ private:
     void HidePaymentQr();
     void HideLunarCalendar();
     void HideCulturalReading();
+    void HideStory();
     void AppendBootConsoleLine(const char* text);
     void HideLegacyEmoji();
     void RenderBootConsole();

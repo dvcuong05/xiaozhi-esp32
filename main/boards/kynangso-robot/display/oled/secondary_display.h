@@ -41,6 +41,7 @@ public:
     void ShowText(const std::string& text, int duration_ms, int speed);
     void ShowInfo(const char* title, const char* value, const char* status, const char* detail,
                   int duration_ms, int scroll_step = 2, int scroll_interval_ms = 1000);
+    void ClearInfo();
     void ShowSafetyAlert(const char* reason, const char* detail);
     void ClearSafetyAlert();
     void SetBluetoothStatus(const std::string& text, int phase);

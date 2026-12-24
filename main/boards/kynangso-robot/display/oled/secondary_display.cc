@@ -535,7 +535,7 @@ void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char
                                 const char* detail, int duration_ms, int scroll_step,
                                 int scroll_interval_ms) {
     if (!enabled_ || second_display_mutex_ == nullptr || duration_ms < 1000 ||
-        duration_ms > 30000) {
+        duration_ms > 240000) {
         return;
     }
     xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
@@ -552,6 +552,24 @@ void SecondaryDisplay::ShowInfo(const char* title, const char* value, const char
     if (time_display_task_handle_ != nullptr) {
         xTaskNotifyGive(time_display_task_handle_);
     }
+}
+
+void SecondaryDisplay::ClearInfo() {
+    if (second_display_mutex_ == nullptr)
+        return;
+    xSemaphoreTake(second_display_mutex_, portMAX_DELAY);
+    const bool was_active = oled_info_display_active_;
+    oled_info_display_active_ = false;
+    oled_info_display_until_us_ = 0;
+    oled_info_title_[0] = '\0';
+    oled_info_value_[0] = '\0';
+    oled_info_status_[0] = '\0';
+    oled_info_detail_[0] = '\0';
+    if (was_active && enabled_ && available_)
+        RenderSecondOledLocked();
+    xSemaphoreGive(second_display_mutex_);
+    if (was_active && time_display_task_handle_ != nullptr)
+        xTaskNotifyGive(time_display_task_handle_);
 }
 
 void SecondaryDisplay::ShowSafetyAlert(const char* reason, const char* detail) {

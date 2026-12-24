@@ -101,6 +101,10 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
         lv_timer_delete(cultural_reading_timer_);
         cultural_reading_timer_ = nullptr;
     }
+    if (story_timer_ != nullptr) {
+        lv_timer_delete(story_timer_);
+        story_timer_ = nullptr;
+    }
     if (random_list_timer_ != nullptr) {
         lv_timer_delete(random_list_timer_);
         random_list_timer_ = nullptr;
@@ -114,6 +118,7 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     lottery_draw_view_.reset();
     lunar_calendar_view_.reset();
     cultural_reading_view_.reset();
+    story_view_.reset();
     if (sd_image_timer_ != nullptr) {
         lv_timer_delete(sd_image_timer_);
         sd_image_timer_ = nullptr;
@@ -403,6 +408,7 @@ void KyNangSoRobotDisplay::SetupUI() {
         std::make_unique<kynangso::RobotLunarCalendarView>(width_, height_, text_font);
     cultural_reading_view_ =
         std::make_unique<kynangso::RobotCulturalReadingView>(width_, height_, text_font);
+    story_view_ = std::make_unique<kynangso::RobotStoryView>(width_, height_, text_font);
     market_bulletin_view_ =
         std::make_unique<kynangso::RobotMarketBulletinView>(width_, height_, text_font);
     market_bulletin_timer_ = lv_timer_create(OnMarketBulletinTimer, 7000, this);
@@ -458,6 +464,9 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
         return UiMode::LotteryDraw;
     if (market_can_use_base_screen && market_bulletin_active_)
         return UiMode::MarketBulletin;
+    if ((base_mode == UiMode::NormalFace || base_mode == UiMode::AudioVisualizer) &&
+        story_active_ && !music_session_.IsActive())
+        return UiMode::Story;
     if ((base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList) &&
         lunar_calendar_active_)
         return UiMode::LunarCalendar;
@@ -567,6 +576,8 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
         lunar_calendar_view_->SetVisible(mode == UiMode::LunarCalendar);
     if (cultural_reading_view_ != nullptr)
         cultural_reading_view_->SetVisible(mode == UiMode::CulturalReading);
+    if (story_view_ != nullptr)
+        story_view_->SetVisible(mode == UiMode::Story);
     if (market_bulletin_view_ != nullptr)
         market_bulletin_view_->SetVisible(mode == UiMode::MarketBulletin);
     if (lottery_draw_view_ != nullptr)
@@ -928,6 +939,52 @@ void KyNangSoRobotDisplay::ShowCulturalReading(const kynangso::CulturalReading& 
     ApplyUiMode();
 }
 
+bool KyNangSoRobotDisplay::ShowStory(const std::string& title, const std::string& category,
+                                     int duration_ms) {
+    DisplayLockGuard lock(this);
+    if (!lock || !setup_ui_called_ || story_view_ == nullptr || duration_ms < 10000 ||
+        duration_ms > 240000 || title.empty() || title.size() > 120 || category.empty() ||
+        category.size() > 48)
+        return false;
+
+    const UiMode base_mode = GetBaseUiMode();
+    if (base_mode != UiMode::NormalFace && base_mode != UiMode::AudioVisualizer)
+        return false;
+    if (music_session_.IsActive() || live_tv_active_ || traffic_camera_active_)
+        return false;
+
+    HideStory();
+    story_timer_ = lv_timer_create(OnStoryTimer, duration_ms, this);
+    if (story_timer_ == nullptr)
+        return false;
+    lv_timer_set_repeat_count(story_timer_, 1);
+    story_view_->Show(title, category);
+    story_active_ = true;
+    ApplyUiMode();
+    return true;
+}
+
+bool KyNangSoRobotDisplay::StopStory() {
+    std::function<void()> finished_callback;
+    {
+        DisplayLockGuard lock(this);
+        if (!lock || !story_active_)
+            return false;
+        HideStory();
+        ApplyUiMode();
+        finished_callback = story_finished_callback_;
+    }
+    if (finished_callback)
+        finished_callback();
+    return true;
+}
+
+void KyNangSoRobotDisplay::SetStoryFinishedCallback(std::function<void()> callback) {
+    DisplayLockGuard lock(this);
+    if (lock)
+        story_finished_callback_ = std::move(callback);
+}
+
 void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
     DisplayLockGuard lock(this);
     if (!lock || !setup_ui_called_ || market_bulletin_view_ == nullptr ||
@@ -1033,6 +1090,27 @@ void KyNangSoRobotDisplay::HideCulturalReading() {
         lv_timer_delete(cultural_reading_timer_);
         cultural_reading_timer_ = nullptr;
     }
+}
+
+void KyNangSoRobotDisplay::HideStory() {
+    story_active_ = false;
+    if (story_timer_ != nullptr) {
+        lv_timer_delete(story_timer_);
+        story_timer_ = nullptr;
+    }
+}
+
+void KyNangSoRobotDisplay::OnStoryTimer(lv_timer_t* timer) {
+    auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
+    if (display == nullptr || display->story_timer_ != timer)
+        return;
+    display->story_timer_ = nullptr;
+    display->story_active_ = false;
+    display->ApplyUiMode();
+    const auto finished_callback = display->story_finished_callback_;
+    lv_timer_delete(timer);
+    if (finished_callback)
+        finished_callback();
 }
 
 void KyNangSoRobotDisplay::OnCulturalReadingTimer(lv_timer_t* timer) {
@@ -1526,6 +1604,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
     }
 
     bool music = false;
+    std::function<void()> story_finished_callback;
     {
         DisplayLockGuard lock(this);
         if (!lock) {
@@ -1538,6 +1617,18 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
                    std::strcmp(status, Lang::Strings::ERROR) == 0) {
             conversation_active_ = false;
+            if (story_active_ && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
+                HideStory();
+                story_finished_callback = story_finished_callback_;
+            }
+        }
+        if (story_active_ && story_view_ != nullptr) {
+            if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
+                story_view_->SetStatus("ĐANG KỂ");
+            else if (std::strcmp(status, Lang::Strings::LISTENING) == 0)
+                story_view_->SetStatus("ĐANG NGHE");
+            else if (std::strcmp(status, Lang::Strings::STANDBY) == 0)
+                story_view_->SetStatus("NÓI ‘KỂ TIẾP’");
         }
         if (screen_layout_ != nullptr && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
             // Status changes dismiss only the transient hint. Speaking text
@@ -1557,6 +1648,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
         if (speaking_callback_)
             speaking_callback_(std::strcmp(status, Lang::Strings::SPEAKING) == 0 && !music);
     }
+    if (story_finished_callback)
+        story_finished_callback();
     // The wire-level state remains speaking for tenclass music. Only the
     // presentation changes; do not break the transport's TTS lifecycle.
     SpiLcdDisplay::SetStatus(music ? "Music" : status);

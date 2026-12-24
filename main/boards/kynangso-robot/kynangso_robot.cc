@@ -8,10 +8,10 @@
 #include "display/oled/secondary_display.h"
 #include "display/tft/kynangso_robot_display.h"
 #include "features/firmware/robot_ota.h"
-#include "features/sepay/credit_voice.h"
 #include "features/live_tv/robot_live_tv.h"
 #include "features/live_tv/robot_tv_controller.h"
 #include "features/motion/robot_drive.h"
+#include "features/sepay/credit_voice.h"
 #include "features/storage/sd_storage.h"
 #include "features/time/vietnamese_lunar_calendar.h"
 #include "features/traffic_camera/robot_traffic_camera.h"
@@ -412,6 +412,17 @@ private:
             app.RequestStopMedia();
             return;
         }
+        if (controller_ && controller_->StopStory()) {
+            app.Schedule([state]() {
+                auto& app = Application::GetInstance();
+                if (state == kDeviceStateSpeaking)
+                    app.StartListening();
+                else if (state == kDeviceStateListening)
+                    app.StopListening();
+            });
+            ESP_LOGI(TAG, "Touch double-tap interrupted the active story");
+            return;
+        }
         if (controller_ && controller_->CancelWebPromptConversation()) {
             ESP_LOGI(TAG, "Touch double-tap canceled the web chat and returned the robot to idle");
             return;
@@ -605,14 +616,15 @@ public:
             const bool ring = cJSON_IsTrue(sound);
             const bool sample = cJSON_IsTrue(demo);
             cJSON_Delete(root);
-            Application::GetInstance().Schedule([this, label, ring, sample, speak, spoken_amount]() {
+            Application::GetInstance().Schedule([this, label, ring, sample, speak,
+                                                 spoken_amount]() {
                 kynangso::UpcomingScheduleList view;
                 view.clock_ready = true;
                 view.events.push_back({{}, {}, label, {}});
                 auto& app = Application::GetInstance();
                 const char* heading = sample ? "Mẫu thử" : "Tiền vào";
-                if (display_ && display_->StartDailyBriefing(std::move(view), true, heading,
-                                                            false, "SePay") &&
+                if (display_ &&
+                    display_->StartDailyBriefing(std::move(view), true, heading, false, "SePay") &&
                     ring && app.GetDeviceState() == kDeviceStateIdle &&
                     (!speak || !kynangso::SpeakCredit(sd_storage_, spoken_amount, sample)))
                     app.PlaySound(Lang::Sounds::OGG_POPUP);
@@ -802,6 +814,42 @@ public:
             cJSON_AddStringToObject(response, "status", "queued");
             cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
             accepted = true;
+        } else if (command == "display.story") {
+            const cJSON* action_json = cJSON_GetObjectItemCaseSensitive(root, "action");
+            if (!cJSON_IsString(action_json) || !action_json->valuestring || !controller_) {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("display.story requires an action and an available controller");
+            }
+            if (std::strcmp(action_json->valuestring, "stop") == 0) {
+                controller_->StopStory();
+                cJSON_AddStringToObject(response, "status", "stopped");
+                accepted = true;
+            } else if (std::strcmp(action_json->valuestring, "start") == 0) {
+                const cJSON* title_json = cJSON_GetObjectItemCaseSensitive(root, "title");
+                const cJSON* category_json = cJSON_GetObjectItemCaseSensitive(root, "category");
+                const cJSON* duration_json =
+                    cJSON_GetObjectItemCaseSensitive(root, "duration_seconds");
+                if (!cJSON_IsString(title_json) || !title_json->valuestring ||
+                    !cJSON_IsString(category_json) || !category_json->valuestring ||
+                    !cJSON_IsNumber(duration_json) ||
+                    duration_json->valuedouble != duration_json->valueint ||
+                    !controller_->ShowStory(title_json->valuestring, category_json->valuestring,
+                                            duration_json->valueint)) {
+                    cJSON_Delete(response);
+                    cJSON_Delete(root);
+                    return reject(
+                        "display.story start requires a valid title, category and duration");
+                }
+                cJSON_AddStringToObject(response, "status", "queued");
+                cJSON_AddNumberToObject(response, "duration_seconds", duration_json->valueint);
+                cJSON_AddBoolToObject(response, "oled_available", controller_->IsOledAvailable());
+                accepted = true;
+            } else {
+                cJSON_Delete(response);
+                cJSON_Delete(root);
+                return reject("display.story action must be start or stop");
+            }
         } else if (command == "display.market_bulletin") {
             const cJSON* tiles_json = cJSON_GetObjectItemCaseSensitive(root, "tiles");
             kynangso::MarketBulletin bulletin{};

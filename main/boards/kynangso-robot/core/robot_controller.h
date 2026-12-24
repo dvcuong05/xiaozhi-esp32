@@ -69,6 +69,8 @@ public:
                                  const VietnameseLunarDate& lunar, LunarCalendarEvents events = {},
                                  size_t event_count = 0, bool events_loaded = false);
     void ShowCulturalReading(CulturalReading reading);
+    bool ShowStory(std::string title, std::string category, int duration_seconds);
+    bool StopStory();
     bool OfflineDiagnosticsEnabled() const;
     bool ConfigureOfflineDiagnostics(bool enabled);
     bool ShowNews(std::string headline, std::string source);
@@ -167,6 +169,7 @@ private:
     QuickLearningSession quick_learning_;
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};
+    std::atomic<bool> story_active_{false};
     std::thread weather_worker_;
     RobotSettings& settings_;
     RobotDrive& drive_;
@@ -181,6 +184,7 @@ private:
         std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> wait_screen_alive_ =
         std::make_shared<std::atomic<bool>>(true);
+    std::shared_ptr<std::atomic<bool>> story_ui_alive_ = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> exploration_ui_alive_ =
         std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> safety_ui_alive_ = std::make_shared<std::atomic<bool>>(true);

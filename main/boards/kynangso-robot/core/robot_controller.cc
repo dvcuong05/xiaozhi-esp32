@@ -559,9 +559,21 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
         if (face_themes_)
             face_themes_->RequestEmotion(expression);
     });
+    display_.SetStoryFinishedCallback([this, life = story_ui_alive_, secondary = &secondary_]() {
+        story_active_.store(false);
+        Application::GetInstance().Schedule([life, secondary]() {
+            if (life->load())
+                secondary->ClearInfo();
+        });
+    });
 }
 
 RobotController::~RobotController() {
+    story_ui_alive_->store(false);
+    display_.SetStoryFinishedCallback({});
+    display_.StopStory();
+    story_active_.store(false);
+    secondary_.ClearInfo();
     StopScript();
     if (script_worker_.joinable())
         script_worker_.join();
@@ -945,6 +957,42 @@ void RobotController::ShowLunarCalendarResult(int solar_day, int solar_month, in
 void RobotController::ShowCulturalReading(CulturalReading reading) {
     Application::GetInstance().Schedule(
         [this, reading = std::move(reading)]() { display_.ShowCulturalReading(reading); });
+}
+
+bool RobotController::ShowStory(std::string title, std::string category, int duration_seconds) {
+    const auto has_control = [](const std::string& text) {
+        return std::any_of(text.begin(), text.end(),
+                           [](unsigned char value) { return value < 0x20 || value == 0x7f; });
+    };
+    if (title.empty() || title.size() > 120 || category.empty() || category.size() > 48 ||
+        duration_seconds < 30 || duration_seconds > 210 || has_control(title) ||
+        has_control(category))
+        return false;
+
+    const int display_duration_ms = std::min((duration_seconds + 15) * 1000, 240000);
+    story_active_.store(true);
+    Application::GetInstance().Schedule(
+        [this, title = std::move(title), category = std::move(category), display_duration_ms]() {
+            if (!display_.ShowStory(title, category, display_duration_ms)) {
+                story_active_.store(false);
+                return;
+            }
+            if (secondary_.IsAvailable()) {
+                secondary_.ShowInfo(title.c_str(), category.c_str(), "ĐANG KỂ", "Chạm đôi để ngắt",
+                                    display_duration_ms, 2, 900);
+            }
+        });
+    return true;
+}
+
+bool RobotController::StopStory() {
+    if (!story_active_.exchange(false))
+        return false;
+    Application::GetInstance().Schedule([this]() {
+        if (!display_.StopStory())
+            secondary_.ClearInfo();
+    });
+    return true;
 }
 
 bool RobotController::ShowNews(std::string headline, std::string source) {

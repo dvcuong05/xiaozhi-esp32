@@ -40,6 +40,10 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
   chuông khi robot đang phát media/nghe/nói, âm thanh fallback khi không có SD,
   và chạm xác nhận/snooze. Countdown/Pomodoro dùng thời gian đơn điệu và không
   khôi phục sau reboot theo quyết định hiện tại.
+- [ ] **Kể chuyện trên TFT/OLED**: nạp build N16R8, xác nhận thẻ tiêu đề/thể
+  loại và trạng thái kể/nghe, chạm đôi để ngắt, gọi `storytelling(action="stop")`,
+  rồi kiểm tra màn hình trở về giao diện thường. “Kể tiếp” lấy truyện mới, không
+  resume đúng giữa câu. [Workflow](features/storytelling/README.md).
 - [ ] **Nhật ký offline**: bật/tắt chủ động, xác nhận mặc định tắt, kiểm tra file
   `/robot/logs/system.jsonl`, xoay vòng/giới hạn dung lượng và bảo đảm không có
   log được gửi qua mạng. [Workflow](features/diagnostics/README.md).
@@ -78,6 +82,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Bóng đá và Sport](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md) | Chủ robot xác nhận kiểm thử đầy đủ hoạt động tốt (12/12/2026) | Kết quả, BXH, lịch thi đấu; TFT tối ưu riêng từng bố cục, tên đội một dòng có dấu ba chấm, cuộn liên tục. |
 | [Camera giao thông](features/traffic-camera/README.md) | Các luồng ngoài Vision đã được chủ robot xác nhận; nghiệm thu camera khép lại | Vision vẫn tắt theo quyết định. Xác nhận tải lại trang admin để kiểm tra cấu hình mặc định 3 giây là đầu việc riêng phía backend. |
 | [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và Bát Trạch V1.1 đã được chủ robot nghiệm thu (13/12/2026) | `cultural_reading` định tuyến theo câu thoại. Bát Trạch dùng năm Lập Xuân và lời luận theo bối cảnh; TFT dùng chung thẻ 30 giây, continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
+| [Kể chuyện tiếu lâm](features/storytelling/README.md) | TFT/OLED, trạng thái kể/nghe và chạm đôi đã được nối; chờ build và nghiệm thu robot thật | Gateway chọn truyện; firmware chỉ nhận metadata. Chạm đôi ngắt lời kể; MCP stop đóng thẻ; “kể tiếp” lấy mẩu mới. Không hỗ trợ resume chính xác giữa câu. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |

@@ -205,7 +205,8 @@ void KyNangSoRobotDisplay::SetupUI() {
     lv_obj_clear_flag(audio_visualizer_, LV_OBJ_FLAG_SCROLLABLE);
 
     constexpr int kBarGap = 4;
-    const int bar_bottom = height_ / 2;
+    // Keep the spectrum in the gap below playback time and just above the lyrics.
+    const int bar_bottom = height_ / 2 + 8;
     constexpr uint32_t kBarColors[] = {
         0x7C3AED, 0x6366F1, 0x3B82F6, 0x06B6D4, 0x14B8A6, 0x22C55E,
         0x84CC16, 0xEAB308, 0xF59E0B, 0xF97316, 0xEF4444, 0xEC4899,
@@ -1912,7 +1913,7 @@ void KyNangSoRobotDisplay::OnAudioPlaybackFrame(const AudioPlaybackFrame& frame)
     audio_playback_active_ = true;
     ApplyUiMode();
 
-    const int bar_area_height = std::max(20, height_ / 2 - 48);
+    const int bar_area_height = std::max(12, height_ / 2 - 88);
     for (size_t index = 0; index < audio_visualizer_bars_.size(); ++index) {
         if (audio_visualizer_bars_[index] == nullptr) {
             continue;

@@ -625,6 +625,8 @@ còn hiển thị tên bài và lời theo từng câu server gửi; metadata t�
 có trong payload hiện tại. Giao diện visualizer dùng palette
 gradient nhiều màu trên nền midnight; màu cyan chỉ giữ cho robot eyes và các
 UI đã được thiết kế riêng theo nhận diện của robot.
+Phổ tần được neo thấp hơn, trong khoảng giữa thời lượng phát và vùng lời hiện
+tại; chiều cao được giới hạn để không đè lên thanh tiến độ hoặc dòng thời lượng.
 
 Các mục còn trong phần “Cần xác nhận trên phần cứng” là kiểm thử thực tế, không
 phải tính năng chưa triển khai. Cần flash firmware mới trước khi kiểm tra các

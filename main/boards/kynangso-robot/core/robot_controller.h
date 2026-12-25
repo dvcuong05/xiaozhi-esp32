@@ -145,6 +145,7 @@ public:
     std::vector<std::pair<std::string, std::string>> SupportedWakeWords() const;
     bool IsSupportedWakeWordModel(const std::string& model) const;
     static bool IsInstalledWakeWordModel(const std::string& model);
+    static bool HasInstalledWakeWordModels();
     bool ConfigureWakeWordModel(const std::string& model);
     std::string ConversationLanguage() const;
     bool ConfigureConversationLanguage(const std::string& language);

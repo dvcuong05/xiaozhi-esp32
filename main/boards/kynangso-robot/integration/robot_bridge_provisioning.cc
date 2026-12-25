@@ -14,8 +14,9 @@
 #include <freertos/idf_additions.h>
 #include <freertos/task.h>
 
-#include "protocols/device_bridge_client.h"
+#include "assets.h"
 #include "core/robot_controller.h"
+#include "protocols/device_bridge_client.h"
 #include "settings.h"
 
 namespace kynangso {
@@ -45,7 +46,11 @@ void SaveWorker(void* context) {
     auto* job = static_cast<SaveJob*>(context);
     if (job->kind == SaveJob::Kind::WakeWord) {
         const std::string model(job->wake_word);
-        if (!RobotController::IsInstalledWakeWordModel(model)) {
+        for (int attempt = 0; attempt < 40 && !Assets::GetInstance().speech_models_ready();
+             ++attempt)
+            vTaskDelay(pdMS_TO_TICKS(250));
+        if (!Assets::GetInstance().speech_models_ready() ||
+            !RobotController::IsInstalledWakeWordModel(model)) {
             memset(job, 0, sizeof(*job));
             heap_caps_free(job);
             Reply("ERROR wakeword_unavailable");
@@ -203,7 +208,27 @@ void ProvisioningWorker(void*) {
                     }
                     memset(device_id, 0, sizeof(device_id));
                 } else if (strcmp(line, "MRKBRIDGE WAKEWORD INFO") == 0) {
-                    Reply("WAKEWORD READY");
+                    if (!Assets::GetInstance().speech_models_ready()) {
+                        Reply("WAKEWORD LOADING");
+                    } else if (RobotController::HasInstalledWakeWordModels()) {
+                        Reply("WAKEWORD READY");
+                    } else {
+                        Reply("ERROR wakeword_unavailable");
+                    }
+                } else if (strncmp(line, "MRKBRIDGE WAKEWORD CHECK ", 25) == 0) {
+                    const char* model = line + 25;
+                    const size_t model_length = strlen(model);
+                    if (model_length == 0 || model_length >= 64) {
+                        Reply("ERROR invalid_wakeword");
+                    } else if (!Assets::GetInstance().speech_models_ready()) {
+                        Reply("WAKEWORD LOADING");
+                    } else if (RobotController::IsInstalledWakeWordModel(model)) {
+                        char reply[96] = {};
+                        snprintf(reply, sizeof(reply), "WAKEWORD AVAILABLE %.63s", model);
+                        Reply(reply);
+                    } else {
+                        Reply("ERROR wakeword_unavailable");
+                    }
                 } else if (strncmp(line, "MRKBRIDGE WAKEWORD ", 19) == 0) {
                     SubmitWakeWord(line + 19);
                 } else if (strncmp(line, "MRKBRIDGE ", 10) == 0) {

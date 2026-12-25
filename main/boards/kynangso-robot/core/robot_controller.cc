@@ -1716,6 +1716,11 @@ std::string RobotController::WakeWordModel() const {
     const auto* profile = FindWakeWordProfile(configured);
     if (profile != nullptr)
         return profile->model;
+    // RobotController is created before the assets partition has loaded its
+    // speech models. Keep a persisted model ID through that early phase so the
+    // audio engine can select it once Assets supplies the model list.
+    if (configured.rfind("wn", 0) == 0)
+        return configured;
     const auto* default_profile = FindWakeWordProfile(CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
     if (default_profile != nullptr)
         return default_profile->model;
@@ -1736,6 +1741,7 @@ bool RobotController::IsSupportedWakeWordModel(const std::string& model) const {
 bool RobotController::IsInstalledWakeWordModel(const std::string& model) {
     return FindWakeWordProfile(model) != nullptr;
 }
+bool RobotController::HasInstalledWakeWordModels() { return !WakeWordProfiles().empty(); }
 bool RobotController::ConfigureWakeWordModel(const std::string& model) {
     const auto* profile = FindWakeWordProfile(model);
     if (profile == nullptr)

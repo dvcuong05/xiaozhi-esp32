@@ -88,6 +88,7 @@ bool Assets::GetAssetData(const std::string& name, void*& ptr, size_t& size) {
 }
 
 bool Assets::LoadSrmodelsFromIndex(Assets* assets, cJSON* root) {
+    assets->speech_models_ready_.store(false);
     void* ptr = nullptr;
     size_t size = 0;
     bool need_delete_root = false;
@@ -116,15 +117,17 @@ bool Assets::LoadSrmodelsFromIndex(Assets* assets, cJSON* root) {
                 assets->models_list_ = nullptr;
             }
             assets->models_list_ = srmodel_load(static_cast<uint8_t*>(ptr));
-            if (assets->models_list_ != nullptr) {
+            if (assets->models_list_ != nullptr && assets->models_list_->num > 0) {
                 auto& app = Application::GetInstance();
                 app.GetAudioService().SetModelsList(assets->models_list_);
+                assets->speech_models_ready_.store(true);
                 if (need_delete_root) {
                     cJSON_Delete(root);
                 }
                 return true;
             } else {
                 ESP_LOGE(TAG, "Failed to load srmodels.bin");
+                assets->models_list_ = nullptr;
             }
         } else {
             ESP_LOGE(TAG, "The srmodels file %s is not found", srmodels_file.c_str());

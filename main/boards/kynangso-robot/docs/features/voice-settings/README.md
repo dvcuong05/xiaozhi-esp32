@@ -10,12 +10,14 @@ Mở **[Thư viện → Từ đánh thức](https://myrobot.kynangso.com/thu-vie
 
 | Bước | Thao tác | Kết quả |
 | --- | --- | --- |
-| 1 | Chọn **Chọn cổng USB/COM**, cấp quyền cho cổng của robot | Trang kiểm tra `MRKBRIDGE PING` và tính năng `MRKBRIDGE WAKEWORD INFO` |
+| 1 | Chọn **Chọn cổng USB/COM**, cấp quyền cho cổng của robot | Trang kiểm tra `MRKBRIDGE PING` và chờ `MRKBRIDGE WAKEWORD INFO` xác nhận assets cùng model đã nạp xong |
 | 2 | Chọn model, xác nhận robot KyNangSo ESP32-S3 N16R8 | Trang tải gói riêng, kiểm tra kích thước và SHA-256 trước khi ghi |
 | 3 | Bấm **Nạp wake word vào robot** và giữ cáp USB | Chỉ ghi phân vùng `assets` tại `0x800000`; không xóa toàn flash, không đụng firmware/OTA, NVS hoặc bảng phân vùng |
-| 4 | Chờ robot khởi động lại và lưu lựa chọn model | Firmware lưu model ID vào NVS rồi khởi động lại lần nữa để kích hoạt model |
+| 4 | Chờ robot khởi động lại và xác nhận đúng model đã ghi | Trang đợi WakeNet sẵn sàng, kiểm tra model ID qua USB rồi mới gửi lệnh lưu NVS; firmware cũng chờ assets nạp xong trước khi xác nhận |
 
-Firmware cần có hỗ trợ lệnh serial `MRKBRIDGE WAKEWORD`. Nếu trang báo firmware cũ, cập nhật firmware KyNangSo mới nhất rồi thử lại. Khi cài model khác, model đang có trong assets được thay thế. Dashboard chỉ liệt kê model thực sự có trong assets, vì vậy không xuất hiện các lựa chọn không thể chạy trên robot.
+Firmware cần có hỗ trợ lệnh serial `MRKBRIDGE WAKEWORD`. Nếu trang báo firmware cũ hoặc không xác nhận được model sau khi nạp, cập nhật firmware KyNangSo mới nhất rồi thử lại. Lệnh `PING` chỉ xác nhận bridge USB hoạt động, không có nghĩa model đã sẵn sàng. Khi cài model khác, model đang có trong assets được thay thế. Dashboard chỉ liệt kê model thực sự có trong assets, vì vậy không xuất hiện các lựa chọn không thể chạy trên robot.
+
+Lúc khởi động, cấu hình wake word được đọc trước khi assets hoàn tất nạp. Firmware giữ nguyên model ID đã lưu và áp dụng nó khi Audio Front-End nhận được danh sách model; log `Selected WakeNet model` phải khớp lựa chọn đã lưu. Nếu model ID không còn trong assets, AFE sẽ dùng model đầu tiên có sẵn.
 
 Danh mục được tạo từ `scripts/build.py --list-wake-words --json` và lọc theo target `esp32s3`. Số model phụ thuộc phiên bản ESP-SR đang khóa trong checkout. Sau khi build firmware N16R8, tạo từng gói cùng manifest bằng:
 

@@ -1,6 +1,7 @@
 #ifndef ASSETS_H
 #define ASSETS_H
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string>
@@ -44,6 +45,7 @@ public:
     inline bool partition_valid() const { return partition_valid_; }
     inline std::string default_assets_url() const { return default_assets_url_; }
     inline TextFontCapability text_font_capability() const { return text_font_capability_; }
+    inline bool speech_models_ready() const { return speech_models_ready_.load(); }
 
 private:
     Assets();
@@ -101,6 +103,7 @@ protected:
     std::string default_assets_url_;
     TextFontCapability text_font_capability_;
     srmodel_list_t* models_list_ = nullptr;
+    std::atomic_bool speech_models_ready_{false};
 };
 
 #endif

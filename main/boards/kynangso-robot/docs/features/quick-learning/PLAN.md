@@ -65,9 +65,10 @@ sequenceDiagram
   đóng câu hỏi.
 - Chọn một trong ba mức `easy`, `medium`, `hard`. Ba câu đúng liên tiếp tăng
   một mức; hai câu sai liên tiếp giảm một mức. Mỗi phiên tối đa 10 câu.
-- Chỉ giữ chủ đề, đề bài, gợi ý hiện tại và bộ đếm trong RAM. Dừng phiên sẽ xóa các dữ liệu này.
-- Sau mỗi lệnh thay đổi phiên, bộ điều khiển gửi cùng một bản trạng thái
-  đến TFT và OLED. Lệnh `status` chỉ đọc. Không tạo tác vụ nền mới.
+- Chỉ giữ chủ đề, đề bài, gợi ý hiện tại, nội dung OLED đang hiển thị và bộ
+  đếm trong RAM. Dừng phiên sẽ xóa các dữ liệu này.
+- Sau mỗi lệnh thay đổi phiên, bộ điều khiển gửi cùng một bản trạng thái đến
+  TFT và OLED. Lệnh `status` chỉ đọc. Không tạo tác vụ nền mới.
 - 🖥️ **TFT 240×240** dành trọn màn hình cho chủ đề, mức độ, thanh tiến độ và đề bài. Robot vẫn đọc qua loa. Phụ đề hội thoại tạm ẩn trong lúc học. Đề dài tự cuộn dọc. Ví dụ `3/4 + 1/8 = ?` hiện phân số theo hàng tử và mẫu. Các đề khác hiện nguyên văn.
 - Với Gia sư khởi chạy từ chat web, chuỗi tool bắt buộc là `consume_pending`
   → `start_tutor` → `question`. Nhờ đó giao diện TFT/OLED được bật và có đề
@@ -75,9 +76,12 @@ sequenceDiagram
   lời thoại thông thường mà không có giao diện học, cần kiểm tra log
   `RobotController: Learning MCP action ... accepted`.
 - OLED 128×32 dùng hai dòng cho số câu kèm phản hồi và điểm đúng/sai/bỏ qua.
-  OLED 128×64 có thêm chủ đề và độ khó. Cảnh báo an toàn được ưu tiên.
-  Chế độ Off không bật lên khi học. Khi gọi `stop`, cả hai màn hình
-  thoát giao diện học và robot đọc tổng kết qua hội thoại.
+  OLED 128×64 có thêm chủ đề và độ khó. Khi trả lời, gợi ý hoặc giải thích,
+  lời thoại học tập có thể tạm thay phần tiến độ trên OLED và tự cuộn ngang để
+  đọc. Khi người dùng xác nhận ngắn như “ok” hoặc robot mở câu mới, tiến độ
+  xuất hiện lại. Cảnh báo an toàn được ưu tiên. Chế độ Off không bật lên khi
+  học. Khi gọi `stop`, cả hai màn hình thoát giao diện học và robot đọc tổng
+  kết qua hội thoại.
 - 👆 **Chạm đôi để thoát** khi đang học. Phiên được giữ qua các lượt robot nói-nghe và khi thiết bị tạm về idle nhưng kênh thoại còn mở. Khi kênh thoại đóng, phiên học kết thúc và cả TFT/OLED trở về giao diện thường. Chạm đôi cũng kết thúc phiên ngay. Muốn nghe tổng kết, hãy nói “Dừng học và tổng kết” trước khi thoát.
 - Nếu người dùng chen một yêu cầu khác, không chấm nó như đáp án. Giữ phiên
   trong RAM và chỉ hỏi tiếp khi người dùng muốn học tiếp; dùng `status` để
@@ -103,6 +107,7 @@ sequenceDiagram
 | `question` | Gửi đề qua `text` một dòng tối đa 240 byte. Thiếu đề thì gọi lại, bộ đếm chưa tăng |
 | `answer` | `correct` đóng câu; `incorrect` trong Gia sư ghi lần thử sai nhưng giữ câu mở; `unclear` không tính điểm và giữ câu mở |
 | `hint` | Gửi gợi ý ngắn qua `text`, không tiết lộ đáp án; tối đa hai lần trên một câu |
+| `display` | Hiện lời giải, diễn giải, đáp án hoặc công thức một dòng tối đa 240 byte qua `text` trên OLED; nội dung được giữ trong RAM và bị thay bởi câu mới |
 | `skip` | Đóng câu và tăng bộ đếm bỏ qua, không đổi điểm đúng/sai |
 | `change_topic` | Đổi chủ đề, giữ điểm đã ghi nhận; câu đang mở được tính là bỏ qua |
 | `status` | Đọc trạng thái phiên, câu hỏi đang chờ và bộ đếm |
@@ -166,7 +171,9 @@ thích phù hợp hơn.
 3. Bỏ trống môn, chủ đề hoặc lớp/trình độ; trợ lý hỏi lại trước khi gọi
    `start_tutor`. Thử đổi chủ đề và đổi môn trong phiên, đồng thời xác nhận
    mức lớp/trình độ tiếp tục được nêu rõ.
-4. Xác nhận tiến độ và điểm trên TFT/OLED, dừng bằng lời nói và chạm đôi, idle,
+4. Xác nhận tiến độ và điểm trên TFT/OLED, xin gợi ý rồi kiểm tra nội dung gợi ý
+   trên OLED, xin hiện đáp án/diễn giải/công thức và xác nhận OLED trở lại tiến
+   độ sau “ok” hoặc khi được hiện câu mới. Dừng bằng lời nói và chạm đôi, idle,
    đánh thức lại rồi tiếp tục. Kiểm tra giới hạn 10 câu.
 5. Thử nghe TTS trên robot thật để đánh giá cách đọc phép tính, công thức,
    thuật ngữ English và lời giải thích. Build firmware không thay thế bước nghe

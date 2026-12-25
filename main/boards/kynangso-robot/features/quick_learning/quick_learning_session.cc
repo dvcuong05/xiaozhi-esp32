@@ -1,6 +1,7 @@
 #include "features/quick_learning/quick_learning_session.h"
 
 #include <algorithm>
+#include <cctype>
 #include <initializer_list>
 
 namespace kynangso {
@@ -14,6 +15,54 @@ bool IsValidTopic(std::string_view topic) {
     return !topic.empty() && topic.size() <= 96 &&
            std::all_of(topic.begin(), topic.end(),
                        [](unsigned char value) { return value >= 0x20 && value != 0x7f; });
+}
+
+bool IsAcknowledgement(std::string_view content) {
+    std::string normalized;
+    normalized.reserve(content.size());
+    bool pending_space = false;
+    for (unsigned char value : content) {
+        if (value < 0x80 && std::isspace(value)) {
+            pending_space = !normalized.empty();
+            continue;
+        }
+        if (value < 0x80 && std::ispunct(value)) {
+            pending_space = !normalized.empty();
+            continue;
+        }
+        if (pending_space) {
+            normalized.push_back(' ');
+            pending_space = false;
+        }
+        normalized.push_back(value < 0x80 ? static_cast<char>(std::tolower(value))
+                                          : static_cast<char>(value));
+    }
+    while (!normalized.empty() && normalized.back() == ' ')
+        normalized.pop_back();
+
+    return normalized == "ok" || normalized == "okay" || normalized == "oke" ||
+           normalized == "ok rồi" || normalized == "ok nhé" || normalized == "ok tiếp tục" ||
+           normalized == "được" || normalized == "Được" || normalized == "được rồi" ||
+           normalized == "Được rồi" || normalized == "được nhé" || normalized == "Được nhé" ||
+           normalized == "vâng" || normalized == "ừ" || normalized == "Ừ" ||
+           normalized == "ừ rồi" || normalized == "Ừ rồi" || normalized == "đồng ý" ||
+           normalized == "Đồng ý" || normalized == "rồi" || normalized == "Rồi" ||
+           normalized == "tiếp tục";
+}
+
+std::string BoundedDisplayContent(std::string_view content) {
+    constexpr size_t kMaxDisplayBytes = 240;
+    size_t length = std::min(content.size(), kMaxDisplayBytes);
+    while (length > 0 && length < content.size() &&
+           (static_cast<unsigned char>(content[length]) & 0xC0) == 0x80) {
+        --length;
+    }
+    if (length > 0 && length < content.size()) {
+        const auto lead = static_cast<unsigned char>(content[length - 1]);
+        if ((lead & 0xE0) == 0xC0 || (lead & 0xF0) == 0xE0 || (lead & 0xF8) == 0xF0)
+            --length;
+    }
+    return std::string(content.substr(0, length));
 }
 
 }  // namespace
@@ -32,7 +81,39 @@ LearningDisplay QuickLearningSession::DisplayState() const {
         accent_,
         question_,
         hint_,
-        questions_};
+        questions_,
+        display_title_,
+        display_content_};
+}
+
+bool QuickLearningSession::UpdateDisplayContent(std::string_view role, std::string_view content) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!active_ || !displaying_detail_ || content.empty() ||
+        (role != "user" && role != "assistant"))
+        return false;
+
+    if (role == "user" && content.size() <= 64 && IsAcknowledgement(content)) {
+        ClearDetail();
+        return true;
+    }
+
+    display_title_ = role == "user" ? "BẠN HỎI" : detail_title_;
+    display_content_ = BoundedDisplayContent(content);
+    return true;
+}
+
+void QuickLearningSession::SetDetail(std::string_view title, std::string_view content) {
+    displaying_detail_ = true;
+    detail_title_ = title;
+    display_title_ = detail_title_;
+    display_content_ = BoundedDisplayContent(content);
+}
+
+void QuickLearningSession::ClearDetail() {
+    displaying_detail_ = false;
+    detail_title_.clear();
+    display_title_.clear();
+    display_content_.clear();
 }
 
 void QuickLearningSession::Reset() {
@@ -53,6 +134,7 @@ void QuickLearningSession::Reset() {
     correct_streak_ = 0;
     incorrect_streak_ = 0;
     hints_for_question_ = 0;
+    ClearDetail();
 }
 
 std::expected<int, std::string> QuickLearningSession::ParseDifficulty(std::string_view difficulty) {
@@ -109,6 +191,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         if (!parsed_difficulty)
             return std::unexpected(parsed_difficulty.error());
         active_ = true;
+        ClearDetail();
         tutor_mode_ = tutor_mode;
         topic_ = topic;
         difficulty_ = *parsed_difficulty;
@@ -143,6 +226,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
                 "Gọi lại question với text là nguyên văn đề bài, chưa có đáp án.");
         question_ = text;
         hint_.clear();
+        ClearDetail();
         ++questions_;
         feedback_ = "Chờ trả lời";
         accent_ = 0x5DE4FF;
@@ -164,6 +248,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
             return std::unexpected("Câu hỏi này đã nhận đủ hai gợi ý.");
         hint_ = text;
         ++hints_for_question_;
+        SetDetail("GỢI Ý", text);
         feedback_ = hints_for_question_ == 1 ? "Gợi ý 1/2" : "Gợi ý 2/2";
         accent_ = 0xFFCE70;
         return tutor_mode_
@@ -176,6 +261,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         if (!awaiting_answer_)
             return std::unexpected("Không có câu trả lời nào đang chờ chấm.");
         if (result == "unclear") {
+            ClearDetail();
             ++unclear_;
             feedback_ = "Nói lại nhé";
             accent_ = 0xFFCE70;
@@ -205,6 +291,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         } else {
             return std::unexpected("result chỉ nhận correct, incorrect hoặc unclear.");
         }
+        SetDetail(result == "correct" ? "GIẢI THÍCH" : "TRAO ĐỔI");
         // In tutor mode, keep a wrong answer on the same exercise so the learner
         // can retry without opening another question or losing the TFT prompt.
         awaiting_answer_ = tutor_mode_ && result != "correct";
@@ -231,6 +318,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         feedback_ = "Đã bỏ qua";
         accent_ = 0xFFCE70;
         awaiting_answer_ = false;
+        SetDetail("ĐÁP ÁN", text);
         hints_for_question_ = 0;
         correct_streak_ = 0;
         incorrect_streak_ = 0;
@@ -260,6 +348,7 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         awaiting_answer_ = false;
         question_.clear();
         hint_.clear();
+        ClearDetail();
         feedback_ = "Đổi chủ đề";
         accent_ = 0x5DE4FF;
         hints_for_question_ = 0;
@@ -280,9 +369,16 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         return summary;
     }
 
+    if (action == "display") {
+        if (text.find_first_not_of(" \t") == std::string_view::npos)
+            return std::unexpected("Gửi nội dung ngắn cần hiển thị qua text.");
+        SetDetail("GIẢI ĐÁP", text);
+        return "Đã đưa nội dung giải đáp lên OLED phụ. Có thể gọi question để trở lại tiến độ.";
+    }
+
     return std::unexpected(
         "action chỉ nhận start, start_tutor, question, answer, hint, skip, "
-        "change_topic, status hoặc stop.");
+        "display, change_topic, status hoặc stop.");
 }
 
 }  // namespace kynangso

@@ -167,6 +167,7 @@ private:
     RobotEdison edison_;
     std::mutex learning_command_mutex_;
     QuickLearningSession quick_learning_;
+    void UpdateLearningChatDisplay(const char* role, const char* content);
     std::atomic<bool> weather_stop_{false};
     std::atomic<bool> weather_refresh_requested_{false};
     std::atomic<bool> story_active_{false};

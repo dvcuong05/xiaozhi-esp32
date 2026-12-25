@@ -592,7 +592,7 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     }
 
     char normalized_title[48] = {};
-    char normalized_value[160] = {};
+    char normalized_value[241] = {};
     char normalized_status[48] = {};
     char normalized_detail[48] = {};
     NormalizeText(title, normalized_title, sizeof(normalized_title));
@@ -619,7 +619,7 @@ bool OledDisplayController::RenderInfo(const char* title, const char* value, con
     }
 
     if (height_ < 45) {
-        char summary[224] = {};
+        char summary[320] = {};
         std::snprintf(summary, sizeof(summary), "%s%s%s", normalized_value,
                       normalized_status[0] ? " | " : "", normalized_status);
         if (std::strcmp(last_info_scroll_text_, summary) != 0) {

@@ -1772,10 +1772,17 @@ void KyNangSoRobotDisplay::SetLearning(const kynangso::LearningDisplay& state) {
     }
 }
 
+void KyNangSoRobotDisplay::SetLearningChatCallback(
+    std::function<void(const char*, const char*)> callback) {
+    learning_chat_callback_ = std::move(callback);
+}
+
 void KyNangSoRobotDisplay::SetChatMessage(const char* role, const char* content) {
     if (role == nullptr || content == nullptr) {
         return;
     }
+    if (learning_chat_callback_)
+        learning_chat_callback_(role, content);
     bool consumed = false;
     bool music = false;
     if (std::strcmp(role, "assistant") == 0) {

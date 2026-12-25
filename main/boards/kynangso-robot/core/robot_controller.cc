@@ -58,6 +58,14 @@ bool RobotController::EndLearning() {
     return true;
 }
 
+void RobotController::UpdateLearningChatDisplay(const char* role, const char* content) {
+    if (role == nullptr || content == nullptr)
+        return;
+    std::lock_guard<std::mutex> guard(learning_command_mutex_);
+    if (quick_learning_.UpdateDisplayContent(role, content))
+        secondary_.SetLearning(quick_learning_.DisplayState());
+}
+
 namespace {
 struct WakeWordProfile {
     const char* model;
@@ -109,6 +117,9 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
       display_(display),
       storage_(storage),
       apply_tft_rotation_(std::move(apply_tft_rotation)) {
+    display_.SetLearningChatCallback([this](const char* role, const char* content) {
+        UpdateLearningChatDisplay(role, content);
+    });
 #if CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT
     if (settings_.LoadExtensions().vl53l0x && !distance_safety_.Start())
         ESP_LOGW(kTag, "VL53L0X monitoring task could not be started");
@@ -600,6 +611,7 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
 }
 
 RobotController::~RobotController() {
+    display_.SetLearningChatCallback({});
     story_ui_alive_->store(false);
     display_.SetStoryFinishedCallback({});
     display_.SetStoryStandbyCallback({});

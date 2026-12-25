@@ -14,6 +14,7 @@ struct LearningDisplay {
     uint32_t accent = 0x5DE4FF;
     std::string question, hint;
     int number = 0;
+    std::string display_title, display_content;
 };
 
 // Short quiz state is kept only in RAM. This session object does not retain
@@ -24,13 +25,18 @@ public:
                                                     std::string_view difficulty,
                                                     std::string_view result,
                                                     std::string_view text = {});
+    bool UpdateDisplayContent(std::string_view role, std::string_view content);
 
     LearningDisplay DisplayState() const;
 
 private:
     const char* feedback_ = "Sẵn sàng";
     uint32_t accent_ = 0x5DE4FF;
+    bool displaying_detail_ = false;
+    std::string detail_title_, display_title_, display_content_;
     void Reset();
+    void SetDetail(std::string_view title, std::string_view content = {});
+    void ClearDetail();
     static std::expected<int, std::string> ParseDifficulty(std::string_view difficulty);
     static const char* DifficultyName(int difficulty);
     std::string Progress() const;

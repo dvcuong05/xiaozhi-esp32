@@ -48,6 +48,7 @@ public:
     void ShowOtaProgress(const char* status, int progress);
     void SetStatus(const char* status) override;
     void SetLearning(const kynangso::LearningDisplay& state);
+    void SetLearningChatCallback(std::function<void(const char*, const char*)> callback);
     void SetChatMessage(const char* role, const char* content) override;
     void RemoveChatMessage(const char* role, const char* content) override;
     void ClearChatMessages() override;
@@ -254,6 +255,7 @@ private:
     kynangso::FaceConfig face_config_;
     lv_timer_t* face_preview_timer_ = nullptr;
     std::atomic<bool> exploring_{false};
+    std::function<void(const char*, const char*)> learning_chat_callback_;
     void FinishExplorationLocked();
     kynangso::InfoShuttleConfig info_shuttle_config_;
     lv_timer_t* info_shuttle_timer_ = nullptr;

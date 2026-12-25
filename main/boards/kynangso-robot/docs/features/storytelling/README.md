@@ -79,9 +79,10 @@ Dừng hiển thị:
 giây. Firmware từ chối chuỗi rỗng, ký tự điều khiển, số lẻ và thời lượng ngoài
 giới hạn. Payload chỉ gồm metadata hiển thị, không chứa nội dung truyện.
 
-## Kiểm tra
+## Kiểm tra hồi quy
 
-Build đúng biến thể `esp32-s3-n16r8` để kiểm tra biên dịch và dung lượng. Trên
-robot thật cần xác nhận TFT/OLED, kể 30 giây và 3 phút, chạm đôi khi đang nói,
-chạm đôi khi đang nghe, lệnh MCP dừng, quay về mặt robot và khôi phục giao diện
-thường sau khi hết thời gian. Build không thay thế nghiệm thu phần cứng.
+Chủ robot xác nhận tính năng hoạt động ổn định trên robot thật ngày 25/12/2026.
+Checklist dưới đây dùng khi sửa luồng hoặc đổi build, không còn là cổng nghiệm
+thu đang mở. Kiểm tra TFT/OLED, truyện ngắn và dài, chạm đôi khi đang nói hoặc
+đang nghe, lệnh MCP dừng, quay về mặt robot và khôi phục giao diện thường sau
+khi hết thời gian. Build không thay thế nghiệm thu phần cứng.

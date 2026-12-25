@@ -1,6 +1,6 @@
 # Feature plan — KyNangSo Robot
 
-Cập nhật lần cuối: 12/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
+Cập nhật lần cuối: 25/12/2026. Tài liệu này là mục lục trạng thái và đề xuất
 tính năng cho firmware custom `kynangso-robot`. Luồng kỹ thuật chi tiết nằm
 trong các tài liệu được liên kết và [README phần cứng](../readme.md).
 
@@ -40,10 +40,6 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
   chuông khi robot đang phát media/nghe/nói, âm thanh fallback khi không có SD,
   và chạm xác nhận/snooze. Countdown/Pomodoro dùng thời gian đơn điệu và không
   khôi phục sau reboot theo quyết định hiện tại.
-- [ ] **Kể chuyện trên TFT/OLED**: nạp build N16R8, xác nhận thẻ tiêu đề/thể
-  loại và trạng thái kể/nghe, chạm đôi để ngắt, gọi `storytelling(action="stop")`,
-  rồi kiểm tra màn hình trở về giao diện thường. “Kể tiếp” lấy truyện mới, không
-  resume đúng giữa câu. [Workflow](features/storytelling/README.md).
 - [ ] **Nhật ký offline**: bật/tắt chủ động, xác nhận mặc định tắt, kiểm tra file
   `/robot/logs/system.jsonl`, xoay vòng/giới hạn dung lượng và bảo đảm không có
   log được gửi qua mạng. [Workflow](features/diagnostics/README.md).
@@ -52,8 +48,8 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
   diện giữa mắt robot, nhạc/radio, TV và lịch.
 
 > [!NOTE]
-> Chủ robot xác nhận các luồng camera ngoài Vision hoạt động và cấu hình chu kỳ
-> mặc định 3 giây đã được kiểm tra. Vision vẫn tắt theo quyết định hiện tại.
+> Chủ robot xác nhận các luồng camera ngoài Vision và chu kỳ mặc định 3 giây
+> hoạt động đúng trên robot. Vision vẫn tắt theo quyết định hiện tại.
 > Xem [roadmap backend](../../../../../../../xiaozhi-kynangso-services/docs/ROADMAP.md).
 
 ### 📺 Live TV — nghiệm thu mở rộng tùy chọn
@@ -73,16 +69,18 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | --- | --- | --- |
 | Phân tách service/domain | Chủ dự án xác nhận toàn bộ phase và kiểm thử robot thật đạt | Admin dùng quantri.kynangso.com; firmware kết nối API/WSS trên robot.kynangso.com qua cổng 443. Trình nạp USB/Web Serial và các tính năng trong phạm vi phase chạy ổn định. |
 | Hôm nay của tôi | Chủ robot xác nhận hoạt động như mô tả (13/12/2026) | Nút `/time` và câu thoại hiển thị lịch, thời tiết và mốc chuẩn bị; lịch giải trí/xổ số không lẫn vào lịch cá nhân. |
-| [Màn hình chờ động](features/info-shuttle/README.md) | Luân phiên TFT và theme `.packl` đã triển khai, chờ build N16R8 và xác nhận trên robot | Nhiều theme trong `/robot/wait-screens/`; người dùng chọn pack trong Dashboard. Pack tùy biến thẻ Thời tiết, các thẻ khuôn mặt/lịch và quyền ưu tiên TFT vẫn giữ nguyên. |
+| [Màn hình chờ động](features/info-shuttle/README.md) | Chủ robot xác nhận hoạt động ổn định trên N16R8 (25/12/2026) | Luân phiên TFT, chọn pack `.packl` trong `/robot/wait-screens/`, giữ lựa chọn qua khởi động; pack tùy biến thẻ Thời tiết mà không đổi quyền ưu tiên TFT. |
 | [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Radio/TV và lịch xổ số sau sửa retry đã được chủ robot xác nhận hoạt động (13/12/2026) | `/time` quản lý lịch dịch vụ riêng. Xổ số lặp theo thứ/giờ, retry tối đa 3 lần cách nhau 10 phút khi chưa có kết quả. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Chủ robot xác nhận hoàn tất (13/12/2026) | Khối di chuyển tối đa 30 giây, ghép biểu cảm, đèn và chờ. |
-| [Thông báo tiền vào SePay](features/sepay/README.md) | V1 đã thử trên robot · V1.1 chờ kiểm tra TFT và loa | Lọc theo tiền, từ khóa và giờ. Thẻ ví nhận tiền, chuông hoặc giọng Việt tùy chọn trên microSD, hỗ trợ ẩn số tiền. |
+| [Thông báo tiền vào SePay](features/sepay/README.md) | Chủ robot xác nhận tính năng hoàn tất và hoạt động trên robot (25/12/2026) | Lọc theo tiền, từ khóa và giờ; thẻ ví nhận tiền; chuông hoặc giọng Việt tùy chọn từ microSD; hỗ trợ ẩn số tiền. |
 | [Ghi nhớ tiến độ](features/focus-progress/README.md) | Chủ robot xác nhận hoạt động như mô tả (13/12/2026) | Một dự án đang theo dõi, gồm phần đã làm và bước kế tiếp. Xem/cập nhật ở `/time` hoặc hỏi bằng giọng nói. |
 | [Kết quả xổ số và dò vé](features/lottery/README.md) | Luồng hiển thị đã nghiệm thu trước đây; hỗ trợ dự báo theo từng đài/miền mới nối ở Backend MCP, chưa nghiệm thu lại trên robot vật lý | MCP gọi Lottery API nội bộ qua service token; XSKT gửi `display.lottery_tables` gồm tên từng đài và số. Vietlott gửi sáu bóng qua `display.lottery_draw`. Firmware không chứa khóa API, không polling hoặc lưu số/vé. |
 | [Bóng đá và Sport](../../../../../../../xiaozhi-kynangso-services/docs/features/football/README.md) | Chủ robot xác nhận kiểm thử đầy đủ hoạt động tốt (12/12/2026) | Kết quả, BXH, lịch thi đấu; TFT tối ưu riêng từng bố cục, tên đội một dòng có dấu ba chấm, cuộn liên tục. |
-| [Camera giao thông](features/traffic-camera/README.md) | Các luồng ngoài Vision đã được chủ robot xác nhận; nghiệm thu camera khép lại | Vision vẫn tắt theo quyết định. Xác nhận tải lại trang admin để kiểm tra cấu hình mặc định 3 giây là đầu việc riêng phía backend. |
+| [Camera giao thông](features/traffic-camera/README.md) | Chủ robot xác nhận các luồng ngoài Vision và cấu hình mặc định 3 giây hoạt động đúng (25/12/2026) | Vision vẫn tắt theo quyết định; tổng hợp tuyến A→B là ý tưởng riêng, chưa thuộc phạm vi nghiệm thu hiện tại. |
 | [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và Bát Trạch V1.1 đã được chủ robot nghiệm thu (13/12/2026) | `cultural_reading` định tuyến theo câu thoại. Bát Trạch dùng năm Lập Xuân và lời luận theo bối cảnh; TFT dùng chung thẻ 30 giây, continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
-| [Kể chuyện tiếu lâm](features/storytelling/README.md) | TFT/OLED, trạng thái kể/nghe và chạm đôi đã được nối; chờ build và nghiệm thu robot thật | Gateway chọn truyện; firmware chỉ nhận metadata. Chạm đôi ngắt lời kể; MCP stop đóng thẻ; “kể tiếp” lấy mẩu mới. Không hỗ trợ resume chính xác giữa câu. |
+| [Kể chuyện tiếu lâm](features/storytelling/README.md) | Chủ robot xác nhận hoạt động ổn định trên robot (25/12/2026) | Gateway chọn truyện; firmware nhận metadata và hiển thị TFT/OLED. Chạm đôi ngắt lời kể; “kể tiếp” chọn mẩu mới, chưa resume chính xác giữa câu. |
+| [Học nhanh cùng robot](features/quick-learning/PLAN.md) | Chủ robot xác nhận hoàn tất và hoạt động ổn định (25/12/2026) | Hỏi đáp bằng giọng nói, gợi ý/bỏ qua, điều chỉnh mức độ trong phiên; TFT hiển thị bài học, OLED hiển thị tiến độ. Gia sư mở rộng môn học vẫn là backlog riêng. |
+| Cảm biến khoảng cách và Tự khám phá | Chủ robot xác nhận hoạt động khá ổn định trên robot (25/12/2026) | Interlock dùng chung cho điều khiển và routine; một cảm biến chỉ giám sát hướng đang chĩa tới. |
 | iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
@@ -134,21 +132,11 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 
 ### 💬 Trải nghiệm hội thoại
 
-- [ ] **Học nhanh cùng robot** *(TFT toàn màn hình, điểm trên OLED, chạm đôi hoặc kết thúc hội thoại để thoát. Chờ thử lại trên robot)*:
-  phiên hỏi đáp bằng giọng nói theo chủ đề và mức độ người học chọn; hỏi từng
-  câu, chờ trả lời, cho gợi ý/bỏ qua, chấm trong phiên và điều chỉnh độ khó.
-  Điểm do LLM chấm, không phải đánh giá chuẩn hóa; trạng thái chỉ ở RAM. Đã
-  gộp ba thao tác OLED để giữ tool inventory dưới trần 32. Build ESP32-S3
-  với ESP-IDF 6.1.1 và `vi-VN` đã thành công; còn cần flash và kiểm tra WSS/MCP,
-  ngắt lời, nghe/nói liên tục, sai/mơ hồ cùng các điều kiện nghiệm thu trên
-  robot thật. [Kế hoạch](features/quick-learning/PLAN.md).
 - [ ] **Gia sư học tập**: mở rộng Học nhanh cùng robot sang Toán, Lý, Hóa, Văn,
   Sinh, Sử Việt Nam và thế giới; chốt giải thích theo độ tuổi và cách tra cứu
   cho nội dung cần cập nhật.
 - [ ] **Gia sư ngôn ngữ**: Anh, Pháp, Trung, Hàn, Nhật, Thái, Nga và Việt; chốt
   các chế độ luyện nói, sửa câu và bài tập thay vì chỉ liệt kê ngôn ngữ.
-- [ ] **Kể chuyện và hài hước cho trẻ**: xác định nhóm tuổi, độ dài, giọng đọc,
-  nội dung phù hợp và cách dừng/phát tiếp.
 - [ ] **Mở rộng phản hồi chạm**: âm báo theo biểu cảm từ microSD đã có. Chuyển động bánh xe theo
   chạm vẫn phải tùy chọn, mặc định tắt và chỉ mở sau khi xác nhận điều kiện an
   toàn cũng như không làm gián đoạn audio/hội thoại.
@@ -164,13 +152,6 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
 Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc hoàn thiện ở giai
 đoạn sau; implementation đã có được ghi ở phần **Hoàn thành**.
 
-- [ ] **VL53L0X và điều hướng an toàn · nghiệm thu phần cứng**: firmware đã có
-  đo khoảng cách, interlock fail-closed, chọn hướng vật cản/mặt bàn và hiệu chuẩn.
-  Cần kiểm tra trên board thật sau build: I²C SDA42/SCL41, độ ổn định số đo,
-  dừng bánh khi có vật cản hoặc mất mẫu, rồi mới thử mép bàn với robot được giữ
-  an toàn. Cảnh báo dừng đã phủ lý do lên OLED (icon nhấp nháy, tự phục hồi nền)
-  và nháy Edison 3 giây nếu đèn đã bật; xác nhận phần cứng còn chờ board. Một
-  cảm biến chỉ giám sát được hướng nó đang chĩa tới.
 - [ ] **Đèn Edison · nghiệm thu và mở rộng**: firmware đã có [hiệu ứng hai đèn](features/edison-led/README.md) cho trạng thái, cảm xúc, chạm, rẽ joystick, dừng và nhịp tự khám phá (tiến/lùi/rẽ). Kiểm tra trên robot thật; có thể bổ sung cảnh báo pin yếu khi có dữ liệu cảm biến tương ứng. Đo dòng và nhiệt trước khi thử hiệu ứng theo nhạc.
 - [ ] **Điều khiển hồng ngoại**: xác nhận module phát; nếu cần học remote thì
   chọn thêm module thu. Bắt đầu với tập lệnh và model TV/điều hòa cụ thể.
@@ -246,9 +227,9 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
   Double-tap khi routine/kịch bản/cảnh báo an toàn còn
   hoạt động sẽ dừng chuyển động, khôi phục OLED, rồi mở listening theo luồng chat
   sẵn có; double-tap lặp trong lúc dừng được bỏ qua. Interlock vẫn bật.
-  Biểu cảm mắt tò mò phản ứng theo số đo vật cản/mép; cần xác nhận chuyển động
-  thực tế trên robot, nhất là khi quay sau lùi mép vì cảm biến đơn không giám sát
-  mép bên/hậu.
+  Biểu cảm mắt tò mò phản ứng theo số đo vật cản/mép. Chủ robot xác nhận tính
+  năng hoạt động khá ổn định trên robot ngày 25/12/2026. Một cảm biến chỉ giám
+  sát hướng đang chĩa tới, không theo dõi mép bên hoặc phía sau.
   [Cấu hình và giới hạn](features/distance-safety/README.md)
 
 ### 🎨 Màn hình và biểu cảm

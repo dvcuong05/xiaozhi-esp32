@@ -95,7 +95,7 @@ sequenceDiagram
 | `status` | Đọc trạng thái phiên, câu hỏi đang chờ và bộ đếm |
 | `stop` | Trả tổng kết rồi xóa trạng thái phiên khỏi RAM |
 
-## Kiểm chứng còn lại trên robot thật
+## Checklist hồi quy trên robot thật
 
 1. Bắt đầu khi thiếu chủ đề/mức độ; bắt đầu đủ thông tin; không ghi đè phiên
    đang hoạt động.
@@ -112,7 +112,7 @@ sequenceDiagram
 6. Đo độ trễ và RAM khi hội thoại liên tục; xác minh nghe/nói, radio/TV và
    các giao diện robot khác vẫn hoạt động như cũ.
 
-## Điều kiện nghiệm thu
+## Tiêu chí hồi quy
 
 - Robot luôn dừng sau một câu để người dùng có thời gian trả lời.
 - Câu trả lời sai hoặc không rõ được xử lý thân thiện, không tự ghi nhận đúng.
@@ -126,4 +126,4 @@ sequenceDiagram
 
 ## 📌 Trạng thái
 
-Bản sửa 15/12/2026 bổ sung thẻ học toàn màn hình và tự thoát. Cần xác nhận trên robot thật bằng câu “Đố mình cộng phân số mức dễ”. Thử xin gợi ý, chạm đôi và bắt đầu lại từ câu 1. Ở lần thứ hai, im lặng đến khi robot kết thúc hội thoại và kiểm tra cả hai màn hình.
+Chủ robot xác nhận tính năng Học nhanh hoàn tất và hoạt động ổn định trên robot thật ngày 25/12/2026. Các bước trên là checklist hồi quy khi thay đổi firmware hoặc luồng hội thoại, không còn là cổng nghiệm thu đang mở.

@@ -38,6 +38,24 @@ static constexpr char kIndexHtml[] =
     R"WEBUI(        .local-address{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
         .local-address[hidden]{display:none}
         .local-address a{color:var(--accent)}
+        .touch-sound-table-wrap{overflow-x:auto;margin:12px 0;border:1px solid var(--line);border-radius:14px;background:#091626;scrollbar-color:#36516d #091626}
+        .touch-sound-table{width:100%;min-width:740px;border-collapse:separate;border-spacing:0;text-align:left}
+        .touch-sound-table th{padding:10px 12px;background:#142640;color:#91a9c5;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+        .touch-sound-table th:first-child{border-top-left-radius:13px}.touch-sound-table th:last-child{border-top-right-radius:13px}
+        .touch-sound-table td{padding:10px 12px;border-top:1px solid #1c3049;vertical-align:middle}
+        .touch-sound-table tbody tr:hover{background:#102039}
+        .touch-sound-file{display:block;max-width:220px;overflow:hidden;color:var(--text);font-size:12px;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+        .touch-sound-meta{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+        .touch-sound-audio{display:block;width:210px;height:36px;accent-color:var(--accent)}
+        .touch-sound-select{width:100%;min-width:175px;border:1px solid var(--line);border-radius:9px;background:#071322;color:var(--text);padding:9px;outline:none}
+        .touch-sound-select:focus-visible,.touch-sound-remove:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+        .touch-sound-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid #526079;border-radius:999px;color:#aebed4;background:#142238;font-size:10px;font-weight:750;white-space:nowrap}
+        .touch-sound-badge::before{width:6px;height:6px;border-radius:50%;background:currentColor;content:""}
+        .touch-sound-badge.is-ok{border-color:#37d7b155;color:var(--accent);background:#37d7b112}
+        .touch-sound-badge.is-warn{border-color:#ffb84d66;color:#ffc36e;background:#ffb84d12}
+        .touch-sound-remove{min-height:36px;padding:8px 11px;white-space:nowrap}
+        .touch-sound-empty{padding:15px;border:1px dashed #36516d;border-radius:12px;color:var(--muted);background:#091626;font-size:12px}
+        @media(max-width:620px){.touch-sound-table-wrap{margin-left:-2px;margin-right:-2px}.touch-sound-table th,.touch-sound-table td{padding:9px}.touch-sound-file{max-width:180px}}
         @media(max-width:620px){
             .shell{padding:10px}
             .section-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;min-width:0}
@@ -267,13 +285,14 @@ static constexpr char kIndexHtml[] =
                 <article class="card"><div class="card-head"><div><h2>Âm thanh khởi động</h2><p>Bật/tắt âm thanh startup và chỉnh mức âm lượng riêng.</p></div><span class="tag">STARTUP</span></div><label class="check"><input id="boot_enabled" type="checkbox" checked> Bật âm thanh khởi động</label><div class="field" style="margin-top:12px"><label for="boot_volume">Âm lượng boot: <span id="boot_volume_value">45</span>%</label><input id="boot_volume" class="range" type="range" min="0" max="100" value="45" oninput="$('boot_volume_value').textContent=this.value"></div><button class="primary" onclick="saveBoot()" style="margin-top:14px">Lưu cài đặt âm thanh</button><div id="bootStatus" class="statusline"></div></article>
                 <article class="card wide">
                     <h2>Âm báo theo biểu cảm</h2>
-                    <p>Chọn nhiều file MP3, tối đa 1 MiB mỗi file. Đặt tên theo biểu cảm, ví dụ Vui.mp3 hoặc happy.mp3, để tự gán. Bấm Lưu để ghi đè file đã có ở ô được gán.</p>
+                    <p>Chọn nhiều file MP3, tối đa 1 MiB mỗi file. Đặt tên theo biểu cảm, ví dụ Vui.mp3 hoặc happy.mp3, để tự gán. Nghe thử ngay trên trình duyệt rồi kiểm tra mapping trước khi lưu vào thẻ.</p>
                     <fieldset id="touchSoundControls" style="border:0;padding:0;margin:0">
                         <label for="touchSoundFiles">Chọn các file MP3</label>
                         <input id="touchSoundFiles" type="file" accept=".mp3,audio/mpeg" multiple>
-                        <div id="touchSoundMappings" class="face-gif-batch-list"></div>
+                        <div id="touchSoundMappings" class="touch-sound-table-wrap" aria-live="polite"><div class="touch-sound-empty">Chọn file MP3 để nghe thử và gán biểu cảm.</div></div>
                         <button id="saveTouchSounds" type="button" class="primary" disabled>Lưu âm báo vào thẻ</button>
                     </fieldset>
+                    <p class="mini-note">Nghe thử dùng file cục bộ trong trình duyệt; robot chỉ nhận file sau khi bấm lưu.</p>
                     <div id="touchSoundStatus" class="statusline" role="status"></div>
                 </article>
             </div>
@@ -830,28 +849,83 @@ static constexpr char kIndexHtml[] =
     load();
 )WEBUI" ROBOT_FACE_THEME_SCRIPT R"WEBUI(
     let touchSounds = [];
+    function releaseTouchSoundPreview(item) {
+        if (item.audio) item.audio.pause();
+        if (item.previewUrl) {
+            URL.revokeObjectURL(item.previewUrl);
+            item.previewUrl = '';
+        }
+    }
+
     function reviewTouchSounds() {
         const counts = new Map();
         for (const item of touchSounds)
             counts.set(item.key, (counts.get(item.key) || 0) + 1);
         const conflicts = touchSounds.filter(item => !item.key || counts.get(item.key) > 1);
         for (const item of touchSounds) {
+            const invalid = !item.key || counts.get(item.key) > 1;
             item.issue.textContent = !item.key ? 'Chưa gán' :
-                counts.get(item.key) > 1 ? 'Trùng biểu cảm' : '';
-            item.select.setAttribute('aria-invalid', String(Boolean(item.issue.textContent)));
+                counts.get(item.key) > 1 ? 'Trùng biểu cảm' : 'Đã gán';
+            item.issue.className = 'touch-sound-badge ' + (invalid ? 'is-warn' : 'is-ok');
+            item.select.setAttribute('aria-invalid', String(invalid));
         }
         $('saveTouchSounds').disabled = !touchSounds.length || conflicts.length > 0;
     }
 
     function renderTouchSounds() {
-        const list = $('touchSoundMappings');
-        list.replaceChildren();
+        const host = $('touchSoundMappings');
+        for (const item of touchSounds)
+            if (item.audio) item.audio.pause();
+        host.replaceChildren();
+        if (!touchSounds.length) {
+            const empty = document.createElement('div');
+            empty.className = 'touch-sound-empty';
+            empty.textContent = 'Chọn file MP3 để nghe thử và gán biểu cảm.';
+            host.append(empty);
+            reviewTouchSounds();
+            return;
+        }
+        const table = document.createElement('table');
+        table.className = 'touch-sound-table';
+        const head = document.createElement('thead');
+        const header = document.createElement('tr');
+        for (const label of ['Tệp âm thanh', 'Nghe thử', 'Biểu cảm', 'Mapping', 'Thao tác']) {
+            const cell = document.createElement('th');
+            cell.scope = 'col';
+            cell.textContent = label;
+            header.append(cell);
+        }
+        head.append(header);
+        const body = document.createElement('tbody');
         for (const item of touchSounds) {
-            const row = document.createElement('div');
-            row.className = 'row';
+            const row = document.createElement('tr');
+            const fileCell = document.createElement('td');
             const name = document.createElement('span');
+            name.className = 'touch-sound-file';
             name.textContent = item.file.name;
+            name.title = item.file.name;
+            const size = document.createElement('span');
+            size.className = 'touch-sound-meta';
+            size.textContent = Math.max(1, Math.round(item.file.size / 1024)) + ' KiB';
+            fileCell.append(name, size);
+
+            const audioCell = document.createElement('td');
+            item.audio = document.createElement('audio');
+            item.audio.className = 'touch-sound-audio';
+            item.audio.controls = true;
+            item.audio.preload = 'none';
+            item.audio.setAttribute('aria-label', 'Nghe thử ' + item.file.name);
+            if (!item.previewUrl) item.previewUrl = URL.createObjectURL(item.file);
+            item.audio.src = item.previewUrl;
+            item.audio.addEventListener('play', () => {
+                for (const other of touchSounds)
+                    if (other !== item && other.audio) other.audio.pause();
+            });
+            audioCell.append(item.audio);
+
+            const expressionCell = document.createElement('td');
             item.select = document.createElement('select');
+            item.select.className = 'touch-sound-select';
             item.select.setAttribute('aria-label', 'Biểu cảm cho ' + item.file.name);
             item.select.add(new Option('Chọn biểu cảm', ''));
             for (const [key, label] of faceThemeExpressions)
@@ -861,22 +935,35 @@ static constexpr char kIndexHtml[] =
                 item.key = item.select.value;
                 reviewTouchSounds();
             };
+            expressionCell.append(item.select);
+
+            const statusCell = document.createElement('td');
             item.issue = document.createElement('span');
             item.issue.setAttribute('role', 'status');
+            statusCell.append(item.issue);
+
+            const actionCell = document.createElement('td');
             const remove = document.createElement('button');
             remove.type = 'button';
+            remove.className = 'ghost touch-sound-remove';
             remove.textContent = 'Bỏ file';
+            remove.setAttribute('aria-label', 'Bỏ file ' + item.file.name);
             remove.onclick = () => {
+                releaseTouchSoundPreview(item);
                 touchSounds = touchSounds.filter(entry => entry !== item);
                 renderTouchSounds();
             };
-            row.append(name, item.select, item.issue, remove);
-            list.append(row);
+            actionCell.append(remove);
+            row.append(fileCell, audioCell, expressionCell, statusCell, actionCell);
+            body.append(row);
         }
+        table.append(head, body);
+        host.append(table);
         reviewTouchSounds();
     }
 
     $('touchSoundFiles').addEventListener('change', event => {
+        for (const item of touchSounds) releaseTouchSoundPreview(item);
         touchSounds = Array.from(event.target.files, file => ({
             file, key: faceGifKeyFromFilename(file.name) || ''
         }));
@@ -913,6 +1000,7 @@ static constexpr char kIndexHtml[] =
                 activePath = '';
                 saved++;
             }
+            for (const item of touchSounds) releaseTouchSoundPreview(item);
             touchSounds = [];
             $('touchSoundFiles').value = '';
             renderTouchSounds();
@@ -929,7 +1017,7 @@ static constexpr char kIndexHtml[] =
     });
 
 
-    window.addEventListener('beforeunload',()=>{if(logSocket)logSocket.close()});
+    window.addEventListener('beforeunload',()=>{if(logSocket)logSocket.close();for(const item of touchSounds)releaseTouchSoundPreview(item)});
 </script>
 </body>
 </html>)WEBUI";

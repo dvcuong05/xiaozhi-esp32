@@ -130,8 +130,9 @@ Mở **Dashboard → Âm thanh → Âm báo theo biểu cảm**.
 
 1. Chọn nhiều file MP3 (tối đa 1 MiB mỗi file). Dùng tên biểu cảm như
    `Vui.mp3`, `happy.mp3` hoặc `Ngạc nhiên.mp3` để web tự gán.
-2. Chọn lại ô cho tên chưa nhận diện. Nếu hai file cùng một ô, đổi mapping
-   hoặc bỏ bớt file trước khi lưu.
+2. Nghe thử từng file ngay trong bảng của trình duyệt. Chọn lại biểu cảm
+   cho tên chưa nhận diện. Nếu hai file cùng một ô, đổi mapping hoặc bỏ bớt
+   file trước khi lưu. Nghe thử không tải file lên robot.
 3. Bấm **Lưu âm báo vào thẻ**. Web tạo thư mục `/robot/sounds/touch/`
    và lưu từng file theo tên chuẩn, ví dụ `happy.mp3`. Ô đã có file sẽ
    được thay sau khi file mới tải xong. Nếu cả lô bị gián đoạn, các file đã báo

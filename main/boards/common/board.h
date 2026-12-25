@@ -84,6 +84,8 @@ public:
     virtual Display* GetDisplay();
     // Optional hook after the display/audio stack is ready and before networking starts.
     virtual void OnApplicationReady() {}
+    // Optional hook when the assistant conversation audio channel is closed.
+    virtual void OnAudioChannelClosed() {}
     // Let a board stop local UI/workers when a media request takes over playback.
     virtual void OnMediaPlaybackRequested() {}
     // Optional board-local consumer for the shared boot event stream.

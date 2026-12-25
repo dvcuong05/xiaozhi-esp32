@@ -28,6 +28,7 @@ namespace {
 constexpr int64_t kAudioVisualizerFrameIntervalUs = 40000;
 constexpr int64_t kTextBridgeAssistantStartTimeoutUs = 30000000;
 constexpr int64_t kTextBridgeResponseTimeoutUs = 120000000;
+constexpr int64_t kTtsStopRecoveryTimeoutUs = 5000000;
 constexpr size_t kMaxMediaSubtitleCount = 48;
 constexpr size_t kMaxMediaSubtitleBytes = 96;
 
@@ -639,6 +640,18 @@ void Application::Run() {
                     SetDeviceState(kDeviceStateIdle);
                 }
             }
+            const auto speaking_audio_us = last_tts_audio_us_.load(std::memory_order_relaxed);
+            if (GetDeviceState() == kDeviceStateSpeaking && !text_bridge_response_active_ &&
+                tts_audio_seen_.load(std::memory_order_relaxed) && speaking_audio_us > 0 &&
+                now_us - speaking_audio_us >= kTtsStopRecoveryTimeoutUs &&
+                audio_service_.IsPlaybackIdle()) {
+                ESP_LOGW(
+                    TAG,
+                    "TTS playback drained without a stop event; restoring the conversation state");
+                tts_audio_seen_.store(false, std::memory_order_relaxed);
+                SetDeviceState(listening_mode_ == kListeningModeManualStop ? kDeviceStateIdle
+                                                                           : kDeviceStateListening);
+            }
             auto display = Board::GetInstance().GetDisplay();
             display->UpdateStatusBar();
 
@@ -958,6 +971,8 @@ void Application::InitializeProtocol() {
     });
 
     protocol_->OnIncomingAudio([this](std::unique_ptr<AudioStreamPacket> packet) {
+        last_tts_audio_us_.store(esp_timer_get_time(), std::memory_order_relaxed);
+        tts_audio_seen_.store(true, std::memory_order_relaxed);
         if (GetDeviceState() == kDeviceStateSpeaking) {
             audio_service_.PushPacketToDecodeQueue(std::move(packet));
         }
@@ -987,6 +1002,7 @@ void Application::InitializeProtocol() {
                 return;
             }
             Board::GetInstance().SetPowerSaveLevel(PowerSaveLevel::LOW_POWER);
+            Board::GetInstance().OnAudioChannelClosed();
             auto display = Board::GetInstance().GetDisplay();
             display->SetChatMessage("system", "");
             SetDeviceState(kDeviceStateIdle);
@@ -1052,6 +1068,8 @@ void Application::InitializeProtocol() {
                 return;
             }
             if (strcmp(state->valuestring, "start") == 0) {
+                last_tts_audio_us_.store(esp_timer_get_time(), std::memory_order_relaxed);
+                tts_audio_seen_.store(false, std::memory_order_relaxed);
                 Schedule([this]() {
                     if (text_bridge_active_) {
                         text_bridge_active_ = false;

@@ -265,6 +265,8 @@ private:
     int64_t audio_visualizer_last_frame_us_ = -40000;
     std::atomic<int32_t> last_media_progress_second_{-1};
     std::atomic_bool media_progress_update_queued_{false};
+    std::atomic<int64_t> last_tts_audio_us_{0};
+    std::atomic_bool tts_audio_seen_{false};
     int64_t text_bridge_started_us_ = 0;
     int clock_ticks_ = 0;
     TaskHandle_t activation_task_handle_ = nullptr;

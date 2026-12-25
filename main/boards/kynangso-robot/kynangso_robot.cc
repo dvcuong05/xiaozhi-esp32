@@ -1680,6 +1680,12 @@ public:
                                      static_cast<int32_t>(esp_reset_reason()));
     }
 
+    void OnAudioChannelClosed() override {
+        if (controller_ && controller_->EndLearning()) {
+            ESP_LOGI(TAG, "Conversation ended; cleared the learning session from TFT and OLED");
+        }
+    }
+
     void OnMediaPlaybackRequested() override {
         if (live_tv_)
             live_tv_->StopForMediaHandoff();

@@ -205,15 +205,21 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         } else {
             return std::unexpected("result chỉ nhận correct, incorrect hoặc unclear.");
         }
-        awaiting_answer_ = false;
+        // In tutor mode, keep a wrong answer on the same exercise so the learner
+        // can retry without opening another question or losing the TFT prompt.
+        awaiting_answer_ = tutor_mode_ && result != "correct";
         const char* verdict = result == "correct" ? "Đã ghi nhận câu trả lời đúng."
                                                   : "Đã ghi nhận câu trả lời chưa đúng.";
         return std::string(verdict) + " " + Progress() +
                ", next_difficulty=" + DifficultyName(difficulty_) +
-               (tutor_mode_
-                    ? ". Phản hồi như gia sư: nói rõ bước đúng hoặc chỗ nhầm bằng lời đơn giản, "
-                      "không chê trách; hỏi người dùng muốn làm tiếp rồi gọi action=question khi "
-                      "được tiếp tục."
+               (tutor_mode_ && result != "correct"
+                    ? ". Câu hỏi vẫn đang mở để người học thử lại. Phản hồi nhẹ nhàng, không nêu "
+                      "đáp án ngay; có thể gọi hint trước khi chờ câu trả lời mới. Không gọi "
+                      "action=question cho tới khi câu này được trả lời đúng hoặc bỏ qua."
+                : tutor_mode_
+                    ? ". Câu này đã đóng. Phản hồi như gia sư, giải thích bước đúng bằng lời đơn "
+                      "giản và thân thiện; hỏi người dùng có muốn học tiếp không. Chỉ sau khi họ "
+                      "đồng ý mới gọi action=question để mở câu mới trước khi đọc câu đó."
                     : ". Hãy phản hồi thân thiện, giải thích ngắn; sau đó gọi action=question nếu "
                       "tiếp tục.");
     }

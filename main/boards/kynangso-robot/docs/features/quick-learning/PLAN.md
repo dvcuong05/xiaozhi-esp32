@@ -22,10 +22,14 @@ giải thích ngắn rồi chọn độ khó phù hợp cho câu kế tiếp.
    lý phải mở `self.learning.quick_session` với `action=start_tutor`, không chỉ
    đọc bài giảng bằng chat thường. Nếu thiếu môn, chủ đề hoặc lớp/trình độ,
    robot hỏi một câu ngắn để lấy thông tin còn thiếu.
-2. Robot đặt một câu hỏi, chờ người dùng trả lời và giữ lượt nghe ở trạng thái
-   hội thoại thông thường.
-3. Robot xác nhận câu trả lời, nêu lý do ngắn và hỏi câu kế tiếp. Có thể giảm
-   độ khó sau nhiều câu sai hoặc tăng nhẹ sau chuỗi câu đúng.
+2. Trước khi đọc đề, robot gọi `question` để cùng một đề được hiện trên TFT.
+   Sau đó robot đọc lời giảng ngắn và bài tập, rồi chờ trả lời.
+3. Sau mỗi câu trả lời, trợ lý gọi `answer` trước khi phản hồi bằng lời. Câu
+   sai trong Gia sư được tính là lần thử sai nhưng vẫn để nguyên câu hỏi trên
+   màn hình cho học sinh thử lại. Câu chưa rõ cũng giữ nguyên lượt và không
+   chấm điểm. Câu đúng mới đóng lượt; sau khi học sinh đồng ý, robot gọi
+   `question` cho bài tiếp theo trước khi đọc bài đó. Có thể giảm độ khó sau
+   nhiều lần sai hoặc tăng nhẹ sau chuỗi câu đúng.
 4. Người dùng có thể dừng bất cứ lúc nào. Robot đọc số câu đã làm và số câu
    đúng trong phiên.
 
@@ -97,7 +101,7 @@ sequenceDiagram
 | `start` | Bắt đầu nếu có chủ đề và mức độ; nếu thiếu thì hỏi người dùng, không tạo phiên |
 | `start_tutor` | Mở Gia sư cho môn/chủ đề/lớp-trình độ đã chọn; độ khó mặc định là vừa |
 | `question` | Gửi đề qua `text` một dòng tối đa 240 byte. Thiếu đề thì gọi lại, bộ đếm chưa tăng |
-| `answer` | Nhận `correct`, `incorrect` hoặc `unclear`; chỉ hai kết quả đầu đóng câu |
+| `answer` | `correct` đóng câu; `incorrect` trong Gia sư ghi lần thử sai nhưng giữ câu mở; `unclear` không tính điểm và giữ câu mở |
 | `hint` | Gửi gợi ý ngắn qua `text`, không tiết lộ đáp án; tối đa hai lần trên một câu |
 | `skip` | Đóng câu và tăng bộ đếm bỏ qua, không đổi điểm đúng/sai |
 | `change_topic` | Đổi chủ đề, giữ điểm đã ghi nhận; câu đang mở được tính là bỏ qua |
@@ -155,8 +159,10 @@ thích phù hợp hơn.
 
 1. Bắt đầu ít nhất một chủ đề cho mỗi môn Toán, English, Vật lý, Hóa học và
    Ngữ văn. Xác nhận bài vừa với lớp/trình độ đã nói, đề hiển thị không lộ đáp án.
-2. Thử đáp án đúng, sai, mơ hồ, xin hai gợi ý, xin gợi ý thứ ba và bỏ qua. Kiểm
-   tra lời giải dễ hiểu, không trách móc và không tự chấm đúng khi thiếu căn cứ.
+2. Thử đáp án đúng, sai rồi sửa lại, mơ hồ, xin hai gợi ý, xin gợi ý thứ ba và
+   bỏ qua. Kiểm tra đề mới chỉ được đọc sau khi hiện trên TFT, điểm/lượt đổi
+   đúng, lời giải dễ hiểu, không có chửi thề hoặc trách móc, và không tự chấm
+   đúng khi thiếu căn cứ.
 3. Bỏ trống môn, chủ đề hoặc lớp/trình độ; trợ lý hỏi lại trước khi gọi
    `start_tutor`. Thử đổi chủ đề và đổi môn trong phiên, đồng thời xác nhận
    mức lớp/trình độ tiếp tục được nêu rõ.

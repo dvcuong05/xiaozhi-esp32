@@ -87,6 +87,7 @@ sequenceDiagram
 | `action` | Hành vi |
 | --- | --- |
 | `start` | Bắt đầu nếu có chủ đề và mức độ; nếu thiếu thì hỏi người dùng, không tạo phiên |
+| `start_tutor` | Mở Gia sư cho môn/chủ đề/lớp-trình độ đã chọn; độ khó mặc định là vừa |
 | `question` | Gửi đề qua `text` một dòng tối đa 240 byte. Thiếu đề thì gọi lại, bộ đếm chưa tăng |
 | `answer` | Nhận `correct`, `incorrect` hoặc `unclear`; chỉ hai kết quả đầu đóng câu |
 | `hint` | Gửi gợi ý ngắn qua `text`, không tiết lộ đáp án; tối đa hai lần trên một câu |
@@ -94,6 +95,68 @@ sequenceDiagram
 | `change_topic` | Đổi chủ đề, giữ điểm đã ghi nhận; câu đang mở được tính là bỏ qua |
 | `status` | Đọc trạng thái phiên, câu hỏi đang chờ và bộ đếm |
 | `stop` | Trả tổng kết rồi xóa trạng thái phiên khỏi RAM |
+
+## Gia sư nhiều môn · thử nghiệm ban đầu
+
+Gia sư là một chế độ riêng trong MCP Học nhanh, dùng lại vòng đời phiên, điểm,
+gợi ý và màn hình TFT/OLED. Pilot hỗ trợ Toán, English, Vật lý, Hóa học và
+Ngữ văn. Người dùng chọn môn, chủ đề và lớp/trình độ để bài tập cùng cách giải
+thích phù hợp hơn.
+
+### Phạm vi và cách dùng
+
+- **Toán** hỗ trợ kiến thức ổn định theo lớp, từ phép tính, phân số, số thập
+  phân, đo lường, hình học đến bài toán có lời văn.
+- **English** hỗ trợ từ vựng, ngữ pháp và câu giao tiếp. Hỏi trình độ nếu người
+  dùng chưa nêu. Sửa câu nhẹ nhàng và giải thích ngắn.
+- **Vật lý và Hóa học** hỗ trợ khái niệm, công thức và bài tập theo lớp. Khi
+  chưa chắc về phép biến đổi hoặc kết quả, trợ lý phải hỏi lại hoặc nói rõ chưa
+  xác minh.
+- **Ngữ văn** hỗ trợ đọc hiểu, thể loại, biện pháp tu từ và lập ý. Khi phân
+  tích tác phẩm còn bản quyền, chỉ dùng trích đoạn ngắn do người dùng cung cấp
+  và không chép dài tác phẩm. Chấp nhận cách diễn giải có căn cứ, không áp đặt
+  một đáp án duy nhất.
+- Người dùng nêu môn, chủ đề và lớp/trình độ. Mức độ dễ/vừa/khó là tùy chọn và
+  mặc định là vừa. Cấu hình `topic` gộp ba thông tin này, ví dụ `Toán lớp 4:
+  phân số`, `English A1: thì hiện tại đơn` hoặc `Vật lý lớp 8: lực ma sát`.
+  Chương trình giáo dục phổ thông tham chiếu [văn bản hợp nhất Thông tư
+  32/2018/TT-BGDĐT và các sửa đổi](https://moet.gov.vn/content/vanban/Lists/VBPQ/Attachments/1483/vbhn-ttu-322018-202021-132022-ttbgddt.pdf).
+- Trợ lý giới thiệu một ý nhỏ bằng ví dụ, rồi đưa một bài tập ngắn không kèm
+  đáp án. Sau câu trả lời, trợ lý giải thích bước đúng hoặc chỗ nhầm bằng ngôn
+  ngữ phù hợp lớp/trình độ, rồi chỉ hỏi bài kế tiếp khi người dùng sẵn sàng.
+- Mỗi phiên tối đa 10 câu. Có tối đa hai gợi ý cho mỗi câu, cùng các thao tác
+  bỏ qua, đổi môn/chủ đề/lớp-trình độ trong chế độ Gia sư, xem trạng thái và
+  dừng.
+- Ví dụ: “Dạy con phân số lớp 4, mức dễ” → `start_tutor(topic="Toán lớp 4:
+  phân số", difficulty="easy")` → một lời giải thích ngắn → `question` → chờ
+  người học trả lời.
+
+### Giới hạn cần biết
+
+- Bài tập và lời giải ở cả năm môn do LLM hiện có tạo trong hội thoại. Đây
+  chưa phải kho bài đã biên tập hoặc bộ chấm đáp án độc lập. Trợ lý phải dùng
+  `unclear` khi chưa chắc, không khẳng định đây là đánh giá chuẩn hóa và không
+  tự nhận nội dung đã được thẩm định.
+- Phiên vẫn chỉ lưu trạng thái ngắn hạn trong RAM. Không lưu hồ sơ, câu trả lời,
+  lịch sử tiến bộ hoặc dữ liệu cá nhân của trẻ.
+- Chế độ English hiện là gia sư kiến thức qua hội thoại, chưa có chấm phát âm,
+  đánh giá âm thanh hay bài nghe chuyên dụng. Chưa có tích hợp backend hoặc hồ
+  sơ học tập. Các kỹ năng đó cần được kiểm thử và lập kế hoạch riêng.
+
+### Kiểm thử Gia sư
+
+1. Bắt đầu ít nhất một chủ đề cho mỗi môn Toán, English, Vật lý, Hóa học và
+   Ngữ văn. Xác nhận bài vừa với lớp/trình độ đã nói, đề hiển thị không lộ đáp án.
+2. Thử đáp án đúng, sai, mơ hồ, xin hai gợi ý, xin gợi ý thứ ba và bỏ qua. Kiểm
+   tra lời giải dễ hiểu, không trách móc và không tự chấm đúng khi thiếu căn cứ.
+3. Bỏ trống môn, chủ đề hoặc lớp/trình độ; trợ lý hỏi lại trước khi gọi
+   `start_tutor`. Thử đổi chủ đề và đổi môn trong phiên, đồng thời xác nhận
+   mức lớp/trình độ tiếp tục được nêu rõ.
+4. Xác nhận tiến độ và điểm trên TFT/OLED, dừng bằng lời nói và chạm đôi, idle,
+   đánh thức lại rồi tiếp tục. Kiểm tra giới hạn 10 câu.
+5. Thử nghe TTS trên robot thật để đánh giá cách đọc phép tính, công thức,
+   thuật ngữ English và lời giải thích. Build firmware không thay thế bước nghe
+   và nghiệm thu thực tế.
 
 ## Checklist hồi quy trên robot thật
 
@@ -127,3 +190,7 @@ sequenceDiagram
 ## 📌 Trạng thái
 
 Chủ robot xác nhận tính năng Học nhanh hoàn tất và hoạt động ổn định trên robot thật ngày 25/12/2026. Các bước trên là checklist hồi quy khi thay đổi firmware hoặc luồng hội thoại, không còn là cổng nghiệm thu đang mở.
+
+Gia sư Toán, English, Vật lý, Hóa học và Ngữ văn đã được thêm như pilot firmware
+dùng chung MCP và màn hình Học nhanh. Build và kiểm thử vật lý của chế độ mới
+cần được ghi nhận riêng trước khi đánh dấu ổn định hoặc mở rộng kỹ năng.

@@ -84,7 +84,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Camera giao thông](features/traffic-camera/README.md) | Chủ robot xác nhận các luồng ngoài Vision và cấu hình mặc định 3 giây hoạt động đúng (25/12/2026) | Vision vẫn tắt theo quyết định; tổng hợp tuyến A→B là ý tưởng riêng, chưa thuộc phạm vi nghiệm thu hiện tại. |
 | [MCP đọc hiểu văn hóa](features/cultural-readings/README.md) | Thần số học và Bát Trạch V1.1 đã được chủ robot nghiệm thu (13/12/2026) | `cultural_reading` định tuyến theo câu thoại. Bát Trạch dùng năm Lập Xuân và lời luận theo bối cảnh; TFT dùng chung thẻ 30 giây, continuous scroll. Bói bài/Tarot/tử vi tổng quát là nhánh tương lai. |
 | [Kể chuyện tiếu lâm](features/storytelling/README.md) | Chủ robot xác nhận hoạt động ổn định trên robot (25/12/2026) | Gateway chọn truyện; firmware nhận metadata và hiển thị TFT/OLED. Chạm đôi ngắt lời kể; “kể tiếp” chọn mẩu mới, chưa resume chính xác giữa câu. |
-| [Học nhanh cùng robot](features/quick-learning/PLAN.md) | Chủ robot xác nhận hoàn tất và hoạt động ổn định (25/12/2026) | Hỏi đáp bằng giọng nói, gợi ý/bỏ qua, điều chỉnh mức độ trong phiên; TFT hiển thị bài học, OLED hiển thị tiến độ. Gia sư mở rộng môn học vẫn là backlog riêng. |
+| [Học nhanh cùng robot](features/quick-learning/PLAN.md) | Học nhanh đã được nghiệm thu (25/12/2026); pilot Gia sư 5 môn đã triển khai, chờ build và kiểm thử robot | Toán, English, Vật lý, Hóa học, Ngữ văn; cùng MCP và giao diện Học nhanh. Bài tập/lời giải do LLM, chưa có kho bài hoặc bộ đáp án được duyệt. |
 | Cảm biến khoảng cách và Tự khám phá | Chủ robot xác nhận hoạt động khá ổn định trên robot (25/12/2026) | Interlock dùng chung cho điều khiển và routine; một cảm biến chỉ giám sát hướng đang chĩa tới. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
@@ -131,11 +131,10 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
   thay thế hoàn toàn SmartThings.
 ### 💬 Trải nghiệm hội thoại
 
-- [ ] **Gia sư học tập**: mở rộng Học nhanh cùng robot sang Toán, Lý, Hóa, Văn,
-  Sinh, Sử Việt Nam và thế giới; chốt giải thích theo độ tuổi và cách tra cứu
-  cho nội dung cần cập nhật.
-- [ ] **Gia sư ngôn ngữ**: Anh, Pháp, Trung, Hàn, Nhật, Thái, Nga và Việt; chốt
-  các chế độ luyện nói, sửa câu và bài tập thay vì chỉ liệt kê ngôn ngữ.
+- [ ] **Gia sư học tập**: kiểm thử pilot Toán, English, Vật lý, Hóa học và Ngữ
+  văn trên robot thật, tập trung độ phù hợp theo lớp/trình độ, cách đọc TTS,
+  chấm đúng/sai và giữ phiên. Luyện phát âm/nghe chuyên dụng cho English cùng
+  các ngôn ngữ khác sẽ là phần mở rộng riêng; chưa đưa dữ kiện thời gian thực vào.
 - [ ] **Mở rộng phản hồi chạm**: âm báo theo biểu cảm từ microSD đã có. Chuyển động bánh xe theo
   chạm vẫn phải tùy chọn, mặc định tắt và chỉ mở sau khi xác nhận điều kiện an
   toàn cũng như không làm gián đoạn audio/hội thoại.
@@ -168,10 +167,9 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
 - **Trước tiên**: hoàn tất checklist kiểm thử Studio màn hình chờ động, vì hiện
   mới xác nhận các thao tác cơ bản. Sửa các lỗi phát hiện được trước khi mở rộng
   thêm editor hoặc định dạng pack.
-- **Tính năng mới phù hợp nhất**: Gia sư học tập như phần mở rộng của Học nhanh.
-  Nên bắt đầu bằng một môn và một nhóm lớp, dùng luồng hội thoại hiện có; cần
-  chốt phạm vi kiến thức và cách xử lý câu hỏi cần dữ kiện cập nhật trước khi
-  giao thành hạng mục triển khai.
+- **Tính năng mới phù hợp nhất**: Gia sư nhiều môn đã có pilot trong firmware.
+  Bước kế tiếp là build và kiểm thử robot theo [kế hoạch Học nhanh/Gia sư](features/quick-learning/PLAN.md),
+  sau đó mới quyết định mở rộng kỹ năng hoặc thêm kho bài được duyệt.
 
 ## ⏸️ Tạm hoãn và quyết định đã chốt
 

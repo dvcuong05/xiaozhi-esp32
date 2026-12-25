@@ -37,6 +37,7 @@ private:
 
     mutable std::mutex mutex_;
     bool active_ = false;
+    bool tutor_mode_ = false;
     bool awaiting_answer_ = false;
     std::string topic_, question_, hint_;
     int difficulty_ = 1;

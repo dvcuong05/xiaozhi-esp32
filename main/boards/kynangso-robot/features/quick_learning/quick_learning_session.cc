@@ -12,32 +12,34 @@ bool IsOneOf(std::string_view value, std::initializer_list<std::string_view> cho
 
 bool IsValidTopic(std::string_view topic) {
     return !topic.empty() && topic.size() <= 96 &&
-           std::all_of(topic.begin(), topic.end(), [](unsigned char value) {
-               return value >= 0x20 && value != 0x7f;
-           });
+           std::all_of(topic.begin(), topic.end(),
+                       [](unsigned char value) { return value >= 0x20 && value != 0x7f; });
 }
 
 }  // namespace
 
 LearningDisplay QuickLearningSession::DisplayState() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!active_) return {};
+    if (!active_)
+        return {};
     const char* level = difficulty_ == 0 ? "Dễ" : difficulty_ == 1 ? "Vừa" : "Khó";
-    return {topic_,
-            "Câu " + std::to_string(questions_) + "/10 - " + level,
-            "Đúng " + std::to_string(correct_) + "  Sai " + std::to_string(incorrect_) + "  Bỏ " +
-                std::to_string(skipped_),
-            feedback_,
-            accent_,
-            question_,
-            hint_,
-            questions_};
+    return {
+        topic_,
+        (tutor_mode_ ? "Gia sư · Câu " : "Câu ") + std::to_string(questions_) + "/10 - " + level,
+        "Đúng " + std::to_string(correct_) + "  Sai " + std::to_string(incorrect_) + "  Bỏ " +
+            std::to_string(skipped_),
+        feedback_,
+        accent_,
+        question_,
+        hint_,
+        questions_};
 }
 
 void QuickLearningSession::Reset() {
     feedback_ = "Sẵn sàng";
     accent_ = 0x5DE4FF;
     active_ = false;
+    tutor_mode_ = false;
     awaiting_answer_ = false;
     topic_.clear();
     question_.clear();
@@ -53,8 +55,7 @@ void QuickLearningSession::Reset() {
     hints_for_question_ = 0;
 }
 
-std::expected<int, std::string> QuickLearningSession::ParseDifficulty(
-    std::string_view difficulty) {
+std::expected<int, std::string> QuickLearningSession::ParseDifficulty(std::string_view difficulty) {
     if (IsOneOf(difficulty, {"easy", "beginner", "dễ"}))
         return 0;
     if (IsOneOf(difficulty, {"medium", "normal", "intermediate", "vừa", "trung bình"}))
@@ -76,10 +77,9 @@ const char* QuickLearningSession::DifficultyName(int difficulty) {
 }
 
 std::string QuickLearningSession::Progress() const {
-    return "questions=" + std::to_string(questions_) + ", correct=" +
-           std::to_string(correct_) + ", incorrect=" + std::to_string(incorrect_) +
-           ", skipped=" + std::to_string(skipped_) + ", unclear=" +
-           std::to_string(unclear_);
+    return "questions=" + std::to_string(questions_) + ", correct=" + std::to_string(correct_) +
+           ", incorrect=" + std::to_string(incorrect_) + ", skipped=" + std::to_string(skipped_) +
+           ", unclear=" + std::to_string(unclear_);
 }
 
 std::expected<std::string, std::string> QuickLearningSession::Command(std::string_view action,
@@ -91,19 +91,33 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         return std::unexpected("Dùng text một dòng tối đa 240 byte.");
     std::lock_guard<std::mutex> lock(mutex_);
 
-    if (action == "start") {
+    if (action == "start" || action == "start_tutor") {
+        const bool tutor_mode = action == "start_tutor";
         if (active_)
             return std::unexpected("Đang có một phiên học. Hãy tiếp tục hoặc dừng phiên đó trước.");
-        if (topic.empty() || difficulty.empty())
-            return "Chưa bắt đầu. Hãy hỏi người dùng chủ đề hoặc mức độ còn thiếu (dễ, vừa, khó).";
+        if (topic.empty())
+            return tutor_mode
+                       ? "Chưa bắt đầu Gia sư. Hãy hỏi người dùng môn, chủ đề và lớp hoặc trình độ "
+                         "muốn học."
+                       : "Chưa bắt đầu. Hãy hỏi người dùng chủ đề hoặc mức độ còn thiếu (dễ, vừa, "
+                         "khó).";
         if (!IsValidTopic(topic))
             return std::unexpected("Chủ đề phải từ 1 đến 96 byte và không chứa ký tự điều khiển.");
-        auto parsed_difficulty = ParseDifficulty(difficulty);
+        auto parsed_difficulty = tutor_mode && difficulty.empty()
+                                     ? std::expected<int, std::string>(1)
+                                     : ParseDifficulty(difficulty);
         if (!parsed_difficulty)
             return std::unexpected(parsed_difficulty.error());
         active_ = true;
+        tutor_mode_ = tutor_mode;
         topic_ = topic;
         difficulty_ = *parsed_difficulty;
+        if (tutor_mode_)
+            return "Đã bắt đầu Gia sư, phạm vi " + topic_ + ", mức " +
+                   std::string(DifficultyName(difficulty_)) +
+                   ". Dạy một ý nhỏ phù hợp lớp/trình độ bằng ví dụ cụ thể, rồi gọi "
+                   "action=question "
+                   "với một bài tập ngắn; không đưa đáp án vào đề.";
         return "Phiên học đã sẵn sàng; chủ đề do người dùng chọn đã được giữ trong phiên. "
                "Hãy gọi action=question kèm text chứa đề bài để hiển thị trước khi đọc.";
     }
@@ -111,8 +125,8 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
     if (action == "status") {
         if (!active_)
             return "active=false";
-        return std::string("active=true, topic=") + topic_ + ", difficulty=" +
-               DifficultyName(difficulty_) +
+        return std::string("active=true, mode=") + (tutor_mode_ ? "tutor" : "quick") +
+               ", topic=" + topic_ + ", difficulty=" + DifficultyName(difficulty_) +
                ", awaiting_answer=" + (awaiting_answer_ ? "true" : "false") + ", " + Progress();
     }
 
@@ -136,7 +150,11 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         hints_for_question_ = 0;
         return std::string("question=") + std::to_string(questions_) + ", topic=" + topic_ +
                ", difficulty=" + DifficultyName(difficulty_) +
-               ". Hãy hỏi đúng một câu về chủ đề của phiên, rồi dừng để chờ trả lời.";
+               (tutor_mode_
+                    ? ". Gia sư: hỏi đúng một bài ngắn theo môn, chủ đề và lớp/trình độ trong "
+                      "phiên; "
+                      "không kèm đáp án, dừng để chờ người học trả lời."
+                    : ". Hãy hỏi đúng một câu về chủ đề của phiên, rồi dừng để chờ trả lời.");
     }
 
     if (action == "hint") {
@@ -148,7 +166,10 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         ++hints_for_question_;
         feedback_ = hints_for_question_ == 1 ? "Gợi ý 1/2" : "Gợi ý 2/2";
         accent_ = 0xFFCE70;
-        return "Hãy đưa một gợi ý ngắn, không tiết lộ đáp án, rồi hỏi lại cùng câu hỏi.";
+        return tutor_mode_
+                   ? "Đưa một gợi ý sư phạm ngắn, từng bước, không tiết lộ đáp án cuối; hỏi lại "
+                     "cùng bài và chờ học sinh."
+                   : "Hãy đưa một gợi ý ngắn, không tiết lộ đáp án, rồi hỏi lại cùng câu hỏi.";
     }
 
     if (action == "answer") {
@@ -185,11 +206,16 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
             return std::unexpected("result chỉ nhận correct, incorrect hoặc unclear.");
         }
         awaiting_answer_ = false;
-        const char* verdict = result == "correct" ? "Đã ghi nhận câu trả lời đúng." :
-                                                     "Đã ghi nhận câu trả lời chưa đúng.";
-        return std::string(verdict) + " " + Progress() + ", next_difficulty=" +
-               DifficultyName(difficulty_) +
-               ". Hãy phản hồi thân thiện, giải thích ngắn; sau đó gọi action=question nếu tiếp tục.";
+        const char* verdict = result == "correct" ? "Đã ghi nhận câu trả lời đúng."
+                                                  : "Đã ghi nhận câu trả lời chưa đúng.";
+        return std::string(verdict) + " " + Progress() +
+               ", next_difficulty=" + DifficultyName(difficulty_) +
+               (tutor_mode_
+                    ? ". Phản hồi như gia sư: nói rõ bước đúng hoặc chỗ nhầm bằng lời đơn giản, "
+                      "không chê trách; hỏi người dùng muốn làm tiếp rồi gọi action=question khi "
+                      "được tiếp tục."
+                    : ". Hãy phản hồi thân thiện, giải thích ngắn; sau đó gọi action=question nếu "
+                      "tiếp tục.");
     }
 
     if (action == "skip") {
@@ -203,8 +229,13 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         correct_streak_ = 0;
         incorrect_streak_ = 0;
         return "Đã ghi câu này là bỏ qua, không tính đúng hoặc sai. " + Progress() +
-               ". Nếu biết chắc đáp án, hãy đọc đáp án và giải thích ngắn; không đoán. "
-               "Gọi action=question để tiếp tục.";
+               (tutor_mode_
+                    ? ". Nếu chắc chắn, hướng dẫn cách giải từng bước ngắn và nêu đáp án; nếu "
+                      "không "
+                      "chắc, nói rõ chưa xác minh. Hỏi người dùng muốn tiếp tục rồi gọi "
+                      "action=question."
+                    : ". Nếu biết chắc đáp án, hãy đọc đáp án và giải thích ngắn; không đoán. "
+                      "Gọi action=question để tiếp tục.");
     }
 
     if (action == "change_topic") {
@@ -229,18 +260,23 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         correct_streak_ = 0;
         incorrect_streak_ = 0;
         return std::string("Đã đổi chủ đề; giữ kết quả đã ghi nhận, mức độ hiện tại là ") +
-               DifficultyName(difficulty_) + ". Gọi action=question để bắt đầu câu mới.";
+               DifficultyName(difficulty_) +
+               (tutor_mode_ ? ". Giữ chế độ Gia sư; dùng môn/chủ đề/lớp-trình độ mới đã chọn. Gọi "
+                              "action=question để tạo bài mới phù hợp."
+                            : ". Gọi action=question để bắt đầu câu mới.");
     }
 
     if (action == "stop") {
-        const std::string summary = "Đã kết thúc phiên học. " + Progress() +
-                                    ", final_difficulty=" + DifficultyName(difficulty_) + ".";
+        const std::string summary =
+            std::string(tutor_mode_ ? "Đã kết thúc buổi Gia sư. " : "Đã kết thúc phiên học. ") +
+            Progress() + ", final_difficulty=" + DifficultyName(difficulty_) + ".";
         Reset();
         return summary;
     }
 
     return std::unexpected(
-        "action chỉ nhận start, question, answer, hint, skip, change_topic, status hoặc stop.");
+        "action chỉ nhận start, start_tutor, question, answer, hint, skip, "
+        "change_topic, status hoặc stop.");
 }
 
 }  // namespace kynangso

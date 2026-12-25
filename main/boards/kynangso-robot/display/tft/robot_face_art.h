@@ -328,6 +328,17 @@ void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking,
                     eye_height = 60;
                     vertical_gaze = -2;
                     break;
+                case kynangso::ExplorationCue::Surprised:
+                    gaze = std::sin(t * 3.2f) * 3;
+                    eye_y = 28;
+                    eye_height = 68;
+                    vertical_gaze = -4;
+                    break;
+                case kynangso::ExplorationCue::Playful:
+                    gaze = std::sin(t * 3.4f) * 14;
+                    eye_y = 35 + std::sin(t * 2.3f) * 3;
+                    eye_height = 50 + std::sin(t * 4.1f) * 5;
+                    break;
                 case kynangso::ExplorationCue::Edge:
                     gaze = std::sin(t * 1.7f) * 5;
                     vertical_gaze = 12;
@@ -372,7 +383,8 @@ void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking,
                 c.Box(pupil_x + pupil_width - 8, pupil_y + pupil_height - 9, 3, 3, 1, kCyan);
             }
             if (exploration_cue == kynangso::ExplorationCue::Obstacle ||
-                exploration_cue == kynangso::ExplorationCue::Edge) {
+                exploration_cue == kynangso::ExplorationCue::Edge ||
+                exploration_cue == kynangso::ExplorationCue::Surprised) {
                 c.Line(40, 27, 87, 22, 4, kCyan);
                 c.Line(153, 22, 200, 27, 4, kCyan);
             }
@@ -447,6 +459,11 @@ void Draw(Canvas& c, RobotEyesMode mode, unsigned frame, bool speaking,
             } else if (exploration_cue == kynangso::ExplorationCue::Curious) {
                 c.Box(108, 109, 24, 12, 6, kCyan);
                 c.Box(113, 111, 14, 6, 3, kBlack);
+            } else if (exploration_cue == kynangso::ExplorationCue::Surprised) {
+                c.Box(108, 102, 24, 26, 12, kCyan);
+                c.Box(114, 107, 12, 15, 6, kBlack);
+            } else if (exploration_cue == kynangso::ExplorationCue::Playful) {
+                Curve(c, 102, 109, 36, 13, kCyan, 5);
             } else {
                 Curve(c, 102, 111, 36, 5, kCyan, 4);
             }

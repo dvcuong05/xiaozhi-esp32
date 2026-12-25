@@ -27,7 +27,7 @@ thể đồng thời nhìn vật cản phía trước và mặt bàn phía dư�
 
 | Chế độ | Cách đặt | Hành vi khi bật bảo vệ |
 | --- | --- | --- |
-| **Chĩa về trước · tránh vật cản** | Cảm biến hướng theo chiều tiến của robot | Chặn lệnh có thành phần tiến khi có vật cản hoặc số đo mất/cũ. Lùi vẫn khả dụng để thoát; routine **Tự khám phá** lùi trước rồi mới xoay khi đường được xác nhận thông thoáng. |
+| **Chĩa về trước · tránh vật cản** | Cảm biến hướng theo chiều tiến của robot | Chặn lệnh có thành phần tiến khi có vật cản hoặc số đo mất/cũ. Lùi vẫn khả dụng. Routine **Tự khám phá** đi các đoạn ngắn, đổi kiểu chuyển động ngẫu nhiên và phản hồi bằng mặt tò mò/vui/ngạc nhiên. Khi gặp vật cản, lùi 60–150 mm theo tốc độ đã cấu hình; nếu vật cản vẫn còn, thử tối đa 4 cung lùi trái/phải ngẫu nhiên. Chỉ khi cảm biến xác nhận vùng trước thông thoáng robot mới xoay theo góc mục tiêu và đi tiếp. |
 | **Chĩa xuống · bảo vệ mép** | Cảm biến nhìn xuống mặt phẳng để đo khoảng cách nền | Bấm **Hiệu chuẩn mặt bàn** khi robot đứng yên trên vùng phẳng. Chỉ mẫu đo hợp lệ vượt ngưỡng mới xác nhận mép. Khi tự khám phá gặp mép, robot lùi thẳng; chỉ sau khi cảm biến xác nhận nền ổn định và đã lùi thêm mới quay đầu, tiếp tục chạy. Nếu không xác nhận được nền an toàn hoặc cảm biến lỗi I²C, robot dừng chờ. |
 
 Ngưỡng vật cản mặc định 180 mm, có thể chỉnh 80–1000 mm. Biên nhận diện mép
@@ -85,8 +85,30 @@ Firmware chấp nhận mẫu dương dưới 20 mm khi cảm biến báo `RangeS
   Dừng luôn được chấp nhận.
 - Routine **Tự khám phá** giữ bánh chạy liên tục bằng lệnh gia hạn mỗi 100 ms;
   watchdog motor dừng bánh nếu task không gia hạn trong 260 ms. Ở hướng cảm biến
-  trước, routine vẫn chạy cung quét để tránh vật cản. Công suất hành trình của
-  tự khám phá là 85% (xung khởi động tối đa 90%) để robot di chuyển nhanh hơn.
+  trước, hành trình tiến được chia thành đoạn ngẫu nhiên 300–800 ms. Sau mỗi
+  đoạn, robot chọn ngẫu nhiên một cung rẽ nhẹ, nhún lùi-tiến ngắn, lắc trái-phải
+  hoặc nghỉ một nhịp. Các đoạn đổi hướng được kiểm tra qua interlock trước từng
+  lần gia hạn motor. Công suất hành trình của tự khám phá là 85% (xung khởi động
+  tối đa 90%). Mặt robot thể hiện tò mò khi quan sát, vui vẻ trong nhịp lắc/nhún
+  và mở mắt ngạc nhiên ngắn khi gặp vật cản trước lúc bắt đầu lùi.
+- Khi phát hiện vật cản phía trước, **Tự khám phá** lùi quãng tương đương 60 mm,
+  tiếp tục lùi từng đoạn nếu số đo còn trong ngưỡng, tối đa đến khoảng 150 mm.
+  Nếu vẫn chưa thoáng, robot thử tối đa 4 cung lùi ngắn, mỗi cung chọn ngẫu
+  nhiên trái hoặc phải. Trong các cung này, tối đa một bánh lùi và bánh kia
+  dừng; interlock vì vậy không cấp lệnh tiến khi VL53L0X vẫn báo nguy hiểm.
+  Ngay khi mẫu cảm biến xác nhận đã thoáng, robot xoay theo góc mục tiêu đã cấu
+  hình rồi tiếp tục khám phá. Nếu hết lượt cung lùi mà vùng trước vẫn nguy hiểm,
+  routine dừng để tránh lặp vô hạn. Nếu vật cản lặp trước 2,5 giây di chuyển an
+  toàn, góc xoay tăng 20° mỗi lần tới tối đa 300°; sau 10 lần chưa có quãng an
+  toàn, routine dừng. Số đo trước không thể kiểm tra vật cản ở hai bên hoặc
+  phía sau, nên cần chạy trên mặt phẳng rộng và không giám sát robot gần người,
+  vật dễ vỡ hay mép bàn. Thoát vật cản tự động chỉ áp dụng cho routine
+  **Tự khám phá**; lệnh tiến từ joystick, API, MCP hoặc routine khác vẫn bị
+  interlock từ chối. Người dùng có thể chủ động ra lệnh lùi để thoát.
+- Ở chế độ cảm biến hướng xuống mặt bàn, routine vẫn đi từng đoạn tiến ngắn và
+  xen kẽ nghỉ ngắn, nhưng không tự quay/lùi ngẫu nhiên khi chưa thấy mép. Cảm
+  biến đơn không quan sát được vùng bên/hậu khi robot đổi hướng. Khi đã xác nhận
+  mép, quy trình lùi thẳng, xác nhận mặt bàn và xoay đã cấu hình vẫn được giữ.
 - Khi một mẫu hợp lệ vượt baseline mặt bàn cộng biên mép, interlock chặn tiến
   ngay. Routine lùi theo quãng tối thiểu/tối đa được cấu hình; mặc định là
   180/300 mm. Sau quãng tối thiểu, nó tiếp tục lùi cho đến khi có số đo mặt bàn
@@ -117,10 +139,13 @@ Firmware chấp nhận mẫu dương dưới 20 mm khi cảm biến báo `RangeS
   lùi thẳng được phép; nếu cảm biến mặt bàn không có số đo hợp lệ, mọi lệnh bánh
   đều bị chặn cho tới khi có số đo mới. Ở chế độ cảm biến trước, lùi vẫn được
   phép để thoát khỏi vùng vật cản.
-- Các thông số lùi/xoay có thể tinh chỉnh trong webserver, tại **Chuyển động →
+- Tốc độ bánh đo thực tế, khoảng cách tâm hai bánh và góc xoay mục tiêu có thể
+  tinh chỉnh trong webserver, tại **Chuyển động →
   Cảm biến khoảng cách & an toàn → Tinh chỉnh an toàn · Tự khám phá**. Có thể đặt
-  tốc độ thực đo ở mức PWM 85%, khoảng cách hai bánh, quãng lùi tối thiểu/tối đa,
-  thời gian xác nhận mặt bàn và góc xoay. Dashboard hiển thị thời gian ước tính:
+  tốc độ thực đo ở mức PWM 85% và khoảng cách hai bánh. Tốc độ dùng để ước tính
+  cả quãng lùi và góc xoay khi gặp vật cản; góc mục tiêu được dùng sau khi thoát
+  vật cản hoặc mép. Quãng lùi tối thiểu/tối đa và thời gian xác nhận mặt bàn chỉ
+  áp dụng trong chế độ bảo vệ mép. Dashboard hiển thị thời gian ước tính:
   `lùi_ms = quãng_lùi_mm / tốc_độ_mm_s × 1000`; với kiểu xoay tại chỗ,
   `xoay_ms ≈ góc_rad × khoảng_cách_hai_bánh_mm / (2 × tốc_độ_mm_s) × 1000`.
   Bán kính quỹ đạo mỗi bánh khi pivot xấp xỉ nửa khoảng cách hai bánh. Cấu hình
@@ -133,7 +158,7 @@ Firmware chấp nhận mẫu dương dưới 20 mm khi cảm biến báo `RangeS
 | Quãng lùi tối thiểu sau khi thấy mép | 180 mm | 80–300 mm |
 | Giới hạn lùi tối đa | 300 mm | Từ mức tối thiểu đến 350 mm |
 | Mặt bàn phải ổn định trước khi xoay | 700 ms | 300–1.000 ms |
-| Góc xoay mục tiêu | 240° | 120–270°; tăng dần tối đa 300° khi gặp mép lặp lại |
+| Góc xoay mục tiêu | 240° | 120–270°; tăng dần tối đa 300° khi gặp nguy hiểm lặp lại |
 
 Khoảng lùi tối đa phải đủ phần quãng bổ sung để xác nhận mặt bàn:
 `tối_đa - tối_thiểu ≥ tốc_độ × thời_gian_xác_nhận / 1000`. Dashboard báo trước

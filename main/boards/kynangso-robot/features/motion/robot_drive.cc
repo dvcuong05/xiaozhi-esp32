@@ -8,6 +8,7 @@
 
 #include <driver/ledc.h>
 #include <esp_log.h>
+#include <esp_random.h>
 
 namespace {
 constexpr char kTag[] = "RobotDrive";
@@ -22,12 +23,26 @@ constexpr int kExploreKickPowerPercent = 90;
 constexpr int kExploreInnerWheelPowerPercent = 55;
 constexpr int kExploreMotorLeaseMs = 260;
 constexpr int kExploreControlIntervalMs = 100;
-constexpr int kExploreCruiseMs = 1000;
-constexpr int kExploreSweepMs = 500;
-constexpr int kExploreObstacleReverseMs = 360;
-constexpr int kExploreMaxObstacleBackoffMs = 850;
+constexpr int kExploreCruiseMinMs = 300;
+constexpr int kExploreCruiseRangeMs = 501;
+constexpr int kExploreSweepMinMs = 250;
+constexpr int kExploreSweepRangeMs = 301;
+constexpr int kExploreBounceReverseMinMs = 120;
+constexpr int kExploreBounceReverseRangeMs = 181;
+constexpr int kExploreBounceForwardMinMs = 100;
+constexpr int kExploreBounceForwardRangeMs = 151;
+constexpr int kExploreWiggleMinMs = 250;
+constexpr int kExploreWiggleRangeMs = 251;
+constexpr int kExplorePauseMinMs = 80;
+constexpr int kExplorePauseRangeMs = 171;
+constexpr int kExploreSurprisePauseMs = 180;
+constexpr int kExploreObstacleRetreatMinMm = 60;
+constexpr int kExploreObstacleRetreatMaxMm = 150;
 constexpr int kExploreBackoffExtensionMs = 150;
 constexpr int kExploreTurnMs = 700;
+constexpr int kExploreObstacleEscapeArcMinMs = 300;
+constexpr int kExploreObstacleEscapeArcRangeMs = 201;
+constexpr int kExploreMaxObstacleEscapeArcs = 4;
 constexpr int kExploreTurnPowerPercent = 85;
 constexpr int kExploreMaxEdgeRecoveries = 8;
 constexpr int kExploreEdgeTurnEscalationDegrees = 20;
@@ -528,19 +543,36 @@ void RobotDrive::RunRoutine(Routine routine) {
 }
 
 void RobotDrive::RunExploration() {
-    enum class Phase : uint8_t { Cruise, Sweep, Reverse, Turn };
+    enum class Phase : uint8_t {
+        Cruise,
+        Sweep,
+        Reverse,
+        EscapeArc,
+        Turn,
+        BounceReverse,
+        BounceForward,
+        Wiggle,
+        Pause,
+        Surprise,
+    };
+    auto random_duration = [](int minimum_ms, int range_ms) {
+        return minimum_ms + static_cast<int>(esp_random() % range_ms);
+    };
     Phase phase = Phase::Cruise;
-    int phase_remaining_ms = kExploreCruiseMs;
+    int phase_remaining_ms = random_duration(kExploreCruiseMinMs, kExploreCruiseRangeMs);
     int turn_direction = 0;
     int edge_recovery_streak = 0;
-    int repeated_obstacles = 0;
+    int obstacle_recovery_streak = 0;
+    int obstacle_escape_arcs = 0;
     int sensor_unavailable_ms = 0;
     int reverse_elapsed_ms = 0;
     int edge_clearance_elapsed_ms = 0;
+    int reverse_initial_duration_ms = 0;
     int reverse_max_ms = 0;
     int edge_retreat_min_duration_ms = 0;
     int edge_clearance_required_ms = 0;
     int safe_cruise_elapsed_ms = 0;
+    int safe_obstacle_elapsed_ms = 0;
     int active_turn_duration_ms = kExploreTurnMs;
     bool active_turn_left = true;
     bool backing_away_from_edge = false;
@@ -556,6 +588,19 @@ void RobotDrive::RunExploration() {
             last_published_range_mm = range_mm;
             PublishExplorationCue(cue, range_mm);
         }
+    };
+    auto begin_obstacle_escape_arc = [&]() {
+        if (obstacle_escape_arcs >= kExploreMaxObstacleEscapeArcs)
+            return false;
+        ++obstacle_escape_arcs;
+        active_turn_left = (esp_random() & 1U) == 0;
+        phase = Phase::EscapeArc;
+        phase_remaining_ms = kExploreObstacleEscapeArcMinMs +
+                             static_cast<int>(esp_random() % kExploreObstacleEscapeArcRangeMs);
+        ESP_LOGI(kTag, "Obstacle remains after retreat; trying reverse escape arc %d/%d (%s)",
+                 obstacle_escape_arcs, kExploreMaxObstacleEscapeArcs,
+                 active_turn_left ? "left" : "right");
+        return true;
     };
     auto wait_at_desk_edge = [this, &publish_cue]() {
         StopMotion();
@@ -636,15 +681,16 @@ void RobotDrive::RunExploration() {
         sensor_unavailable_ms = 0;
 
         const bool hazard = safety.table_edge || safety.obstacle;
-        if (!hazard)
-            repeated_obstacles = 0;
-        else
+        if (hazard) {
             safe_cruise_elapsed_ms = 0;
+            safe_obstacle_elapsed_ms = 0;
+        }
 
-        // Reverse first when an edge is detected. Do not turn until a fresh sample
-        // confirms the sensor is back over the table; a pivot at the edge can swing
-        // the outer wheel off the surface.
-        if (hazard && phase != Phase::Reverse) {
+        // Reverse first when an obstacle or edge is detected. For a desk edge, do
+        // not turn until a fresh sample confirms the sensor is back over the table;
+        // a pivot at the edge can swing the outer wheel off the surface.
+        if (hazard && phase != Phase::Reverse && phase != Phase::EscapeArc &&
+            phase != Phase::Surprise) {
             motor_started = false;
             if (safety.table_edge) {
                 if (++edge_recovery_streak > kExploreMaxEdgeRecoveries) {
@@ -653,7 +699,6 @@ void RobotDrive::RunExploration() {
                              kExploreMaxEdgeRecoveries);
                     break;
                 }
-                repeated_obstacles = 0;
                 const int escalation = std::min(edge_recovery_streak - 1, 3);
                 const int turn_angle = std::min(
                     safety.edge_turn_angle_degrees + escalation * kExploreEdgeTurnEscalationDegrees,
@@ -662,18 +707,23 @@ void RobotDrive::RunExploration() {
                                                                   safety.explore_speed_mm_s);
                 publish_cue(kynangso::ExplorationCue::Edge, safety.range_mm);
             } else {
-                if (++repeated_obstacles > kExploreMaxObstacleRecoveries) {
-                    ESP_LOGW(
-                        kTag,
-                        "Exploration stopped after %d unsuccessful obstacle recoveries at %d mm",
-                        kExploreMaxObstacleRecoveries, safety.range_mm);
+                if (++obstacle_recovery_streak > kExploreMaxObstacleRecoveries) {
+                    ESP_LOGW(kTag,
+                             "Exploration stopped after %d obstacle recoveries without a safe run "
+                             "at %d mm",
+                             kExploreMaxObstacleRecoveries, safety.range_mm);
                     break;
                 }
                 edge_recovery_streak = 0;
-                active_turn_duration_ms = kExploreTurnMs + std::min(repeated_obstacles - 1, 3) * 70;
-                publish_cue(kynangso::ExplorationCue::Obstacle, safety.range_mm);
+                obstacle_escape_arcs = 0;
+                const int turn_angle = std::min(
+                    safety.edge_turn_angle_degrees + std::min(obstacle_recovery_streak - 1, 3) *
+                                                         kExploreEdgeTurnEscalationDegrees,
+                    kExploreEdgeTurnMaxDegrees);
+                active_turn_duration_ms = DurationForPivotDegrees(turn_angle, safety.wheel_track_mm,
+                                                                  safety.explore_speed_mm_s);
+                publish_cue(kynangso::ExplorationCue::Surprised, safety.range_mm);
             }
-            phase = Phase::Reverse;
             backing_away_from_edge = safety.table_edge;
             reverse_elapsed_ms = 0;
             edge_clearance_elapsed_ms = 0;
@@ -683,23 +733,46 @@ void RobotDrive::RunExploration() {
                 reverse_max_ms =
                     DurationForDistanceMm(safety.edge_retreat_max_mm, safety.explore_speed_mm_s);
                 edge_clearance_required_ms = safety.edge_clearance_ms;
+                reverse_initial_duration_ms = edge_retreat_min_duration_ms;
+                phase = Phase::Reverse;
                 phase_remaining_ms = edge_retreat_min_duration_ms;
             } else {
-                phase_remaining_ms = kExploreObstacleReverseMs;
-                reverse_max_ms = kExploreMaxObstacleBackoffMs;
+                reverse_initial_duration_ms =
+                    DurationForDistanceMm(kExploreObstacleRetreatMinMm, safety.explore_speed_mm_s);
+                reverse_max_ms =
+                    DurationForDistanceMm(kExploreObstacleRetreatMaxMm, safety.explore_speed_mm_s);
+                phase = Phase::Surprise;
+                phase_remaining_ms = kExploreSurprisePauseMs;
             }
-            active_turn_left = turn_direction == 0;
-            turn_direction ^= 1;
+            if (backing_away_from_edge) {
+                active_turn_left = turn_direction == 0;
+                turn_direction ^= 1;
+            } else {
+                active_turn_left = (esp_random() & 1U) == 0;
+            }
+        } else if (phase == Phase::Surprise && phase_remaining_ms <= 0) {
+            phase = Phase::Reverse;
+            phase_remaining_ms = reverse_initial_duration_ms;
+            motor_started = false;
         } else if (phase == Phase::Reverse && phase_remaining_ms <= 0) {
             if (hazard) {
                 if (reverse_elapsed_ms >= reverse_max_ms) {
-                    ESP_LOGW(kTag,
-                             "Exploration path stayed unsafe after %d ms of reverse; pausing "
-                             "in place",
-                             reverse_elapsed_ms);
-                    if (safety.desk_mode)
+                    if (backing_away_from_edge) {
+                        ESP_LOGW(kTag,
+                                 "Exploration path stayed unsafe after %d ms of reverse; pausing "
+                                 "in place",
+                                 reverse_elapsed_ms);
                         wait_at_desk_edge();
-                    break;
+                        break;
+                    }
+                    if (!begin_obstacle_escape_arc()) {
+                        ESP_LOGW(kTag,
+                                 "Exploration stopped after %d reverse escape arcs without "
+                                 "clearing the obstacle",
+                                 kExploreMaxObstacleEscapeArcs);
+                        break;
+                    }
+                    continue;
                 }
                 phase_remaining_ms =
                     std::min(kExploreBackoffExtensionMs, reverse_max_ms - reverse_elapsed_ms);
@@ -730,22 +803,60 @@ void RobotDrive::RunExploration() {
                     phase_remaining_ms = active_turn_duration_ms;
                 }
             }
+        } else if (phase == Phase::EscapeArc && (!hazard || phase_remaining_ms <= 0)) {
+            if (!hazard) {
+                phase = Phase::Turn;
+                phase_remaining_ms = active_turn_duration_ms;
+            } else if (!begin_obstacle_escape_arc()) {
+                ESP_LOGW(kTag,
+                         "Exploration stopped after %d reverse escape arcs without clearing "
+                         "the obstacle",
+                         kExploreMaxObstacleEscapeArcs);
+                break;
+            }
         } else if (phase == Phase::Turn && phase_remaining_ms <= 0) {
             phase = Phase::Cruise;
-            phase_remaining_ms = kExploreCruiseMs;
+            phase_remaining_ms = random_duration(kExploreCruiseMinMs, kExploreCruiseRangeMs);
         } else if (!hazard && phase == Phase::Cruise && phase_remaining_ms <= 0) {
             if (safety.desk_mode) {
-                // A single downward sensor cannot see side/rear ledges while turning.
-                phase_remaining_ms = kExploreCruiseMs;
+                // Keep desk-mode motion straight because one downward sensor cannot
+                // certify the side or rear path during a turn or reverse.
+                phase = Phase::Pause;
+                phase_remaining_ms = random_duration(kExplorePauseMinMs, kExplorePauseRangeMs);
             } else {
-                phase = Phase::Sweep;
-                phase_remaining_ms = kExploreSweepMs;
-                active_turn_left = turn_direction == 0;
-                turn_direction ^= 1;
+                const uint32_t choice = esp_random() % 100;
+                if (choice < 45) {
+                    phase = Phase::Sweep;
+                    phase_remaining_ms = random_duration(kExploreSweepMinMs, kExploreSweepRangeMs);
+                    active_turn_left = (esp_random() & 1U) == 0;
+                } else if (choice < 70) {
+                    phase = Phase::BounceReverse;
+                    phase_remaining_ms =
+                        random_duration(kExploreBounceReverseMinMs, kExploreBounceReverseRangeMs);
+                } else if (choice < 85) {
+                    phase = Phase::Wiggle;
+                    phase_remaining_ms =
+                        random_duration(kExploreWiggleMinMs, kExploreWiggleRangeMs);
+                    active_turn_left = (esp_random() & 1U) == 0;
+                } else {
+                    phase = Phase::Pause;
+                    phase_remaining_ms = random_duration(kExplorePauseMinMs, kExplorePauseRangeMs);
+                }
             }
         } else if (!hazard && phase == Phase::Sweep && phase_remaining_ms <= 0) {
             phase = Phase::Cruise;
-            phase_remaining_ms = kExploreCruiseMs;
+            phase_remaining_ms = random_duration(kExploreCruiseMinMs, kExploreCruiseRangeMs);
+        } else if (!hazard && phase == Phase::BounceReverse && phase_remaining_ms <= 0) {
+            phase = Phase::BounceForward;
+            phase_remaining_ms =
+                random_duration(kExploreBounceForwardMinMs, kExploreBounceForwardRangeMs);
+        } else if (!hazard && (phase == Phase::BounceForward || phase == Phase::Wiggle) &&
+                   phase_remaining_ms <= 0) {
+            phase = Phase::Pause;
+            phase_remaining_ms = random_duration(kExplorePauseMinMs, kExplorePauseRangeMs);
+        } else if (!hazard && phase == Phase::Pause && phase_remaining_ms <= 0) {
+            phase = Phase::Cruise;
+            phase_remaining_ms = random_duration(kExploreCruiseMinMs, kExploreCruiseRangeMs);
         }
 
         int left = 1;
@@ -754,13 +865,37 @@ void RobotDrive::RunExploration() {
         int right_power = left_power;
         kynangso::ExplorationCue cue = kynangso::ExplorationCue::Scanning;
         LightCue light = LightCue::Forward;
-        if (phase == Phase::Reverse) {
+        if (phase == Phase::Surprise) {
+            left = right = 0;
+            cue = kynangso::ExplorationCue::Surprised;
+            light = LightCue::Pause;
+        } else if (phase == Phase::Pause) {
+            left = right = 0;
+            cue = safety.desk_mode ? kynangso::ExplorationCue::Curious
+                                   : kynangso::ExplorationCue::Playful;
+            light = LightCue::Pause;
+        } else if (phase == Phase::Reverse || phase == Phase::BounceReverse) {
             left = right = -1;
-            cue = kynangso::ExplorationCue::Reversing;
+            cue = phase == Phase::Reverse ? kynangso::ExplorationCue::Reversing
+                                          : kynangso::ExplorationCue::Playful;
             light = LightCue::Backward;
+        } else if (phase == Phase::BounceForward) {
+            cue = kynangso::ExplorationCue::Playful;
+        } else if (phase == Phase::EscapeArc) {
+            left = active_turn_left ? -1 : 0;
+            right = active_turn_left ? 0 : -1;
+            cue = active_turn_left ? kynangso::ExplorationCue::TurningLeft
+                                   : kynangso::ExplorationCue::TurningRight;
+            light = active_turn_left ? LightCue::Left : LightCue::Right;
+        } else if (phase == Phase::Wiggle) {
+            left = active_turn_left ? -1 : 1;
+            right = active_turn_left ? 1 : -1;
+            left_power = right_power = kExploreTurnPowerPercent;
+            cue = kynangso::ExplorationCue::Playful;
+            light = active_turn_left ? LightCue::Left : LightCue::Right;
         } else if (phase == Phase::Turn) {
-            // Counter-rotate only after the sensor confirms clear tabletop. This
-            // produces a tighter, more decisive turn than a broad reverse arc.
+            // Counter-rotate only after a fresh sample clears the active hazard.
+            // This is tighter and more decisive than a broad reverse arc.
             left = active_turn_left ? -1 : 1;
             right = active_turn_left ? 1 : -1;
             left_power = right_power = kExploreTurnPowerPercent;
@@ -783,8 +918,10 @@ void RobotDrive::RunExploration() {
         routine_light_.store(light);
         publish_cue(cue, safety.range_mm);
         const int start_power = kExploreKickPowerPercent;
-        const int command_left_power = motor_started ? left_power : start_power;
-        const int command_right_power = motor_started ? right_power : start_power;
+        const bool stationary = left == 0 && right == 0;
+        const int command_left_power = stationary ? -1 : (motor_started ? left_power : start_power);
+        const int command_right_power =
+            stationary ? -1 : (motor_started ? right_power : start_power);
         if (!MoveWheels(left, right, kExploreMotorLeaseMs, 1, command_left_power,
                         command_right_power)) {
             if (routine_cancel_.load())
@@ -798,11 +935,11 @@ void RobotDrive::RunExploration() {
                 StopMotion();
                 motor_started = false;
                 phase = Phase::Cruise;
-                phase_remaining_ms = kExploreCruiseMs;
+                phase_remaining_ms = random_duration(kExploreCruiseMinMs, kExploreCruiseRangeMs);
                 vTaskDelay(pdMS_TO_TICKS(kExploreSensorRecoveryIntervalMs));
                 continue;
             }
-            if (safety_blocked && phase != Phase::Reverse) {
+            if (safety_blocked && phase != Phase::Reverse && phase != Phase::EscapeArc) {
                 motor_started = false;
                 phase = Phase::Cruise;
                 phase_remaining_ms = 0;
@@ -815,10 +952,12 @@ void RobotDrive::RunExploration() {
             ESP_LOGE(kTag, "Exploration motor pulse was rejected; stopping routine");
             break;
         }
-        motor_started = true;
+        motor_started = !stationary;
         const int tick_ms = std::min(kExploreControlIntervalMs, phase_remaining_ms);
         vTaskDelay(pdMS_TO_TICKS(tick_ms));
         phase_remaining_ms -= tick_ms;
+        if (phase == Phase::Wiggle && phase_remaining_ms > 0)
+            active_turn_left = !active_turn_left;
         if (phase == Phase::Reverse) {
             const int previous_reverse_elapsed_ms = reverse_elapsed_ms;
             reverse_elapsed_ms += tick_ms;
@@ -834,7 +973,7 @@ void RobotDrive::RunExploration() {
             }
         }
         if (safety.desk_mode) {
-            if (phase == Phase::Cruise && !hazard) {
+            if ((phase == Phase::Cruise || phase == Phase::Pause) && !hazard) {
                 safe_cruise_elapsed_ms += tick_ms;
                 if (safe_cruise_elapsed_ms >= kExploreEdgeProgressResetMs) {
                     edge_recovery_streak = 0;
@@ -843,6 +982,15 @@ void RobotDrive::RunExploration() {
             } else {
                 safe_cruise_elapsed_ms = 0;
             }
+        } else if (!hazard && phase != Phase::Reverse && phase != Phase::EscapeArc &&
+                   phase != Phase::Surprise) {
+            safe_obstacle_elapsed_ms += tick_ms;
+            if (safe_obstacle_elapsed_ms >= kExploreEdgeProgressResetMs) {
+                obstacle_recovery_streak = 0;
+                safe_obstacle_elapsed_ms = 0;
+            }
+        } else {
+            safe_obstacle_elapsed_ms = 0;
         }
     }
 }

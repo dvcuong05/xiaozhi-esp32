@@ -14,6 +14,8 @@ enum class ExplorationCue : uint8_t {
     TurningLeft,
     TurningRight,
     Stopped,
+    Playful,
+    Surprised,
 };
 
 }  // namespace kynangso

@@ -32,14 +32,16 @@ hiệu ứng. Bật lại công tắc tổng giữ nguyên lựa chọn từng m
 | Interlock chặn hướng lái hoặc cảm biến buộc motor dừng | Chạy mode cảnh báo nguy hiểm 3 giây rồi trở lại mode đã chọn; dùng xanh dương nếu vàng cam đang tắt |
 | Hiếu động | Đèn đổi theo nhịp tiến, lùi và báo bên rẽ |
 | Dancing | Hai màu thay phiên theo từng bước nhảy, nghỉ giữa các nhịp |
-| Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ; mắt tò mò phản ứng với đường thoáng, vật gần, vật cản và mép |
+| Tự khám phá | Vàng cam và xanh dương luân phiên nhẹ; mắt tò mò, vui vẻ hoặc ngạc nhiên theo đường thoáng, nhịp chuyển động và vật cản/mép |
 
 ## Hành vi nhanh
 
 Trong **Dashboard → Chuyển động → Hành vi nhanh**, chọn **Tự khám phá** để
-robot dò tìm bằng mắt tò mò riêng, đèn và các nhịp motor ngắn. Mắt phản ứng theo
-số đo khoảng cách và trạng thái tránh vật cản/mép, không chỉ đổi ngẫu nhiên giữa
-các emoji. Hành vi yêu cầu VL53L0X sẵn sàng
+robot dò tìm bằng biểu cảm, đèn và các nhịp motor ngắn. Ở chế độ cảm biến trước,
+motor luân phiên đoạn tiến ngắn, cung rẽ, nhún lùi-tiến và lắc trái-phải; mặt
+đổi từ tò mò sang vui vẻ theo nhịp, rồi biểu cảm ngạc nhiên khi gặp vật cản.
+Mắt cũng phản ứng theo số đo khoảng cách và trạng thái tránh mép. Hành vi yêu
+cầu VL53L0X sẵn sàng
 và interlock khoảng cách đã bật; nếu cảm biến chĩa xuống mặt bàn thì phải hiệu
 chuẩn trước. Một cảm biến chỉ giám sát được hướng đang chĩa tới. Chọn **Dừng
 hành vi**, lái joystick hoặc nói **“Dừng robot”** để kết thúc sớm. Chi tiết cấu

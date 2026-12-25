@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include <driver/uart.h>
 #include <esp_heap_caps.h>
@@ -14,6 +15,8 @@
 #include <freertos/task.h>
 
 #include "protocols/device_bridge_client.h"
+#include "core/robot_controller.h"
+#include "settings.h"
 
 namespace kynangso {
 namespace {
@@ -33,11 +36,36 @@ void Reply(const char* reply) {
 // while a deliberate provisioning command is being processed, not during media.
 std::atomic_bool saving{false};
 struct SaveJob {
+    enum class Kind { DeviceBridge, WakeWord } kind = Kind::DeviceBridge;
     char json[1024];
+    char wake_word[64];
 };
 
 void SaveWorker(void* context) {
     auto* job = static_cast<SaveJob*>(context);
+    if (job->kind == SaveJob::Kind::WakeWord) {
+        const std::string model(job->wake_word);
+        if (!RobotController::IsInstalledWakeWordModel(model)) {
+            memset(job, 0, sizeof(*job));
+            heap_caps_free(job);
+            Reply("ERROR wakeword_unavailable");
+            saving.store(false);
+            vTaskDelete(nullptr);
+            return;
+        }
+        Settings settings("robot_voice", true);
+        settings.SetString("wake_model", model);
+        char reply[96] = {};
+        snprintf(reply, sizeof(reply), "WAKEWORD SAVED %s", model.c_str());
+        memset(job, 0, sizeof(*job));
+        heap_caps_free(job);
+        Reply(reply);
+        memset(reply, 0, sizeof(reply));
+        uart_wait_tx_done(kUart, pdMS_TO_TICKS(1000));
+        vTaskDelay(pdMS_TO_TICKS(250));
+        esp_restart();
+        return;
+    }
     {
         DeviceBridgeClient::Config config;
         const bool valid = DeviceBridgeClient::ParseConfig(job->json, &config);
@@ -67,8 +95,35 @@ void SubmitConfig(const char* json) {
     auto* job = static_cast<SaveJob*>(
         heap_caps_calloc(1, sizeof(SaveJob), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     if (job) {
+        job->kind = SaveJob::Kind::DeviceBridge;
         memcpy(job->json, json, strlen(json) + 1);
         if (xTaskCreate(SaveWorker, "bridge_save", 4096, job, 2, nullptr) == pdPASS)
+            return;
+        memset(job, 0, sizeof(*job));
+        heap_caps_free(job);
+    }
+    saving.store(false);
+    Reply("ERROR busy");
+}
+
+void SubmitWakeWord(const char* model) {
+    constexpr size_t kWakeWordCapacity = 64;
+    const size_t length = model ? strlen(model) : 0;
+    if (length == 0 || length >= kWakeWordCapacity) {
+        Reply("ERROR invalid_wakeword");
+        return;
+    }
+    bool expected = false;
+    if (!saving.compare_exchange_strong(expected, true)) {
+        Reply("ERROR busy");
+        return;
+    }
+    auto* job = static_cast<SaveJob*>(
+        heap_caps_calloc(1, sizeof(SaveJob), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    if (job) {
+        job->kind = SaveJob::Kind::WakeWord;
+        memcpy(job->wake_word, model, length + 1);
+        if (xTaskCreate(SaveWorker, "bridge_wakeword", 4096, job, 2, nullptr) == pdPASS)
             return;
         memset(job, 0, sizeof(*job));
         heap_caps_free(job);
@@ -147,6 +202,10 @@ void ProvisioningWorker(void*) {
                         memset(reply, 0, sizeof(reply));
                     }
                     memset(device_id, 0, sizeof(device_id));
+                } else if (strcmp(line, "MRKBRIDGE WAKEWORD INFO") == 0) {
+                    Reply("WAKEWORD READY");
+                } else if (strncmp(line, "MRKBRIDGE WAKEWORD ", 19) == 0) {
+                    SubmitWakeWord(line + 19);
                 } else if (strncmp(line, "MRKBRIDGE ", 10) == 0) {
                     SubmitConfig(line + 10);
                 }

@@ -13,11 +13,14 @@
 #include <esp_random.h>
 #include <cJSON.h>
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstring>
+#include <cstdlib>
 #include <iterator>
 #include <utility>
+#include <model_path.h>
 #if CONFIG_KYNANGSO_ROBOT_D1_BLUETOOTH_SUPPORT
 #include <freertos/FreeRTOS.h>
 #endif
@@ -68,15 +71,60 @@ void RobotController::UpdateLearningChatDisplay(const char* role, const char* co
 
 namespace {
 struct WakeWordProfile {
-    const char* model;
-    const char* label;
-    const char* aliases[5];
+    std::string model;
+    std::string label;
+    std::array<std::string, 5> aliases;
 };
-constexpr WakeWordProfile kWakeWordProfiles[] = {
-    {"wn9_hilili_tts", "Hi Lily", {"hi lily", "hilily", "lily", "hi,莉莉", nullptr}},
-    {"wn9_jarvis_tts", "Jarvis", {"jarvis", nullptr, nullptr, nullptr, nullptr}},
-    {"wn9_heyivy_tts2", "Ivy (Hey Ivy)", {"hey ivy", "hi ivy", "ivy", nullptr, nullptr}},
-};
+
+const std::vector<WakeWordProfile>& WakeWordProfiles() {
+    static std::mutex mutex;
+    static std::vector<WakeWordProfile> profiles;
+    std::lock_guard<std::mutex> guard(mutex);
+    if (!profiles.empty())
+        return profiles;
+
+    // The AFE owns the singleton model mapping while audio is active. Reuse it
+    // when present and only acquire/release a temporary reference during early
+    // startup. Calling esp_srmodel_deinit() here would unmap models under AFE.
+    srmodel_list_t* models = get_static_srmodels();
+    const bool acquired_models = models == nullptr;
+    if (acquired_models)
+        models = esp_srmodel_init("model");
+    if (models == nullptr || models->num <= 0) {
+        if (acquired_models && models != nullptr)
+            esp_srmodel_deinit_with_refcount(models);
+        return profiles;
+    }
+
+    profiles.reserve(models->num);
+    for (int index = 0; index < models->num; ++index) {
+        char* model = models->model_name[index];
+        if (model == nullptr || std::strncmp(model, "wn", 2) != 0)
+            continue;
+
+        char* wake_words = esp_srmodel_get_wake_words(models, model);
+        std::string label = wake_words != nullptr ? wake_words : model;
+        std::free(wake_words);
+        if (const auto delimiter = label.find(';'); delimiter != std::string::npos)
+            label.resize(delimiter);
+
+        WakeWordProfile profile{model, std::move(label), {}};
+        if (profile.model == "wn9_hilili_tts") {
+            profile.label = "Hi Lily";
+            profile.aliases = {"hi lily", "hilily", "lily", "hi,莉莉", ""};
+        } else if (profile.model == "wn9_jarvis_tts") {
+            profile.label = "Jarvis";
+            profile.aliases = {"jarvis", "", "", "", ""};
+        } else if (profile.model == "wn9_heyivy_tts2") {
+            profile.label = "Ivy (Hey Ivy)";
+            profile.aliases = {"hey ivy", "hi ivy", "ivy", "", ""};
+        }
+        profiles.push_back(std::move(profile));
+    }
+    if (acquired_models)
+        esp_srmodel_deinit_with_refcount(models);
+    return profiles;
+}
 
 std::string NormalizeWakeWordName(std::string value) {
     value.erase(std::remove_if(value.begin(), value.end(),
@@ -91,15 +139,13 @@ std::string NormalizeWakeWordName(std::string value) {
 
 const WakeWordProfile* FindWakeWordProfile(const std::string& value) {
     const auto normalized = NormalizeWakeWordName(value);
-    for (const auto& profile : kWakeWordProfiles) {
+    for (const auto& profile : WakeWordProfiles()) {
         if (normalized == NormalizeWakeWordName(profile.model) ||
             normalized == NormalizeWakeWordName(profile.label)) {
             return &profile;
         }
-        for (const char* alias : profile.aliases) {
-            if (alias == nullptr)
-                break;
-            if (normalized == NormalizeWakeWordName(alias))
+        for (const auto& alias : profile.aliases) {
+            if (!alias.empty() && normalized == NormalizeWakeWordName(alias))
                 return &profile;
         }
     }
@@ -1668,16 +1714,26 @@ std::string RobotController::WakeWordModel() const {
     const auto configured =
         Settings("robot_voice").GetString("wake_model", CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
     const auto* profile = FindWakeWordProfile(configured);
-    return profile == nullptr ? "wn9_hilili_tts" : profile->model;
+    if (profile != nullptr)
+        return profile->model;
+    const auto* default_profile = FindWakeWordProfile(CONFIG_KYNANGSO_ROBOT_DEFAULT_WAKE_WORD);
+    if (default_profile != nullptr)
+        return default_profile->model;
+    const auto& installed = WakeWordProfiles();
+    return installed.empty() ? "wn9_hilili_tts" : installed.front().model;
 }
 std::vector<std::pair<std::string, std::string>> RobotController::SupportedWakeWords() const {
     std::vector<std::pair<std::string, std::string>> result;
-    result.reserve(std::size(kWakeWordProfiles));
-    for (const auto& profile : kWakeWordProfiles)
+    const auto& profiles = WakeWordProfiles();
+    result.reserve(profiles.size());
+    for (const auto& profile : profiles)
         result.emplace_back(profile.model, profile.label);
     return result;
 }
 bool RobotController::IsSupportedWakeWordModel(const std::string& model) const {
+    return IsInstalledWakeWordModel(model);
+}
+bool RobotController::IsInstalledWakeWordModel(const std::string& model) {
     return FindWakeWordProfile(model) != nullptr;
 }
 bool RobotController::ConfigureWakeWordModel(const std::string& model) {

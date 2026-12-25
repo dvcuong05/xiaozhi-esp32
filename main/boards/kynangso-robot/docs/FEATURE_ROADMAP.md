@@ -40,6 +40,11 @@ thẻ nhớ hoặc nhiều robot để xác nhận hành vi cuối cùng.
   chuông khi robot đang phát media/nghe/nói, âm thanh fallback khi không có SD,
   và chạm xác nhận/snooze. Countdown/Pomodoro dùng thời gian đơn điệu và không
   khôi phục sau reboot theo quyết định hiện tại.
+- [ ] **Studio màn hình chờ động**: kiểm thử đủ 13 preset, ảnh nền riêng, kéo
+  thả/ẩn hiện lớp, dữ liệu thời tiết và icon tự đổi, đồng hồ lật/đo, lưu/mở
+  thiết kế, xuất `.packl`, nạp từ microSD, đổi pack, reboot và trở về mặc định.
+  Phần trình duyệt kiểm tra giao diện/preview; robot kiểm tra pack và dữ liệu
+  runtime. [Workflow](features/info-shuttle/README.md).
 - [ ] **Nhật ký offline**: bật/tắt chủ động, xác nhận mặc định tắt, kiểm tra file
   `/robot/logs/system.jsonl`, xoay vòng/giới hạn dung lượng và bảo đảm không có
   log được gửi qua mạng. [Workflow](features/diagnostics/README.md).
@@ -69,7 +74,7 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | --- | --- | --- |
 | Phân tách service/domain | Chủ dự án xác nhận toàn bộ phase và kiểm thử robot thật đạt | Admin dùng quantri.kynangso.com; firmware kết nối API/WSS trên robot.kynangso.com qua cổng 443. Trình nạp USB/Web Serial và các tính năng trong phạm vi phase chạy ổn định. |
 | Hôm nay của tôi | Chủ robot xác nhận hoạt động như mô tả (13/12/2026) | Nút `/time` và câu thoại hiển thị lịch, thời tiết và mốc chuẩn bị; lịch giải trí/xổ số không lẫn vào lịch cá nhân. |
-| [Màn hình chờ động](features/info-shuttle/README.md) | Chủ robot xác nhận hoạt động ổn định trên N16R8 (25/12/2026) | Luân phiên TFT, chọn pack `.packl` trong `/robot/wait-screens/`, giữ lựa chọn qua khởi động; pack tùy biến thẻ Thời tiết mà không đổi quyền ưu tiên TFT. |
+| [Màn hình chờ động](features/info-shuttle/README.md) | Đã xác nhận 13 preset và các thao tác cơ bản hoạt động tạm ổn; chưa kiểm thử toàn diện mọi công cụ Studio (25/12/2026) | Luân phiên TFT và áp dụng pack `.packl` đã hoạt động. Checklist đầy đủ cho editor, preview, dữ liệu live, export/import và khởi động lại còn mở ở phần nghiệm thu. |
 | [Lịch cá nhân, giải trí và xổ số](features/time/README.md) | Radio/TV và lịch xổ số sau sửa retry đã được chủ robot xác nhận hoạt động (13/12/2026) | `/time` quản lý lịch dịch vụ riêng. Xổ số lặp theo thứ/giờ, retry tối đa 3 lần cách nhau 10 phút khi chưa có kết quả. |
 | [Xưởng kịch bản robot](features/script-studio/README.md) | Chủ robot xác nhận hoàn tất (13/12/2026) | Khối di chuyển tối đa 30 giây, ghép biểu cảm, đèn và chờ. |
 | [Thông báo tiền vào SePay](features/sepay/README.md) | Chủ robot xác nhận tính năng hoàn tất và hoạt động trên robot (25/12/2026) | Lọc theo tiền, từ khóa và giờ; thẻ ví nhận tiền; chuông hoặc giọng Việt tùy chọn từ microSD; hỗ trợ ẩn số tiền. |
@@ -81,7 +86,6 @@ Chi tiết và bằng chứng: [kế hoạch Live TV](features/live-tv/PLAN.md) 
 | [Kể chuyện tiếu lâm](features/storytelling/README.md) | Chủ robot xác nhận hoạt động ổn định trên robot (25/12/2026) | Gateway chọn truyện; firmware nhận metadata và hiển thị TFT/OLED. Chạm đôi ngắt lời kể; “kể tiếp” chọn mẩu mới, chưa resume chính xác giữa câu. |
 | [Học nhanh cùng robot](features/quick-learning/PLAN.md) | Chủ robot xác nhận hoàn tất và hoạt động ổn định (25/12/2026) | Hỏi đáp bằng giọng nói, gợi ý/bỏ qua, điều chỉnh mức độ trong phiên; TFT hiển thị bài học, OLED hiển thị tiến độ. Gia sư mở rộng môn học vẫn là backlog riêng. |
 | Cảm biến khoảng cách và Tự khám phá | Chủ robot xác nhận hoạt động khá ổn định trên robot (25/12/2026) | Interlock dùng chung cho điều khiển và routine; một cảm biến chỉ giám sát hướng đang chĩa tới. |
-| iOS giai đoạn 2 | Mốc tiếp theo | App dò robot qua Bonjour, mở dashboard và thiết lập Wi-Fi qua BLE. Cần nghiệm thu trên iPhone thật. |
 | Kịp giờ | Tạm dừng phát triển | Tính ngược giờ chuẩn bị và giờ xuất phát đã có. Chưa mở rộng thêm theo ưu tiên hiện tại. |
 | Máy chủ thoại tự host | Đã có kế hoạch chi tiết, chờ thảo luận | Dựng staging song song, kiểm tra WSS/OTA và luồng MCP; chưa chuyển robot production. |
 
@@ -125,11 +129,6 @@ cứng, giới hạn tài nguyên và phần nào thuộc MCP server.
   SmartThings, ghép TV/tài khoản và xác nhận quyền API; backend giữ credential,
   firmware chỉ gửi yêu cầu MCP. IR là đường điều khiển riêng, không giả định
   thay thế hoàn toàn SmartThings.
-- [ ] **Gói dịch vụ và thanh toán**: trước tiên xác định gói, quyền lợi, chủ thể
-  sở hữu robot và quy tắc gia hạn/thu hồi. Sau đó thiết kế entitlement giữa
-  `myrobot.kynangso.com`, MCP server và firmware; chưa thêm cơ chế thanh toán
-  hoặc khóa tính năng phía robot khi nghiệp vụ chưa chốt.
-
 ### 💬 Trải nghiệm hội thoại
 
 - [ ] **Gia sư học tập**: mở rộng Học nhanh cùng robot sang Toán, Lý, Hóa, Văn,
@@ -164,8 +163,21 @@ Các mục này giữ những tích hợp cần xác nhận phần cứng hoặc
   chia sẻ giữa các máy; schema phải validate và có fallback. Không lưu Wi-Fi,
   token hoặc bí mật dạng rõ trên thẻ.
 
+### Gợi ý triển khai tiếp
+
+- **Trước tiên**: hoàn tất checklist kiểm thử Studio màn hình chờ động, vì hiện
+  mới xác nhận các thao tác cơ bản. Sửa các lỗi phát hiện được trước khi mở rộng
+  thêm editor hoặc định dạng pack.
+- **Tính năng mới phù hợp nhất**: Gia sư học tập như phần mở rộng của Học nhanh.
+  Nên bắt đầu bằng một môn và một nhóm lớp, dùng luồng hội thoại hiện có; cần
+  chốt phạm vi kiến thức và cách xử lý câu hỏi cần dữ kiện cập nhật trước khi
+  giao thành hạng mục triển khai.
+
 ## ⏸️ Tạm hoãn và quyết định đã chốt
 
+- Gói dịch vụ và thanh toán tạm hoãn theo ưu tiên hiện tại. Chưa thêm entitlement
+  hay khóa tính năng phía robot. Chỉ mở lại sau khi chốt gói, quyền lợi, chủ thể
+  sở hữu robot và quy tắc gia hạn/thu hồi.
 - Tạm dừng phát triển thêm Kịp giờ theo ưu tiên mới. Giữ hành vi hiện có và
   không mở rộng cho đến khi được ưu tiên lại.
 - Tạm hoãn pause nhạc/radio bằng TTP223. Chạm đôi hiện dừng playback và đưa

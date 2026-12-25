@@ -181,6 +181,15 @@ MicroSD hỗ trợ quản lý file, phát offline MP3/Ogg Opus, tìm và phát p
 - `GET /api/prompt_status?request_id=<id>` theo dõi riêng một lần gửi với các trạng thái `queued`, `trigger_sent`, `consumed`, `responding`, `completed`, `failed`, `timeout` hoặc `superseded`. `trigger_sent` chỉ xác nhận đã gửi trigger; `consumed` xác nhận MCP đã lấy nội dung; `completed` xác nhận robot đã dừng lượt TTS sau khi MCP nhận prompt. Tùy thứ tự sự kiện từ server, TTS có thể bắt đầu trước lệnh MCP; prompt vẫn được giữ và MCP được phép lấy trong trạng thái `responding`. Nếu robot phát phản hồi mà MCP chưa nhận prompt, dashboard báo lỗi và giữ nguyên nội dung để gửi lại. Nếu MCP chưa lấy tin trong 30 giây, nội dung hết hạn. Nếu phản hồi chưa bắt đầu trong 30 giây sau khi MCP nhận tin, hoặc lượt nói không kết thúc trong 120 giây, firmware đóng phiên và báo timeout. Dashboard theo dõi theo `request_id` đến hết hai khoảng chờ và chỉ xóa nội dung sau khi robot đã nhận prompt và trả lời xong.
 - Trong toàn bộ phiên chat web, firmware tạm dừng thu micro và wake word để tránh âm thanh nền làm ngắt hoặc chen vào câu trả lời. Sau khi phiên hoàn tất hoặc đóng, robot trở về idle và khôi phục wake word theo cài đặt hiện hành. Ngôn ngữ hội thoại web chỉ ảnh hưởng prompt văn bản; công tắc và model wake word chỉ ảnh hưởng tương tác qua micro.
 
+Trong **Dashboard → Gửi lệnh văn bản**, lựa chọn từ đánh thức được lưu vào NVS
+và áp dụng sau khi khởi động lại robot. N16R8 mặc định đóng gói sẵn Hi Lily,
+Jarvis và Hey Ivy trong phân vùng assets; AFE chỉ kích hoạt model đã chọn. Ba
+model chiếm khoảng 0,84 MiB flash tổng cộng, còn chọn thêm hai model so với bản
+chỉ có Hi Lily tăng khoảng 0,56 MiB. Firmware cũ chỉ đóng gói model truyền qua
+`--wake-word`, nên dù đã lưu lựa chọn khác, nó vẫn dùng model duy nhất có sẵn.
+Sau khi nạp firmware có đủ ba model, có thể đổi qua Dashboard rồi reboot mà
+không cần nạp firmware lại cho mỗi lần đổi.
+
 OLED dùng renderer bitmap cục bộ với các mode `clock`, chữ chạy, `status` và `off`; trước khi đồng bộ giờ, đồng hồ hiển thị `--:--:--`. Mode `status` được bố trí hai nửa trên OLED 128×32: đồng hồ `HH:MM:SS` ở dòng trên bên trái, ngày `dd/mm/yy` ở dòng dưới bên trái, cột sóng Wi-Fi ở phía trên bên phải và `IDLE`/`LISTENING`/`SPEAKING` bên dưới. Font 5×7 được giữ cho chữ Latin/số/dấu câu; các dấu tiếng Việt phổ biến được vẽ bổ sung phía trên hoặc dưới glyph. Firmware cũng có một bộ emoji đơn sắc nhỏ (ví dụ 😀 😢 😡 🤖 👍 👎 ❤ ⚠ ✅ ⭐). Unicode ngoài bộ glyph sẽ hiện `?`, emoji phức hợp/đa màu không được hỗ trợ như trên màn hình điện thoại. Tùy chọn xoay OLED 180 độ áp dụng khi vẽ pixel, còn TFT xoay qua LVGL/panel. Motor còn có MCP user-only tools `move_motor`, `stop_motor`, `set_motor_speed`; `move_motor` dùng `steps` có dấu để tiến/lùi và `set_motor_speed` giữ tên API cũ nhưng thực chất chỉnh mili-giây mỗi đơn vị.
 
 HTTP chưa có TLS/xác thực. Chỉ dùng trong mạng tin cậy, không forward cổng 80 ra Internet. Body JSON tối đa 8192 byte; riêng media giới hạn 48 dòng lyric, mỗi dòng tối đa 96 byte UTF-8. Cấu hình NVS vẫn được kiểm tra trước khi ghi.

@@ -23,6 +23,13 @@ from datetime import datetime
 from pathlib import Path
 
 
+KYNANGSO_SELECTABLE_WAKENET_MODELS = (
+    "wn9_hilili_tts",
+    "wn9_jarvis_tts",
+    "wn9_heyivy_tts2",
+)
+
+
 # =============================================================================
 # Pack model functions (from pack_model.py)
 # =============================================================================
@@ -622,6 +629,15 @@ def read_wakenet_from_sdkconfig(sdkconfig_path):
     return models
 
 
+def read_sdkconfig_bool(sdkconfig_path, option):
+    """Return whether an sdkconfig boolean option is enabled."""
+    if not os.path.exists(sdkconfig_path):
+        return False
+    expected = f"{option}=y"
+    with io.open(sdkconfig_path, "r", encoding="utf-8") as f:
+        return any(line.strip() == expected for line in f)
+
+
 def read_multinet_from_sdkconfig(sdkconfig_path):
     """
     Read multinet models from sdkconfig (based on movemodel.py logic)
@@ -1016,6 +1032,12 @@ def main():
     
     # 1. Only package wakenet models if USE_ESP_WAKE_WORD=y or USE_AFE_WAKE_WORD=y
     if wake_word_config['use_esp_wake_word'] or wake_word_config['use_afe_wake_word']:
+        if read_sdkconfig_bool(
+            args.sdkconfig, "CONFIG_KYNANGSO_ROBOT_BUNDLE_SELECTABLE_WAKE_WORDS"
+        ):
+            wakenet_model_names = list(
+                dict.fromkeys((*wakenet_model_names, *KYNANGSO_SELECTABLE_WAKENET_MODELS))
+            )
         wakenet_model_paths = get_wakenet_model_paths(wakenet_model_names, args.esp_sr_model_path)
         if not wakenet_model_names or len(wakenet_model_paths) != len(wakenet_model_names):
             parser.error("Wake-word detection requires selected, available ESP-SR WakeNet models")

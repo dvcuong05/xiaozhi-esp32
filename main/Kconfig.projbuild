@@ -34,6 +34,14 @@ config KYNANGSO_ROBOT_DEFAULT_WAKE_WORD
         Bundled WakeNet model selected on first boot. The user can later choose
         another bundled model from the robot webserver without reinstalling firmware.
 
+config KYNANGSO_ROBOT_BUNDLE_SELECTABLE_WAKE_WORDS
+    bool "Bundle all selectable KyNangSo Robot wake-word models"
+    depends on BOARD_TYPE_KYNANGSO_ROBOT
+    default y
+    help
+        Include Hi Lily, Jarvis, and Hey Ivy WakeNet models in the assets image
+        so the runtime web setting can switch among them after reboot.
+
 config KYNANGSO_ROBOT_BLUETOOTH_UART_TX_GPIO
     int "Bluetooth extension UART TX GPIO (-1 = use suggested pin)"
     depends on BOARD_TYPE_KYNANGSO_ROBOT

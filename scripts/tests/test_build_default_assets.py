@@ -223,6 +223,43 @@ class ConfiguredAssetsTest(unittest.TestCase):
                 self.assertIn(b"selected model weights", models)
                 self.assertNotIn(b"old Chinese model", models)
 
+    def test_kynangso_robot_bundles_all_selectable_wakenet_models(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base, _ = self.base_pack(root)
+            model_names = BUILD.KYNANGSO_SELECTABLE_WAKENET_MODELS
+            model_lines = "".join(
+                f"CONFIG_SR_WN_{model.upper()}=y\n" for model in model_names[:1]
+            )
+            (root / "sdkconfig").write_text(
+                "CONFIG_IDF_TARGET=\"esp32s3\"\n"
+                "CONFIG_USE_AFE_WAKE_WORD=y\n"
+                f"{model_lines}"
+                "CONFIG_KYNANGSO_ROBOT_BUNDLE_SELECTABLE_WAKE_WORDS=y\n",
+                encoding="utf-8",
+            )
+            for model in model_names:
+                model_dir = root / "models/wakenet_model" / model
+                model_dir.mkdir(parents=True)
+                (model_dir / "_MODEL_INFO_").write_bytes(b"model info")
+                (model_dir / "weights").write_bytes(model.encode())
+
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/build_default_assets.py"),
+                 "--sdkconfig", str(root / "sdkconfig"),
+                 "--base_assets", str(base),
+                 "--output", str(root / "configured.bin"),
+                 "--esp_sr_model_path", str(root / "models")],
+                text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            files = BUILD.read_assets_entries(root / "configured.bin")
+            index = json.loads(files["index.json"][0])
+            models = files[index["srmodels"]][0]
+            self.assertEqual(struct.unpack_from("<I", models)[0], len(model_names))
+            for model in model_names:
+                self.assertIn(model.encode(), models)
+
     def test_cli_disabled_removes_prebuilt_models_and_preserves_ui(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

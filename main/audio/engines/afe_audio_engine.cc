@@ -160,6 +160,7 @@ bool AfeAudioEngine::Initialize(AudioCodec* codec, int frame_duration_ms,
             // Keep only one model active to avoid the extra AFE cost of
             // parallel WakeNet detectors. Other bundled models remain in flash.
             afe_config->wakenet_model_name = preferred_model;
+            ESP_LOGI(TAG, "Selected WakeNet model: %s", preferred_model);
         } else if (!preferred_wake_word_model_.empty()) {
             ESP_LOGW(TAG, "Configured WakeNet model '%s' is not bundled; using the first model",
                      preferred_wake_word_model_.c_str());

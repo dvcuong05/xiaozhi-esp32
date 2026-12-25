@@ -561,9 +561,32 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
     });
     display_.SetStoryFinishedCallback([this, life = story_ui_alive_, secondary = &secondary_]() {
         story_active_.store(false);
-        Application::GetInstance().Schedule([life, secondary]() {
-            if (life->load())
-                secondary->ClearInfo();
+        Application::GetInstance().Schedule([this, life, secondary]() {
+            if (!life->load() || story_active_.load())
+                return;
+            secondary->ClearInfo();
+        });
+    });
+    display_.SetStoryStandbyCallback([this, life = story_ui_alive_]() {
+        if (!life->load() || !story_active_.load())
+            return;
+        Application::GetInstance().Schedule([this, life]() {
+            if (!life->load() || !story_active_.load())
+                return;
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateIdle) {
+                ESP_LOGI(kTag, "Rearming listening for story continuation");
+                app.StartListening();
+            }
+        });
+    });
+    display_.SetStoryTimeoutCallback([this, life = story_ui_alive_]() {
+        Application::GetInstance().Schedule([this, life]() {
+            if (!life->load() || story_active_.load())
+                return;
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateListening)
+                app.StopListening();
         });
     });
 }
@@ -571,6 +594,8 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
 RobotController::~RobotController() {
     story_ui_alive_->store(false);
     display_.SetStoryFinishedCallback({});
+    display_.SetStoryStandbyCallback({});
+    display_.SetStoryTimeoutCallback({});
     display_.StopStory();
     story_active_.store(false);
     secondary_.ClearInfo();

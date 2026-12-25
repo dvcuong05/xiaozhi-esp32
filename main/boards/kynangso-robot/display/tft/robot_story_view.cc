@@ -96,12 +96,12 @@ RobotStoryView::RobotStoryView(int width, int height, const lv_font_t* font) {
     auto* divider = lv_obj_create(root_);
     lv_obj_remove_style_all(divider);
     lv_obj_set_size(divider, width * 2 / 3, 2);
-    lv_obj_align(divider, LV_ALIGN_CENTER, 0, height / 5);
+    lv_obj_align(divider, LV_ALIGN_CENTER, 0, height / 8);
     lv_obj_set_style_bg_color(divider, lv_color_hex(0x8A77E8), 0);
     lv_obj_set_style_bg_opa(divider, LV_OPA_60, 0);
 
-    status_ = CreateLabel(root_, width - 28, &title_font_, 0xFFD27A, LV_TEXT_ALIGN_CENTER);
-    lv_obj_align(status_, LV_ALIGN_CENTER, 0, height * 3 / 10);
+    status_ = CreateLabel(root_, width - 28, &text_font_, 0xFFD27A, LV_TEXT_ALIGN_CENTER);
+    lv_obj_align(status_, LV_ALIGN_BOTTOM_MID, 0, -50);
 
     auto* touch_hint = CreateLabel(root_, width - 28, &text_font_, 0xD4D9EB, LV_TEXT_ALIGN_CENTER);
     lv_label_set_text(touch_hint, "CHẠM ĐÔI ĐỂ NGẮT");

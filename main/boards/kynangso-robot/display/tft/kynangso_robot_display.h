@@ -118,6 +118,8 @@ public:
     bool ShowStory(const std::string& title, const std::string& category, int duration_ms);
     bool StopStory();
     void SetStoryFinishedCallback(std::function<void()> callback);
+    void SetStoryStandbyCallback(std::function<void()> callback);
+    void SetStoryTimeoutCallback(std::function<void()> callback);
 
 protected:
     void OnThemeTextFontChanged(const lv_font_t* text_font) override;
@@ -184,6 +186,8 @@ private:
     std::unique_ptr<kynangso::RobotStoryView> story_view_;
     bool story_active_ = false;
     std::function<void()> story_finished_callback_;
+    std::function<void()> story_standby_callback_;
+    std::function<void()> story_timeout_callback_;
     lv_timer_t* random_list_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotRandomListView> random_list_view_;
     bool random_list_active_ = false;

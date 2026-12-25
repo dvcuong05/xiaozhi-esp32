@@ -23,8 +23,10 @@ sequenceDiagram
         FW->>OLED: Tiêu đề, thể loại, trạng thái kể/nghe
     end
     FW->>TFT: Cập nhật trạng thái theo hội thoại
-    FW->>TFT: Giữ thẻ ở trạng thái chờ tiếp khi TTS xong
-    FW->>TFT: Xóa thẻ khi lỗi, phiên mới, dừng hoặc hết thời gian dự phòng
+    FW->>FW: Mở lại listening sau khi một lượt TTS kết thúc
+    FW->>TFT: Giữ thẻ và gia hạn 90 giây chờ kể tiếp
+    FW->>TFT: Xóa thẻ khi lỗi, dừng hoặc hết thời gian chờ
+    FW->>FW: Dừng listening khi thời gian chờ kết thúc
     FW->>OLED: Xóa thông tin tạm và khôi phục màn hình thường
 ```
 
@@ -44,14 +46,14 @@ gian dự phòng.
   dùng có thể trả lời tiếp. Nếu đang listening, chạm đôi dừng listening.
 - Yêu cầu bằng lời **“dừng truyện”** gọi MCP `storytelling(action="stop")` để
   đóng thẻ và xóa thông tin OLED.
-- **“Kể tiếp”** chọn một mẩu mới cùng chủ đề gần nhất. XiaoZhi chưa cung cấp
-  offset câu/đoạn TTS có thể khôi phục, nên firmware không giả vờ tiếp tục đúng
-  tại câu đang đọc dở.
-- Khi TTS xong và robot về chờ, thẻ vẫn hiện trạng thái **Nói “kể tiếp”** để
-  người dùng có thể nối phiên. Lỗi, bắt đầu phiên kết nối mới, dừng chủ động
-  hoặc hết thời gian dự phòng sẽ đưa màn hình về giao diện robot hiện hành.
-  Thời hạn dự phòng lấy thời lượng MCP ước tính cộng 15 giây và bị chặn tối đa
-  240 giây.
+- **“Kể tiếp”** chọn một mẩu mới cùng chủ đề gần nhất. Sau mỗi lượt đọc,
+  firmware tự mở lại listening để nhận câu nói tiếp theo mà không yêu cầu đánh
+  thức lại. XiaoZhi chưa cung cấp offset câu/đoạn TTS có thể khôi phục, nên
+  firmware không giả vờ tiếp tục đúng tại câu đang đọc dở.
+- Khi TTS xong và robot về chờ, thẻ hiện **Sẵn sàng kể tiếp**. Phiên nghe được
+  giữ tối đa 90 giây sau mỗi lượt trả lời. Nếu không có lượt kể mới trong
+  khoảng đó, firmware dừng listening và khôi phục giao diện robot hiện hành.
+  Kết nối lại để nhận lượt kế tiếp vẫn giữ nguyên thẻ.
 
 ## Hợp đồng Device Bridge
 

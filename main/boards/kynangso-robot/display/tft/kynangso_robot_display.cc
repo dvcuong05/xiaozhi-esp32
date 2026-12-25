@@ -13,6 +13,10 @@
 
 LV_FONT_DECLARE(robot_time_font_14);
 
+namespace {
+constexpr uint32_t kStoryContinuationTimeoutMs = 90000;
+}
+
 void KyNangSoRobotDisplay::ShowOtaProgress(const char* status, int progress) {
     DisplayLockGuard lock(this);
     if (!lock)
@@ -985,6 +989,18 @@ void KyNangSoRobotDisplay::SetStoryFinishedCallback(std::function<void()> callba
         story_finished_callback_ = std::move(callback);
 }
 
+void KyNangSoRobotDisplay::SetStoryStandbyCallback(std::function<void()> callback) {
+    DisplayLockGuard lock(this);
+    if (lock)
+        story_standby_callback_ = std::move(callback);
+}
+
+void KyNangSoRobotDisplay::SetStoryTimeoutCallback(std::function<void()> callback) {
+    DisplayLockGuard lock(this);
+    if (lock)
+        story_timeout_callback_ = std::move(callback);
+}
+
 void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin) {
     DisplayLockGuard lock(this);
     if (!lock || !setup_ui_called_ || market_bulletin_view_ == nullptr ||
@@ -1111,6 +1127,9 @@ void KyNangSoRobotDisplay::OnStoryTimer(lv_timer_t* timer) {
     lv_timer_delete(timer);
     if (finished_callback)
         finished_callback();
+    const auto timeout_callback = display->story_timeout_callback_;
+    if (timeout_callback)
+        timeout_callback();
 }
 
 void KyNangSoRobotDisplay::OnCulturalReadingTimer(lv_timer_t* timer) {
@@ -1605,6 +1624,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
 
     bool music = false;
     std::function<void()> story_finished_callback;
+    std::function<void()> story_standby_callback;
     {
         DisplayLockGuard lock(this);
         if (!lock) {
@@ -1617,7 +1637,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
                    std::strcmp(status, Lang::Strings::ERROR) == 0) {
             conversation_active_ = false;
-            if (story_active_ && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
+            if (story_active_ && std::strcmp(status, Lang::Strings::ERROR) == 0) {
                 HideStory();
                 story_finished_callback = story_finished_callback_;
             }
@@ -1627,8 +1647,17 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                 story_view_->SetStatus("ĐANG KỂ");
             else if (std::strcmp(status, Lang::Strings::LISTENING) == 0)
                 story_view_->SetStatus("ĐANG NGHE");
+            else if (std::strcmp(status, Lang::Strings::CONNECTING) == 0)
+                story_view_->SetStatus("ĐANG KẾT NỐI");
             else if (std::strcmp(status, Lang::Strings::STANDBY) == 0)
-                story_view_->SetStatus("NÓI ‘KỂ TIẾP’");
+                story_view_->SetStatus("SẴN SÀNG KỂ TIẾP");
+        }
+        if (story_active_ && std::strcmp(status, Lang::Strings::STANDBY) == 0) {
+            if (story_timer_ != nullptr) {
+                lv_timer_set_period(story_timer_, kStoryContinuationTimeoutMs);
+                lv_timer_reset(story_timer_);
+            }
+            story_standby_callback = story_standby_callback_;
         }
         if (screen_layout_ != nullptr && std::strcmp(status, Lang::Strings::STANDBY) != 0) {
             // Status changes dismiss only the transient hint. Speaking text
@@ -1650,6 +1679,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
     }
     if (story_finished_callback)
         story_finished_callback();
+    if (story_standby_callback)
+        story_standby_callback();
     // The wire-level state remains speaking for tenclass music. Only the
     // presentation changes; do not break the transport's TTS lifecycle.
     SpiLcdDisplay::SetStatus(music ? "Music" : status);

@@ -25,6 +25,10 @@
 #include <wifi_manager.h>
 
 namespace kynangso {
+namespace {
+constexpr char kTag[] = "RobotController";
+}
+
 std::expected<std::string, std::string> RobotController::LearningCommand(
     std::string_view action, std::string_view topic, std::string_view difficulty,
     std::string_view result, std::string_view text) {
@@ -32,9 +36,14 @@ std::expected<std::string, std::string> RobotController::LearningCommand(
     std::lock_guard<std::mutex> guard(learning_command_mutex_);
     auto response = quick_learning_.Command(action, topic, difficulty, result, text);
     if (response) {
+        ESP_LOGI(kTag, "Learning MCP action '%.*s' accepted", static_cast<int>(action.size()),
+                 action.data());
         const auto state = quick_learning_.DisplayState();
         secondary_.SetLearning(state);
         display_.SetLearning(state);
+    } else {
+        ESP_LOGW(kTag, "Learning MCP action '%.*s' rejected", static_cast<int>(action.size()),
+                 action.data());
     }
     return response;
 }
@@ -50,7 +59,6 @@ bool RobotController::EndLearning() {
 }
 
 namespace {
-constexpr char kTag[] = "RobotController";
 struct WakeWordProfile {
     const char* model;
     const char* label;

@@ -115,9 +115,9 @@ std::expected<std::string, std::string> QuickLearningSession::Command(std::strin
         if (tutor_mode_)
             return "Đã bắt đầu Gia sư, phạm vi " + topic_ + ", mức " +
                    std::string(DifficultyName(difficulty_)) +
-                   ". Dạy một ý nhỏ phù hợp lớp/trình độ bằng ví dụ cụ thể, rồi gọi "
-                   "action=question "
-                   "với một bài tập ngắn; không đưa đáp án vào đề.";
+                   ". Giao diện Gia sư đã bật. Gọi "
+                   "action=question với một bài tập ngắn phù hợp; không đưa đáp án vào đề. Sau "
+                   "đó giảng một ý nhỏ bằng ví dụ cụ thể rồi mời người học trả lời.";
         return "Phiên học đã sẵn sàng; chủ đề do người dùng chọn đã được giữ trong phiên. "
                "Hãy gọi action=question kèm text chứa đề bài để hiển thị trước khi đọc.";
     }

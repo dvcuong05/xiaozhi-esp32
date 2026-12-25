@@ -17,7 +17,10 @@ giải thích ngắn rồi chọn độ khó phù hợp cho câu kế tiếp.
 
 ## Luồng tương tác
 
-1. Người dùng yêu cầu bắt đầu, nêu chủ đề và mức độ. Nếu thiếu một trong hai,
+1. Người dùng yêu cầu bắt đầu, nêu chủ đề và mức độ. Yêu cầu gửi từ chat web
+   cũng đi qua MCP như yêu cầu thoại. Nếu là yêu cầu dạy/gia sư/luyện tập, trợ
+   lý phải mở `self.learning.quick_session` với `action=start_tutor`, không chỉ
+   đọc bài giảng bằng chat thường. Nếu thiếu môn, chủ đề hoặc lớp/trình độ,
    robot hỏi một câu ngắn để lấy thông tin còn thiếu.
 2. Robot đặt một câu hỏi, chờ người dùng trả lời và giữ lượt nghe ở trạng thái
    hội thoại thông thường.
@@ -62,6 +65,11 @@ sequenceDiagram
 - Sau mỗi lệnh thay đổi phiên, bộ điều khiển gửi cùng một bản trạng thái
   đến TFT và OLED. Lệnh `status` chỉ đọc. Không tạo tác vụ nền mới.
 - 🖥️ **TFT 240×240** dành trọn màn hình cho chủ đề, mức độ, thanh tiến độ và đề bài. Robot vẫn đọc qua loa. Phụ đề hội thoại tạm ẩn trong lúc học. Đề dài tự cuộn dọc. Ví dụ `3/4 + 1/8 = ?` hiện phân số theo hàng tử và mẫu. Các đề khác hiện nguyên văn.
+- Với Gia sư khởi chạy từ chat web, chuỗi tool bắt buộc là `consume_pending`
+  → `start_tutor` → `question`. Nhờ đó giao diện TFT/OLED được bật và có đề
+  trước khi robot đọc phần giải thích; lời giảng vẫn phát qua loa. Nếu chỉ thấy
+  lời thoại thông thường mà không có giao diện học, cần kiểm tra log
+  `RobotController: Learning MCP action ... accepted`.
 - OLED 128×32 dùng hai dòng cho số câu kèm phản hồi và điểm đúng/sai/bỏ qua.
   OLED 128×64 có thêm chủ đề và độ khó. Cảnh báo an toàn được ưu tiên.
   Chế độ Off không bật lên khi học. Khi gọi `stop`, cả hai màn hình

@@ -32,8 +32,8 @@ static constexpr char kIndexHtml[] =
         @media(max-width:520px){.group-head{align-items:flex-start;flex-direction:column;gap:8px}.section-nav{overflow-x:auto;flex-wrap:nowrap;padding-bottom:5px}.section-nav a{white-space:nowrap}.group-grid{gap:10px}.stats{grid-template-columns:1fr}.card{padding:15px}.motor button{height:49px}}
         .system-strip{grid-column:span 12;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:14px;background:#0d1a2b99}
         .system-strip>.tag{display:flex;align-items:center;gap:7px;flex:none}.system-strip .stats{flex:1;grid-template-columns:repeat(3,minmax(115px,1fr));gap:7px;max-width:660px}.system-strip .stat{padding:6px 9px;border-radius:9px}.system-strip .stat span{font-size:9px}.system-strip .stat b{font-size:13px}
-        .routine-control{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}.routine-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.routine-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.routine-control .routine-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid transparent;border-radius:12px;font-size:12px;line-height:1.2}.routine-action .action-icon{display:grid;place-items:center;width:17px;height:17px;flex:none}.routine-action .action-icon svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.routine-control .routine-action--explore{background:#123449;border-color:#2b8fa0;color:#a6eff1}.routine-control .routine-action--stop{background:#67283b;border-color:#963d56;color:#ffe7ed}.routine-control .statusline{margin:6px 0 0}
-        @media(max-width:620px){.system-strip{align-items:stretch;flex-direction:column}.system-strip .stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}.system-strip .stat{padding:6px}.system-strip .stat b{font-size:12px}}
+        .routine-control{margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}.routine-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.routine-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;gap:6px}.routine-control .routine-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;padding:8px 7px;border:1px solid transparent;border-radius:12px;font-size:11px;line-height:1.2;white-space:nowrap}.routine-action .action-icon{display:grid;place-items:center;width:16px;height:16px;flex:none}.routine-action .action-icon svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.routine-control .routine-action--explore{background:#123449;border-color:#2b8fa0;color:#a6eff1}.routine-control .routine-action--stop{background:#67283b;border-color:#963d56;color:#ffe7ed}.routine-control .statusline{margin:6px 0 0}
+        @media(max-width:620px){.routine-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.system-strip{align-items:stretch;flex-direction:column}.system-strip .stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}.system-strip .stat{padding:6px}.system-strip .stat b{font-size:12px}}
 )WEBUI" ROBOT_FACE_THEME_CSS ROBOT_WEB_NAV_STYLE
     R"WEBUI(        .local-address{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}
         .local-address[hidden]{display:none}
@@ -162,12 +162,12 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
                 <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Kéo để lái, thả để dừng.</p></div><span class="tag">MOTOR</span></div><div class="joystick" id="joystick" role="group" aria-label="Joystick điều khiển robot">
                     <span class="joystick-axis up" aria-hidden="true">↑</span><span class="joystick-axis left" aria-hidden="true">←</span><span class="joystick-axis right" aria-hidden="true">→</span><span class="joystick-axis down" aria-hidden="true">↓</span>
                     <span class="joystick-stick" id="joystickStick"></span>
-                </div><button type="button" class="secondary" id="prepareJoystick">Chuẩn bị lái</button><div id="moveStatus" class="statusline">Sẵn sàng.</div>
+                </div><div id="moveStatus" class="statusline">Sẵn sàng.</div>
 <div class="routine-control"><span class="routine-label">Hành vi nhanh</span><div class="routine-actions">
 <button type="button" class="primary routine-action" onclick="runRoutine('lively')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z"/><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z"/></svg></span>Hiếu động</button>
 <button type="button" class="primary routine-action" onclick="runRoutine('dance')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Dancing</button>
 <button type="button" class="secondary routine-action routine-action--explore" onclick="runRoutine('explore')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/></svg></span>Tự khám phá</button>
-<button type="button" class="danger routine-action routine-action--stop" onclick="stopRobot()"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>Dừng hành vi</button>
+<button type="button" class="danger routine-action routine-action--stop" onclick="stopRobot()" aria-label="Dừng mọi hành vi"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>STOP</button>
 </div><div id="routineStatus" class="statusline">Tự khám phá cần bật bảo vệ VL53L0X và hiệu chuẩn nếu dùng chế độ mặt bàn.</div></div>
 <details id="scriptStudio"><summary>🎬 Xưởng kịch bản</summary>
 <style>
@@ -599,11 +599,6 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
         joystickTimer = setInterval(() => refreshJoystick(socket), 100);
     }
     joystick.addEventListener('contextmenu', event => event.preventDefault());
-    $('prepareJoystick').addEventListener('click', () => {
-        if (joystickSocket) return;
-        say('moveStatus', 'Đang bật chế độ lái…');
-        connectJoystick();
-    });
     joystick.addEventListener('dragstart', event => event.preventDefault());
     joystick.addEventListener('pointerdown', event => {
         if (event.button !== 0 || joystickPointer !== null) return;

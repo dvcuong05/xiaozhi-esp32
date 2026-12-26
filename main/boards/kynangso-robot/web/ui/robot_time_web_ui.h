@@ -232,7 +232,7 @@ inline constexpr char kRobotTimePage[] =
     <div>
       <p class="eyebrow">KYNANGSO · DAILY COMPANION</p>
       <h1>Nhịp sống của bạn</h1>
-      <p class="intro">Báo thức, nhắc việc và phiên tập trung được gom vào một nơi. Lên lịch nhanh, xem việc sắp tới và quản lý ngay trên robot.</p>
+
     </div>
     <div class="clock-card">
       <div class="clock-heading"><span>GIỜ TRÊN ROBOT</span><span id="clockState">ĐANG ĐỒNG BỘ</span></div>
@@ -270,7 +270,7 @@ inline constexpr char kRobotTimePage[] =
 
   <section class="panel section focus-card" aria-labelledby="focusHeading">
     <div class="section-heading">
-      <div class="focus-heading-main"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="focusHeading">Ghi chú tiến độ</h2><p>Ghi lại phần đã làm và việc bạn muốn làm tiếp.</p></div></div>
+      <div class="focus-heading-main"><span class="section-icon" aria-hidden="true">✎</span><div><h2 id="focusHeading">Ghi chú tiến độ</h2></div></div>
       <span class="schedule-count" id="focusState">Đang tải…</span>
     </div>
     <div id="focusSummary" class="focus-summary" hidden>
@@ -297,7 +297,7 @@ inline constexpr char kRobotTimePage[] =
   <section class="panel form-card lunar-converter">
     <div class="section-heading">
       <span class="section-icon" aria-hidden="true">☀</span>
-      <div><h2>Hôm nay của tôi</h2><p>Lịch còn lại, thời tiết và việc cần chuẩn bị.</p></div>
+      <div><h2>Hôm nay của tôi</h2></div>
     </div>
     <button class="primary" id="showDailyBriefing" type="button">Xem tóm tắt trên robot</button>
     <div id="dailyBriefingResult" role="status" style="white-space:pre-line;margin-top:12px"></div>
@@ -373,7 +373,7 @@ inline constexpr char kRobotTimePage[] =
 
   <div class="form-grid">
     <section class="panel form-card alarm">
-      <div class="section-heading"><span class="section-icon" aria-hidden="true">◷</span><div><h2>Báo thức</h2><p>Đặt giờ thức dậy hoặc nhắc theo tuần.</p></div></div>
+      <div class="section-heading"><span class="section-icon" aria-hidden="true">◷</span><div><h2>Báo thức</h2></div></div>
       <form id="alarmForm">
         <label class="field">Tên báo thức<input name="title" maxlength="60" placeholder="Chào buổi sáng"></label>
         <label class="field">Giờ Việt Nam<input name="time" type="time" value="07:00" required></label>
@@ -384,7 +384,7 @@ inline constexpr char kRobotTimePage[] =
     </section>
 
     <section class="panel form-card reminder">
-      <div class="section-heading"><span class="section-icon" aria-hidden="true">✓</span><div><h2>Nhắc việc</h2><p>Ghi nhớ việc cần làm vào đúng thời điểm.</p></div></div>
+      <div class="section-heading"><span class="section-icon" aria-hidden="true">✓</span><div><h2>Nhắc việc</h2></div></div>
       <form id="reminderForm">
         <label class="field">Việc cần nhớ<input name="title" maxlength="60" placeholder="Uống nước, gọi điện…" required></label>
         <label class="field">Ngày giờ bắt đầu · Việt Nam<input name="at" type="datetime-local" required></label>
@@ -396,7 +396,7 @@ inline constexpr char kRobotTimePage[] =
     </section>
 
     <section class="panel form-card pomodoro">
-      <div class="section-heading"><span class="section-icon" aria-hidden="true">◎</span><div><h2>Pomodoro</h2><p>Chia công việc thành các phiên tập trung.</p></div></div>
+      <div class="section-heading"><span class="section-icon" aria-hidden="true">◎</span><div><h2>Pomodoro</h2></div></div>
       <form id="pomoForm">
         <label class="field">Việc cần tập trung<input name="title" maxlength="60" placeholder="Hoàn thành công việc"></label>
         <div class="field-row">
@@ -414,7 +414,7 @@ inline constexpr char kRobotTimePage[] =
     </section>
 
     <section class="panel form-card countdown">
-      <div class="section-heading"><span class="section-icon" aria-hidden="true">⌛</span><div><h2>Đếm ngược</h2><p>Hẹn giờ nhanh cho một công việc ngắn.</p></div></div>
+      <div class="section-heading"><span class="section-icon" aria-hidden="true">⌛</span><div><h2>Đếm ngược</h2></div></div>
       <form id="timerForm">
         <label class="field">Nội dung<input name="title" maxlength="60" placeholder="Pha trà, nghỉ giải lao…"></label>
         <div class="field-row">
@@ -430,7 +430,7 @@ inline constexpr char kRobotTimePage[] =
   <section class="panel media-scheduler" aria-labelledby="mediaScheduleHeading">
     <div class="section-heading">
       <span class="section-icon" aria-hidden="true">♫</span>
-      <div><h2 id="mediaScheduleHeading">Hẹn giờ phát Radio & Live TV</h2><p>Lịch nằm trong bộ nhớ robot, dùng chung worker lịch hiện có.</p></div>
+      <div><h2 id="mediaScheduleHeading">Hẹn giờ phát Radio & Live TV</h2></div>
     </div>
     <p class="hint">Robot cần đồng bộ giờ và có kết nối WSS khi đến giờ. Lịch phát lỡ do mất điện/mạng sẽ không phát bù. Lịch Radio tạo ở MyRobot là hệ thống riêng; đừng đặt cùng một nội dung ở cả hai nơi để tránh phát hai lần.</p>
     <form id="mediaScheduleForm">
@@ -488,7 +488,7 @@ inline constexpr char kRobotTimePage[] =
 
   <section class="panel schedules">
     <div class="section-heading schedule-head">
-      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Todo & lịch cá nhân</h2><p>Báo thức và nhắc việc cá nhân.</p></div></div>
+      <div class="schedule-title"><span class="section-icon" aria-hidden="true">▦</span><div><h2>Todo & lịch cá nhân</h2></div></div>
       <span class="schedule-count" id="scheduleCount">0 / 8 lịch</span>
     </div>
     <div class="filters" role="group" aria-label="Lọc lịch">

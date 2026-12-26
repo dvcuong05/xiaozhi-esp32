@@ -55,7 +55,14 @@ enum AecMode {
 
 class Application {
 public:
-    enum class TextBridgeEvent { ResponseStarted, Completed, Failed, Cancelled, TimedOut };
+    enum class TextBridgeEvent {
+        Sentence,
+        ResponseStarted,
+        Completed,
+        Failed,
+        Cancelled,
+        TimedOut
+    };
 
     static Application& GetInstance() {
         static Application instance;
@@ -136,8 +143,9 @@ public:
 
     void Reboot();
     void WakeWordInvoke(const std::string& wake_word);
-    bool StartTextBridgeConversation(std::function<void(bool)> on_ready,
-                                     std::function<void(TextBridgeEvent)> on_event);
+    bool StartTextBridgeConversation(
+        std::function<void(bool)> on_ready,
+        std::function<void(TextBridgeEvent, const std::string&)> on_event);
     void CancelTextBridgeConversation();
     void TextBridgePromptConsumed();
     void RequestNotification(std::string audio_url, std::vector<NotifySubtitle> subtitles);
@@ -243,7 +251,7 @@ private:
     std::atomic_bool text_bridge_prompt_consumed_{false};
     int64_t text_bridge_response_started_us_ = 0;
     ListeningMode text_bridge_previous_listening_mode_ = kListeningModeAutoStop;
-    std::function<void(TextBridgeEvent)> text_bridge_event_callback_;
+    std::function<void(TextBridgeEvent, const std::string&)> text_bridge_event_callback_;
     bool boot_audio_enabled_ = false;
     int boot_audio_volume_ = 45;
     bool boot_audio_volume_active_ = false;

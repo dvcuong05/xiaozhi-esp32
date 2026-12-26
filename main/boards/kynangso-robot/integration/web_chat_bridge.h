@@ -20,6 +20,7 @@ struct WebPromptStatus {
     std::string status = "idle";
     std::string error;
     bool pending = false;
+    std::string reply;
 };
 
 // One text conversation shared by the HTTP input and MCP consume tool.
@@ -45,6 +46,7 @@ private:
     struct State {
         std::mutex mutex;
         std::string pending;
+        std::string reply;
         Phase phase = Phase::Idle;
         int64_t started_us = 0;
         uint32_t id = 0;

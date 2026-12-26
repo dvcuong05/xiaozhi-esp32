@@ -99,6 +99,42 @@ static constexpr char kIndexHtml[] =
 .edison-help dd.edison-action{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .edison-action button{flex:none}
 @media(max-width:540px){.edison-help dl{grid-template-columns:1fr}.edison-help dd+dt{margin-top:5px}}
+/* Dashboard */
+body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#080b14;background-attachment:fixed;color:#f6f8ff;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--muted:#afbcd4;--line:#ffffff1c;--accent:#68ddff;--panel:#161d30;--panel2:#212b42}
+.shell{padding:0 clamp(13px,3vw,32px) 110px}.shell .robot-topbar{margin:0 0 16px;padding:16px 0}.grid{gap:16px}
+.shell .system-strip{background:linear-gradient(112deg,#184686,#4945aa 75%,#7446b4);border-radius:26px;padding:20px;box-shadow:inset 0 1px #ffffff30;flex-wrap:wrap}
+.hero-name{display:flex;align-items:center;gap:13px}.hero-name h1{margin:0;font-size:24px;letter-spacing:-.045em}
+.shell .system-strip .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;min-width:min(100%,320px)}
+.shell .system-strip .stat{border:none;background:#0b103333;border-radius:13px;padding:9px;overflow-wrap:anywhere}
+.shell .system-strip .stat span{font-size:12px;color:#e4ecff}.shell .system-strip .stat b{font-size:14px;color:white}.system-strip .local-address{grid-column:1/-1}.system-strip .local-address a{color:#fff}
+.shell .section-nav{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:0;overflow:visible}
+.shell .section-nav a{display:flex;flex-direction:column;justify-content:center;gap:8px;align-items:center;border-radius:18px;padding:13px 3px;background:#ffffff0a;color:#ced9ef;text-align:center;font-size:13px;line-height:1.3;letter-spacing:-.015em;white-space:normal}
+.section-nav i,.card h2 i{display:inline-grid;place-items:center;width:39px;height:39px;background:linear-gradient(150deg,#ffffff36,transparent),var(--tile);border-radius:12px;color:white;box-shadow:inset 0 1px #ffffff38,0 5px 12px #0002}
+.section-nav svg,.card h2 svg,#chatOpen svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.shell .section-nav a:is(:hover,[aria-current]){background:#ffffff18;border-color:#a4caff99;color:white}
+.shell .feature-group{margin:0;min-width:0}.feature-group[hidden]{display:none}.group-count,.group-kicker,.group-head p,.card-head>.tag{display:none}
+.shell .group-head h2{font-size:24px}.shell .card{background:linear-gradient(130deg,#1c263b,#121929);box-shadow:inset 0 1px #ffffff09;border:1px solid var(--line);border-radius:23px;padding:clamp(15px,2vw,24px);min-width:0}
+.shell .card h2{font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}.card h2 i{width:29px;height:29px;border-radius:9px;flex:none}.card h2 svg{width:18px;height:18px}
+.shell .card :is(p,label,summary,.statusline,.mini-note){font-size:14px;line-height:1.5}.shell .card button,dialog button,#chatOpen{font-family:inherit;font-weight:650;font-size:14px;border-radius:14px;min-height:42px}
+.shell button.primary,#sendPromptButton{background:#147afa;color:white}.shell button.secondary{background:#ffffff10;color:#dbeaff}
+.shell .card :is(input:not([type]),input[type=text],input[type=number],select,textarea),#prompt{background:#080f1ea8;color:white;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:13px;max-width:100%}
+.shell .card input[type=checkbox]:not([role=switch]){appearance:none;cursor:pointer;flex:none;width:40px;height:24px;min-height:0;padding:3px;border:0;border-radius:20px;background:#485267;vertical-align:middle}
+.shell .card input[type=checkbox]:not([role=switch])::before{content:"";display:block;background:white;width:18px;height:18px;border-radius:50%;box-shadow:0 1px 4px #0004}
+.shell .card input[type=checkbox]:not([role=switch]):checked{background:#24bd66}
+.shell .card input[type=checkbox]:not([role=switch]):checked::before{transform:translateX(16px)}
+.shell .card input[type=checkbox]:disabled{opacity:.5}
+@media(max-width:820px){.shell .section-nav a:last-child{grid-column:span 2;flex-direction:row}.shell .robot-nav{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:0}.shell .robot-nav a{flex:1;display:flex;flex-direction:column;align-items:center;padding:7px 0;gap:3px;font-size:11px}.shell .robot-nav .nav-icon{width:18px;height:18px}.shell .robot-topbar{padding:12px 0;margin-bottom:12px}}
+#chatOpen{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;width:59px;height:59px;display:grid;place-items:center;background:linear-gradient(#489aff,#1068ff);color:white;box-shadow:0 8px 28px #005de566,inset 0 1px #ffffff66;border:0;border-radius:50%;padding:0}
+#chatOpen svg{width:31px;height:31px}
+#chatSheet{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom)) auto;margin:0;background:#141b29;color:white;border:1px solid #ffffff24;border-radius:26px;padding:0;width:min(415px,100% - 32px);max-width:none;max-height:none;overflow:hidden;box-shadow:0 24px 90px #0009}
+#chatSheet::backdrop{background:#02081266;backdrop-filter:blur(5px)}
+.chat-body{height:min(600px,85dvh);display:flex;flex-direction:column}.chat-head,.composer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:#ffffff06}
+.chat-head{font-size:18px;border-bottom:1px solid var(--line)}#chatClose,#sendPromptButton{border-radius:50%;width:42px;height:42px;flex:none;font-size:25px;line-height:1;padding:0;color:white}#chatClose{background:#ffffff14}
+#thread{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:12px}
+#chatEmpty{margin:auto;color:var(--muted)}.incoming,.outgoing{max-width:86%;width:fit-content;overflow-wrap:anywhere;white-space:pre-wrap;padding:10px 14px;background:#30394d;border-radius:19px 19px 19px 5px;font-size:16px}.outgoing{align-self:flex-end;background:#1171ec;border-radius:19px 19px 5px 19px}
+#promptStatus{margin:0 16px 6px;font-size:13px}#prompt{min-width:0;min-height:0;flex:1;resize:none;padding:10px}
+@media(max-width:820px){.shell .section-nav{grid-template-columns:repeat(4,1fr)}.shell .system-strip{padding:14px}.shell .section-nav a{font-size:12px;padding:9px 1px;gap:5px}.shell .group-grid>.card{grid-column:span 12}.shell .grid{gap:12px}.hero-name svg{width:42px;height:42px}.shell .system-strip .stat b{font-size:12px}.shell .system-strip .stat{padding:7px}.shell .system-strip .stat span{font-size:11px}}
+@media(max-width:480px){#chatSheet{right:0;bottom:0;width:100%;border-radius:24px 24px 0 0}.composer{padding-bottom:max(14px,env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -111,20 +147,19 @@ static constexpr char kIndexHtml[] =
 
     <section class="grid">
         <aside class="system-strip" aria-label="Tình trạng hệ thống">
-            <span class="tag"><span class="dot ok"></span> TRỰC TIẾP</span>
+            <div class="hero-name"><svg width="54" height="54" viewBox="0 0 60 60" aria-hidden="true"><rect x="2" y="9" width="56" height="43" rx="18" fill="#ecf6ff"/><rect x="7" y="15" width="46" height="31" rx="13" fill="#101c43"/><path d="M17 30q4-10 8 0m10 0q4-10 8 0M26 36q4 4 8 0" stroke="#71f6ff" fill="none" stroke-width="3" stroke-linecap="round"/></svg><h1>Robot của tôi</h1></div>
             <div class="stats">
                 <div class="stat"><span>Kết nối</span><b id="state">—</b></div>
                 <div class="stat"><span>Địa chỉ IP</span><b id="ipStat">—</b></div>
-                <div class="stat"><span>Bộ nhớ còn trống</span><b id="heap">—</b></div>
-                <div class="stat local-address" id="localAddress" hidden><span>Địa chỉ để lưu trên điện thoại</span><b><a id="localAddressLink"></a></b></div>
+                <div class="stat"><span>RAM trống</span><b id="heap">—</b></div>
+                <div class="stat local-address" id="localAddress" hidden><span>Địa chỉ nội bộ</span><b><a id="localAddressLink"></a></b></div>
             </div>
         </aside>
-        <nav class="section-nav" aria-label="Nhóm chức năng"><a href="#movement">Chuyển động</a><a href="#expressions">Biểu cảm</a><a href="#display">Màn hình</a><a href="#sound">Âm thanh</a><a href="#conversation">Hội thoại</a><a href="#diagnostics">Chẩn đoán</a><a href="/bluetooth">Loa Bluetooth</a></nav>
-
+        <nav class="section-nav" aria-label="Điều khiển"></nav>
         <section class="feature-group" id="movement">
-            <div class="group-head"><div><span class="group-kicker">01 · Robot</span><h2>Chuyển động</h2><p>Điều khiển hướng, chỉnh bước motor và chạy routine.</p></div><span class="group-count">Điều khiển · Cấu hình · Routine</span></div>
+            <div class="group-head"><div><span class="group-kicker">01 · Robot</span><h2>Chuyển động</h2></div><span class="group-count">Điều khiển · Cấu hình · Routine</span></div>
             <div class="group-grid">
-                <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Giữ và kéo để lái; kéo chéo để vào cua. Thả tay để dừng.</p></div><span class="tag">MOTOR</span></div><div class="joystick" id="joystick" role="group" aria-label="Joystick điều khiển robot">
+                <article class="card"><div class="card-head"><div><h2>Điều khiển hướng</h2><p>Kéo để lái, thả để dừng.</p></div><span class="tag">MOTOR</span></div><div class="joystick" id="joystick" role="group" aria-label="Joystick điều khiển robot">
                     <span class="joystick-axis up" aria-hidden="true">↑</span><span class="joystick-axis left" aria-hidden="true">←</span><span class="joystick-axis right" aria-hidden="true">→</span><span class="joystick-axis down" aria-hidden="true">↓</span>
                     <span class="joystick-stick" id="joystickStick"></span>
                 </div><button type="button" class="secondary" id="prepareJoystick">Chuẩn bị lái</button><div id="moveStatus" class="statusline">Sẵn sàng.</div>
@@ -133,7 +168,7 @@ static constexpr char kIndexHtml[] =
 <button type="button" class="primary routine-action" onclick="runRoutine('dance')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Dancing</button>
 <button type="button" class="secondary routine-action routine-action--explore" onclick="runRoutine('explore')"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2"/></svg></span>Tự khám phá</button>
 <button type="button" class="danger routine-action routine-action--stop" onclick="stopRobot()"><span class="action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></span>Dừng hành vi</button>
-</div><div id="routineStatus" class="statusline">Tự khám phá di chuyển theo nhịp ngắn; khuôn mặt đổi theo trạng thái tò mò, vui vẻ, ngạc nhiên và tránh vật cản. Cần bật bảo vệ VL53L0X và hiệu chuẩn nếu dùng chế độ mặt bàn.</div></div>
+</div><div id="routineStatus" class="statusline">Tự khám phá cần bật bảo vệ VL53L0X và hiệu chuẩn nếu dùng chế độ mặt bàn.</div></div>
 <details id="scriptStudio"><summary>🎬 Xưởng kịch bản</summary>
 <style>
 #scriptStudio{margin-top:18px;padding:14px;border:1px solid #364866;border-radius:16px;background:linear-gradient(140deg,#202543,#111e30)}
@@ -178,7 +213,7 @@ static constexpr char kIndexHtml[] =
 <button type="button" class="primary" id="scriptPlay">▶ Phát bài đã lưu</button></div>
 </details>
 </details></article>
-                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Chỉnh chiều quay theo cách lắp. Thời lượng bên dưới dành cho lệnh di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="swap_motor_channels" type="checkbox"> Kênh A bên phải, kênh B bên trái</label><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Cấu hình motor</h2><p>Thời lượng áp dụng khi di chuyển theo bước.</p></div><span class="tag">THIẾT LẬP</span></div><div class="row"><div class="field"><label for="steps">Độ dài lệnh · đơn vị</label><input id="steps" type="number" min="1" max="30000" value="512"></div><div class="field"><label for="delay">Thời gian mỗi đơn vị · ms</label><input id="delay" type="number" min="1" max="100" value="1"></div></div><p id="motionLimitNote" class="mini-note">Thời lượng ước tính = độ dài lệnh × thời gian mỗi đơn vị. Giới hạn an toàn: 10 giây.</p><div class="divider"></div><div class="row"><label class="check"><input id="swap_motor_channels" type="checkbox"> Kênh A bên phải, kênh B bên trái</label><label class="check"><input id="left_inv" type="checkbox"> Đảo chiều motor trái</label><label class="check"><input id="right_inv" type="checkbox" checked> Đảo chiều motor phải</label></div><div class="row"><div class="field"><label for="left_power">Công suất bánh trái (%)</label><input id="left_power" type="number" min="0" max="100" step="1" value="100" required></div><div class="field"><label for="right_power">Công suất bánh phải (%)</label><input id="right_power" type="number" min="0" max="100" step="1" value="100" required></div></div><p class="mini-note">100% là toàn công suất. Giảm bánh chạy nhanh hơn để robot đi thẳng hơn.</p><button class="primary" onclick="saveMotor()" style="margin-top:14px">Lưu cấu hình motor</button><div id="motorStatus" class="statusline"></div></article>
 
                 <article class="card wide"><div class="card-head"><div><h2>Cảm biến khoảng cách & an toàn</h2><p>VL53L0X · SDA GPIO42 · SCL GPIO41 · cấp nguồn 3,3 V</p></div><span class="tag">TOF · I²C</span></div>
                     <div class="stats"><div class="stat"><span>Khoảng cách</span><b id="distanceRange">Đang đọc…</b></div><div class="stat"><span>Cảm biến</span><b id="distanceSensorState">Đang khởi tạo</b></div><div class="stat"><span>An toàn chuyển động</span><b id="distanceSafetyState">Đang kiểm tra</b></div></div>
@@ -215,11 +250,11 @@ static constexpr char kIndexHtml[] =
         </section>
 
         <section class="feature-group" id="expressions">
-            <div class="group-head"><div><span class="group-kicker">02 · Tương tác</span><h2>Biểu cảm robot</h2><p>Cài gương mặt mặc định và phản ứng khi trò chuyện.</p></div><span class="group-count">Hiển thị · Hoạt ảnh · Chuyển động tùy chọn</span></div>
+            <div class="group-head"><div><span class="group-kicker">02 · Tương tác</span><h2>Biểu cảm robot</h2></div><span class="group-count">Hiển thị · Hoạt ảnh · Chuyển động tùy chọn</span></div>
             <div class="group-grid">
 )WEBUI" ROBOT_FACE_THEME_HTML R"WEBUI(
 
-                <article class="card wide"><div class="card-head"><div><h2>Gương mặt & cảm xúc</h2><p>Chỉnh mắt, miệng và biểu cảm. Chuyển động theo cảm xúc được tắt mặc định.</p></div><span class="tag">TFT · FACE</span></div>
+                <article class="card wide"><div class="card-head"><div><h2>Gương mặt & cảm xúc</h2></div><span class="tag">TFT · FACE</span></div>
                     <fieldset id="faceControls" disabled style="border:0;padding:0;margin:0">
                         <div class="row"><label class="check"><input id="faceEyes" type="checkbox" checked> Hiện đôi mắt</label><label class="check"><input id="faceAnimation" type="checkbox" checked> Hoạt ảnh mắt và miệng</label><label class="check"><input id="faceFollow" type="checkbox" checked> Theo cảm xúc hội thoại</label></div>
                         <div class="field" style="margin-top:12px"><label for="faceIdle">Biểu cảm mặc định khi nghỉ</label><select id="faceIdle"><option value="0">Bình thường</option><option value="1">Vui vẻ</option><option value="2">Buồn</option><option value="3">Giận</option><option value="4">Ngạc nhiên</option><option value="5">Buồn ngủ</option><option value="6">Suy nghĩ</option><option value="7">Lắng nghe</option><option value="8">Cười lớn</option><option value="9">Yêu thích</option><option value="10">Chóng mặt</option><option value="11">Lo lắng</option><option value="12">Tinh nghịch</option><option value="13">Tự tin</option><option value="14">Ngáp</option><option value="15">Nháy mắt</option><option value="16">Ăn ngon</option><option value="17">Khóc</option><option value="18">Ngại ngùng</option><option value="19">Ngầu</option></select></div>
@@ -230,7 +265,7 @@ static constexpr char kIndexHtml[] =
                     <section class="edison-panel" aria-labelledby="edisonTitle">
                         <div class="edison-head">
                             <span class="edison-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 4h4M8 14c-1.3-1.2-2-2.7-2-4.4a6 6 0 1 1 12 0c0 1.7-.7 3.2-2 4.4-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2Z"/></svg></span>
-                            <div><h3 id="edisonTitle">Đèn Edison</h3><p>Tắt công tắc tổng để ngừng cả hai đèn và tiết kiệm pin.</p></div>
+                            <div><h3 id="edisonTitle">Đèn Edison</h3></div>
                             <label class="edison-toggle"><input id="edisonEnabled" type="checkbox" role="switch" disabled onchange="saveEdison(this,'enabled')"> Công tắc tổng</label>
                         </div>
                         <div class="edison-channels">
@@ -267,46 +302,40 @@ static constexpr char kIndexHtml[] =
         </section>
 
         <section class="feature-group" id="display">
-            <div class="group-head"><div><span class="group-kicker">03 · Hiển thị</span><h2>Màn hình & thông tin</h2><p>Tùy chỉnh TFT, OLED phụ và nội dung QR.</p></div><span class="group-count">TFT · OLED · QR</span></div>
+            <div class="group-head"><div><span class="group-kicker">03 · Hiển thị</span><h2>Màn hình & thông tin</h2></div><span class="group-count">TFT · OLED · QR</span></div>
             <div class="group-grid">
                 <article class="card wide"><div class="card-head"><div><h2>Màn hình chờ động</h2><p>Mỗi nội dung mở thành thẻ toàn màn hình. Radio, nhạc, TV, đồng hồ và hội thoại sẽ tạm dừng màn hình chờ động.</p></div><span class="tag">TỰ ĐỘNG</span></div><fieldset id="infoShuttleControls" disabled style="border:0;padding:0;margin:0"><div class="row"><label class="check"><input id="infoShuttleEnabled" type="checkbox" checked> Bật màn hình chờ động</label><label class="check"><input id="infoShuttleRandom" type="checkbox" checked> Chọn thẻ ngẫu nhiên</label><div class="field" style="max-width:180px"><label for="infoShuttleInterval">Đổi thẻ sau · giây</label><input id="infoShuttleInterval" type="number" min="5" max="120" value="30"></div></div><div class="row" style="margin-top:10px"><label class="check"><input id="infoShuttleFace" type="checkbox" checked> Khuôn mặt robot</label><label class="check"><input id="infoShuttleSchedule" type="checkbox" checked> Lịch tiếp theo</label><label class="check"><input id="infoShuttleWeather" type="checkbox" checked> Thời tiết</label></div><div class="row" style="margin-top:12px"><div class="field" style="flex:2"><label for="infoShuttleLocation">Địa điểm thời tiết</label><input id="infoShuttleLocation" maxlength="96" value="Phường Đông Hưng Thuận, Hồ Chí Minh" placeholder="Phường Đông Hưng Thuận, Hồ Chí Minh"></div><div class="field" style="min-width:180px"><label for="infoShuttleCalendarTheme">Tông màu Calendar</label><select id="infoShuttleCalendarTheme"><option value="0">Đại dương · xanh lam</option><option value="1">Rừng xanh · ngọc lục bảo</option><option value="2">Tím hoàng hôn</option><option value="3">Cam san hô</option></select></div><div class="field" style="min-width:180px"><label for="infoShuttleWeatherTheme">Tông màu Thời tiết</label><select id="infoShuttleWeatherTheme"><option value="0">Đại dương · xanh lam</option><option value="1">Rừng xanh · ngọc lục bảo</option><option value="2">Tím hoàng hôn</option><option value="3">Cam san hô</option></select></div></div><div class="row" style="margin-top:14px"><button class="primary" onclick="saveInfoShuttle()">Lưu và áp dụng</button></div><div class="row" style="margin-top:14px"><div class="field" style="flex:2"><label for="waitScreenPackSelect">Theme .packl trên microSD</label><select id="waitScreenPackSelect"><option value="">Mặc định firmware</option></select></div><button type="button" class="ghost" onclick="loadWaitScreenPacks()">Tải lại kho pack</button><button type="button" class="primary" onclick="selectWaitScreenPack(this)">Dùng pack đã chọn</button></div></fieldset><div id="infoShuttleStatus" class="statusline">Đang tải cấu hình.</div><p class="mini-note">Để thêm theme, tạo thư mục <code>/robot/wait-screens/</code> trong trang Thẻ nhớ, rồi tải file <code>.packl</code> vào đó. Pack do MyRobot Studio xuất giới hạn 1 MiB. Thời tiết cập nhật mỗi 15–16 phút khi kết nối máy chủ.</p></article>
-                <article class="card"><div class="card-head"><div><h2>Màn hình chính TFT</h2><p>Chọn hướng hiển thị phù hợp cách lắp.</p></div><span class="tag">ST7789</span></div><div class="field"><label for="tft_rotation">Góc xoay</label><select id="tft_rotation"><option value="0">0°</option><option value="90">90° · khuyến nghị</option><option value="180">180°</option><option value="270">270°</option></select></div><button class="primary" onclick="saveTft()" style="margin-top:14px">Áp dụng TFT</button><div id="tftStatus" class="statusline"></div></article>
-                <article class="card"><div class="card-head"><div><h2>Màn hình phụ OLED</h2><p>Chọn clock, chữ chạy, trạng thái hoặc tắt màn hình.</p></div><span class="tag">SSD1306</span></div><div class="modes display-modes"><button class="mode" data-mode="0" onclick="chooseMode(0)">Đồng hồ</button><button class="mode" data-mode="1" onclick="chooseMode(1)">Chữ chạy</button><button class="mode" data-mode="2" onclick="chooseMode(2)">Trạng thái</button><button class="mode" data-mode="3" onclick="chooseMode(3)">Tắt</button></div><div class="row"><div class="field" style="flex:2"><label for="oled_text">Nội dung chữ chạy</label><input id="oled_text" maxlength="240" placeholder="Xin chào từ Kỹ Năng Số"></div><div class="field"><label for="oled_speed">Tốc độ</label><select id="oled_speed"><option value="1">Chậm</option><option value="2" selected>Vừa</option><option value="3">Nhanh</option><option value="4">Rất nhanh</option><option value="5">Cực nhanh</option></select></div><div class="field"><label for="oled_font">Cỡ chữ</label><select id="oled_font"><option value="0">Tự động</option><option value="1">Nhỏ</option><option value="2">Lớn</option></select></div></div><div class="row" style="margin-top:12px"><div class="field"><label for="oled_contrast">Độ tương phản: <span id="contrastValue">255</span></label><input id="oled_contrast" class="range" type="range" min="0" max="255" value="255" oninput="$('contrastValue').textContent=this.value"></div><label class="check"><input id="oled_invert" type="checkbox"> Đảo màu</label><div class="field" style="max-width:150px"><label for="oled_rotation">Xoay OLED</label><select id="oled_rotation"><option value="0">0°</option><option value="180">180°</option></select></div></div><div class="row" style="margin-top:14px"><button class="primary" onclick="saveOled()">Lưu cài đặt</button><button class="ghost" onclick="sendOledMessage()">Chạy chữ ngay</button><button class="ghost" onclick="clearOled()">Xóa màn hình</button><button class="ghost" onclick="testOled()">Khởi tạo lại</button></div><div id="oledStatus" class="statusline"></div><p class="display-help">Mẫu trạng thái hiển thị giờ và ngày ở bên trái, Wi-Fi cùng trạng thái robot ở bên phải.</p>
+                <article class="card"><div class="card-head"><div><h2>Màn hình chính TFT</h2></div><span class="tag">ST7789</span></div><div class="field"><label for="tft_rotation">Góc xoay</label><select id="tft_rotation"><option value="0">0°</option><option value="90">90° · khuyến nghị</option><option value="180">180°</option><option value="270">270°</option></select></div><button class="primary" onclick="saveTft()" style="margin-top:14px">Áp dụng TFT</button><div id="tftStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Màn hình phụ OLED</h2></div><span class="tag">SSD1306</span></div><div class="modes display-modes"><button class="mode" data-mode="0" onclick="chooseMode(0)">Đồng hồ</button><button class="mode" data-mode="1" onclick="chooseMode(1)">Chữ chạy</button><button class="mode" data-mode="2" onclick="chooseMode(2)">Trạng thái</button><button class="mode" data-mode="3" onclick="chooseMode(3)">Tắt</button></div><div class="row"><div class="field" style="flex:2"><label for="oled_text">Nội dung chữ chạy</label><input id="oled_text" maxlength="240" placeholder="Xin chào từ Kỹ Năng Số"></div><div class="field"><label for="oled_speed">Tốc độ</label><select id="oled_speed"><option value="1">Chậm</option><option value="2" selected>Vừa</option><option value="3">Nhanh</option><option value="4">Rất nhanh</option><option value="5">Cực nhanh</option></select></div><div class="field"><label for="oled_font">Cỡ chữ</label><select id="oled_font"><option value="0">Tự động</option><option value="1">Nhỏ</option><option value="2">Lớn</option></select></div></div><div class="row" style="margin-top:12px"><div class="field"><label for="oled_contrast">Độ tương phản: <span id="contrastValue">255</span></label><input id="oled_contrast" class="range" type="range" min="0" max="255" value="255" oninput="$('contrastValue').textContent=this.value"></div><label class="check"><input id="oled_invert" type="checkbox"> Đảo màu</label><div class="field" style="max-width:150px"><label for="oled_rotation">Xoay OLED</label><select id="oled_rotation"><option value="0">0°</option><option value="180">180°</option></select></div></div><div class="row" style="margin-top:14px"><button class="primary" onclick="saveOled()">Lưu cài đặt</button><button class="ghost" onclick="sendOledMessage()">Chạy chữ ngay</button><button class="ghost" onclick="clearOled()">Xóa màn hình</button><button class="ghost" onclick="testOled()">Khởi tạo lại</button></div><div id="oledStatus" class="statusline"></div><p class="display-help">Mẫu trạng thái hiển thị giờ và ngày ở bên trái, Wi-Fi cùng trạng thái robot ở bên phải.</p>
                     <details class="advanced"><summary>Thông số phần cứng OLED</summary><div class="advanced-body"><p>Sơ đồ hiện tại: SDA GPIO1, SCL GPIO2. Chân đã lưu được giữ khi nâng cấp firmware.</p><button type="button" class="ghost" onclick="useOledWiring()">Dùng chân theo sơ đồ</button><div class="row"><div class="field"><label for="oled_addr">Địa chỉ I²C · hex</label><input id="oled_addr" maxlength="2" value="3C"></div><div class="field"><label for="oled_sda">GPIO SDA</label><input id="oled_sda" type="number" value="1"></div><div class="field"><label for="oled_scl">GPIO SCL</label><input id="oled_scl" type="number" value="2"></div></div><div class="row" style="margin-top:10px"><div class="field"><label for="oled_width">Rộng · px</label><input id="oled_width" type="number" value="128"></div><div class="field"><label for="oled_height">Cao · px</label><input id="oled_height" type="number" value="32"></div></div></div></details>
                 </article>
-                <article class="card wide"><div class="card-head"><div><h2>Mã QR trên TFT</h2><p>Cập nhật nội dung QR mà không cần build lại firmware.</p></div><span class="tag">QR ĐỘNG</span></div><div class="field"><label for="qr_payload">Nội dung QR · tối đa 256 byte UTF-8</label><textarea id="qr_payload" placeholder="Dán chuỗi hoặc URL cần mã hóa. Để trống để dùng bitmap ngân hàng mặc định."></textarea></div><div class="row" style="margin-top:10px"><div class="field"><label for="qr_caption">Chú thích dưới QR · tối đa 96 byte</label><input id="qr_caption" placeholder="Tên người nhận hoặc ngân hàng"></div><div class="field" style="max-width:150px"><label for="qr_duration">Thời gian hiển thị · giây</label><input id="qr_duration" type="number" min="5" max="120" value="30"></div></div><div class="row" style="margin-top:14px"><button class="primary" onclick="saveQr()">Lưu QR mặc định</button><button class="ghost" onclick="showQr('payment')">Hiện QR đã lưu</button><button class="ghost" onclick="showQr('custom')">Xem thử, không lưu</button><button class="ghost" onclick="showQr('ip')">Hiện QR webserver</button></div><div id="qrStatus" class="statusline"></div><p class="mini-note">Đây là dữ liệu QR, không phải ảnh. Hãy quét thử và xác nhận người nhận trước khi dùng.</p></article>
+                <article class="card wide"><div class="card-head"><div><h2>Mã QR trên TFT</h2></div><span class="tag">QR ĐỘNG</span></div><div class="field"><label for="qr_payload">Nội dung QR · tối đa 256 byte UTF-8</label><textarea id="qr_payload" placeholder="Dán chuỗi hoặc URL cần mã hóa. Để trống để dùng bitmap ngân hàng mặc định."></textarea></div><div class="row" style="margin-top:10px"><div class="field"><label for="qr_caption">Chú thích dưới QR · tối đa 96 byte</label><input id="qr_caption" placeholder="Tên người nhận hoặc ngân hàng"></div><div class="field" style="max-width:150px"><label for="qr_duration">Thời gian hiển thị · giây</label><input id="qr_duration" type="number" min="5" max="120" value="30"></div></div><div class="row" style="margin-top:14px"><button class="primary" onclick="saveQr()">Lưu QR mặc định</button><button class="ghost" onclick="showQr('payment')">Hiện QR đã lưu</button><button class="ghost" onclick="showQr('custom')">Xem thử, không lưu</button><button class="ghost" onclick="showQr('ip')">Hiện QR webserver</button></div><div id="qrStatus" class="statusline"></div><p class="mini-note">Đây là dữ liệu QR, không phải ảnh. Hãy quét thử và xác nhận người nhận trước khi dùng.</p></article>
             </div>
         </section>
 
         <section class="feature-group" id="sound">
-            <div class="group-head"><div><span class="group-kicker">04 · Âm thanh</span><h2>Loa & khởi động</h2><p>Điều chỉnh âm lượng phát và hiệu ứng âm thanh khi robot thức dậy.</p></div><span class="group-count">Phát âm thanh · Boot</span></div>
+            <div class="group-head"><div><span class="group-kicker">04 · Âm thanh</span><h2>Loa & khởi động</h2></div><span class="group-count">Phát âm thanh · Boot</span></div>
             <div class="group-grid">
-                <article class="card"><div class="card-head"><div><h2>Âm lượng loa</h2><p>Thay đổi trực tiếp từ 0 đến 100%.</p></div><span class="tag">AUDIO</span></div><label class="control-label" for="speakerVolume">Âm lượng: <b id="speakerVolumeValue">40</b>%</label><input id="speakerVolume" class="range" type="range" min="0" max="100" value="40" oninput="$('speakerVolumeValue').textContent=this.value" onchange="saveVolume()"><div class="row" style="margin-top:10px"><button class="ghost" onclick="changeVolume(-10)">−10</button><button class="ghost" onclick="changeVolume(10)">+10</button><button class="ghost" onclick="loadVolume()">Đọc từ robot</button></div><div id="volumeStatus" class="statusline"></div></article>
-                <article class="card"><div class="card-head"><div><h2>Âm thanh khởi động</h2><p>Bật/tắt âm thanh startup và chỉnh mức âm lượng riêng.</p></div><span class="tag">STARTUP</span></div><label class="check"><input id="boot_enabled" type="checkbox" checked> Bật âm thanh khởi động</label><div class="field" style="margin-top:12px"><label for="boot_volume">Âm lượng boot: <span id="boot_volume_value">45</span>%</label><input id="boot_volume" class="range" type="range" min="0" max="100" value="45" oninput="$('boot_volume_value').textContent=this.value"></div><button class="primary" onclick="saveBoot()" style="margin-top:14px">Lưu cài đặt âm thanh</button><div id="bootStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Âm lượng loa</h2></div><span class="tag">AUDIO</span></div><label class="control-label" for="speakerVolume">Âm lượng: <b id="speakerVolumeValue">40</b>%</label><input id="speakerVolume" class="range" type="range" min="0" max="100" value="40" oninput="$('speakerVolumeValue').textContent=this.value" onchange="saveVolume()"><div class="row" style="margin-top:10px"><button class="ghost" onclick="changeVolume(-10)">−10</button><button class="ghost" onclick="changeVolume(10)">+10</button><button class="ghost" onclick="loadVolume()">Đọc từ robot</button></div><div id="volumeStatus" class="statusline"></div></article>
+                <article class="card"><div class="card-head"><div><h2>Âm thanh khởi động</h2></div><span class="tag">STARTUP</span></div><label class="check"><input id="boot_enabled" type="checkbox" checked> Bật âm thanh khởi động</label><div class="field" style="margin-top:12px"><label for="boot_volume">Âm lượng boot: <span id="boot_volume_value">45</span>%</label><input id="boot_volume" class="range" type="range" min="0" max="100" value="45" oninput="$('boot_volume_value').textContent=this.value"></div><button class="primary" onclick="saveBoot()" style="margin-top:14px">Lưu cài đặt âm thanh</button><div id="bootStatus" class="statusline"></div></article>
                 <article class="card wide">
                     <h2>Âm báo theo biểu cảm</h2>
-                    <p>Chọn nhiều file MP3, tối đa 1 MiB mỗi file. Đặt tên theo biểu cảm, ví dụ Vui.mp3 hoặc happy.mp3, để tự gán. Nghe thử ngay trên trình duyệt rồi kiểm tra mapping trước khi lưu vào thẻ.</p>
+
                     <fieldset id="touchSoundControls" style="border:0;padding:0;margin:0">
-                        <label for="touchSoundFiles">Chọn các file MP3</label>
+                        <label for="touchSoundFiles">MP3 · tối đa 1 MiB mỗi tệp</label>
                         <input id="touchSoundFiles" type="file" accept=".mp3,audio/mpeg" multiple>
                         <div id="touchSoundMappings" class="touch-sound-table-wrap" aria-live="polite"><div class="touch-sound-empty">Chọn file MP3 để nghe thử và gán biểu cảm.</div></div>
                         <button id="saveTouchSounds" type="button" class="primary" disabled>Lưu âm báo vào thẻ</button>
                     </fieldset>
-                    <p class="mini-note">Nghe thử dùng file cục bộ trong trình duyệt; robot chỉ nhận file sau khi bấm lưu.</p>
+
                     <div id="touchSoundStatus" class="statusline" role="status"></div>
                 </article>
             </div>
         </section>
 
-        <section class="feature-group" id="conversation">
-            <div class="group-grid">
-<article class="card wide"><div class="card-head"><div><h2>Gửi lệnh văn bản</h2><p>Gửi tin nhắn tới robot và theo dõi từ lúc MCP nhận đến khi robot trả lời xong.</p></div><span class="tag">MCP</span></div><textarea id="prompt" maxlength="1000" placeholder="Ví dụ: Hãy chào tôi bằng tiếng Việt…"></textarea><div class="row" style="margin-top:10px"><button id="sendPromptButton" class="primary" onclick="sendPrompt()">Gửi lệnh</button><span id="promptStatus" class="statusline" role="status" aria-live="polite" style="flex:1;margin:0">Sẵn sàng.</span></div><p class="mini-note">Có thể nhấn Ctrl + Enter để gửi. Tin nhắn này dùng văn bản, không dùng micro. Micro và wake word tạm dừng khi robot xử lý và đọc trả lời. Wake word được khôi phục theo cài đặt sau khi phiên kết thúc.</p></article>
-            </div>
-        </section>
-
-        <section class="feature-group"><article class="card wide"><h2>Phần mở rộng tùy chọn</h2><p>OLED và VL53L0X áp dụng ngay sau khi lưu. Bluetooth và touch cần khởi động lại robot.</p><div class="edison-channels"><label class="edison-toggle"><input id="extBluetooth" type="checkbox" role="switch"> Bluetooth D1 Mini (UART TX10 / RX21)</label><label class="edison-toggle"><input id="extOled" type="checkbox" role="switch"> OLED phụ (SDA1 / SCL2 hoặc chân đã lưu)</label><label class="edison-toggle"><input id="extTouch" type="checkbox" role="switch"> Touch TTP223 (GPIO20)</label><label class="edison-toggle"><input id="extVl53l0x" type="checkbox" role="switch"> VL53L0X · đo khoảng cách I²C (GPIO42/41)</label></div><p class="mini-note">Tắt VL53L0X sẽ dừng task đo, đóng giao tiếp I²C và ngừng các lần thử khởi tạo lại. Bật lại nếu muốn dùng tránh vật cản hoặc bảo vệ mép bàn.</p><button onclick="saveExtensions()">Lưu phần mở rộng</button><div id="extStatus" class="statusline"></div></article></section>
+        <section class="feature-group" id="extensions"><article class="card wide"><h2>Phần mở rộng tùy chọn</h2><p>OLED và VL53L0X áp dụng ngay sau khi lưu. Bluetooth và touch cần khởi động lại robot.</p><div class="edison-channels"><label class="edison-toggle"><input id="extBluetooth" type="checkbox" role="switch"> Bluetooth D1 Mini (UART TX10 / RX21)</label><label class="edison-toggle"><input id="extOled" type="checkbox" role="switch"> OLED phụ (SDA1 / SCL2 hoặc chân đã lưu)</label><label class="edison-toggle"><input id="extTouch" type="checkbox" role="switch"> Touch TTP223 (GPIO20)</label><label class="edison-toggle"><input id="extVl53l0x" type="checkbox" role="switch"> VL53L0X · đo khoảng cách I²C (GPIO42/41)</label></div><p class="mini-note">Tắt VL53L0X sẽ dừng task đo, đóng giao tiếp I²C và ngừng các lần thử khởi tạo lại. Bật lại nếu muốn dùng tránh vật cản hoặc bảo vệ mép bàn.</p><button onclick="saveExtensions()">Lưu phần mở rộng</button><div id="extStatus" class="statusline"></div></article></section>
         <section class="feature-group" id="diagnostics">
-            <div class="group-head"><div><span class="group-kicker">06 · Hệ thống</span><h2>Chẩn đoán</h2><p>Chọn lưu sự kiện offline trên thẻ hoặc xem console trực tiếp.</p></div><span class="group-count">Chỉ hoạt động khi bật</span></div>
+            <div class="group-head"><div><span class="group-kicker">06 · Hệ thống</span><h2>Chẩn đoán</h2></div><span class="group-count">Chỉ hoạt động khi bật</span></div>
             <div class="group-grid">
                 <article class="card wide">
                     <h2>Giả lập cảm biến chạm</h2>
@@ -324,6 +353,15 @@ static constexpr char kIndexHtml[] =
         </section>
     </section>    <div class="footer">KyNangSo Robot · tenclass.net transport · board-local control panel</div>
 </main>
+<button id="chatOpen" aria-label="Chat với robot" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-12 7.6L4 21l1.4-5A9 8 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg></button>
+<dialog id="chatSheet" aria-labelledby="chatTitle">
+  <div class="chat-body">
+    <div class="chat-head"><strong id="chatTitle">Chat với robot</strong><button id="chatClose" aria-label="Đóng">×</button></div>
+    <div id="thread" role="log" aria-label="Hội thoại"><div id="chatEmpty">Bạn muốn hỏi robot điều gì?</div></div>
+    <div id="promptStatus" class="statusline" role="status"></div>
+    <div class="composer"><textarea id="prompt" rows="2" maxlength="1000" aria-label="Tin nhắn" placeholder="Tin nhắn"></textarea><button class="primary" id="sendPromptButton" aria-label="Gửi" onclick="sendPrompt()">↑</button></div>
+  </div>
+</dialog>
 <script>
     function showLocalAddress(host) {
         const link = document.getElementById('localAddressLink');
@@ -800,45 +838,68 @@ static constexpr char kIndexHtml[] =
     async function clearOled(){try{const d=await json('/api/oled_clear',{method:'POST'});chooseMode(3);say('oledStatus',d.result||'Đã xóa OLED',true)}catch(e){say('oledStatus',e.message)}}
     async function testOled(){try{const d=await json('/api/oled_test',{method:'POST'});say('oledStatus',d.result||'Đã yêu cầu khởi tạo lại',true);setTimeout(refreshOledStatus,800)}catch(e){say('oledStatus',e.message)}}
     async function saveTft(){try{const d=await json('/api/tft_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rotation:Number($('tft_rotation').value)})});say('tftStatus',d.result||'Đã áp dụng',true)}catch(e){say('tftStatus',e.message)}}
-    {
-      const form = document.createElement('form');
-      form.className = 'row';
-      form.innerHTML = '<label>Ngôn ngữ trả lời lệnh web <select name="language"><option value="vi">Tiếng Việt</option><option value="en">English</option></select></label> <label>Từ đánh thức <select name="wake_model"></select></label> <label>Nhận diện wake word <select name="wake"><option value="on">Bật</option><option value="off">Tắt</option></select></label> <button type="submit" class="secondary" disabled>Lưu giọng nói</button> <span role="status"></span><small class="mini-note" style="flex-basis:100%">Có thể đổi giữa các wake word đã tích hợp. Mô hình mới được nạp sau khi khởi động lại robot; không cần nạp lại firmware. Cài đặt wake word chỉ ảnh hưởng đến tương tác qua micro, không ảnh hưởng việc gửi câu lệnh chữ từ trang web.</small>';
-      $('prompt').before(form);
-      const button = form.querySelector('button'), status = form.querySelector('[role="status"]');
-      let savedWakeModel = '';
-      json('/api/prompt_status').then(data => {
-        form.elements.language.value = data.language;
-        form.elements.wake.value = data.wake_enabled ? 'on' : 'off';
-        for (const model of data.wake_models || []) {
-          form.elements.wake_model.add(new Option(model.label, model.id));
-        }
-        savedWakeModel = data.wake_model;
-        form.elements.wake_model.value = savedWakeModel;
-        button.disabled = false;
-      }).catch(() => { status.textContent = 'Không đọc được cấu hình giọng nói.'; });
-      form.onsubmit = async event => {
-        event.preventDefault();
-        button.disabled = true;
-        try {
-          const wakeModelChanged = form.elements.wake_model.value !== savedWakeModel;
-          const data = await json('/api/prompt', {method:'POST', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({op:'voice_settings', language:form.elements.language.value,
-              wake_enabled:form.elements.wake.value === 'on', wake_model:form.elements.wake_model.value})});
-          if (!data.ok) throw new Error();
-          savedWakeModel = form.elements.wake_model.value;
-          status.textContent = wakeModelChanged
-            ? 'Đã lưu. Khởi động lại robot để áp dụng wake word mới.'
-            : 'Đã lưu.';
-        } catch { status.textContent = 'Không lưu được cấu hình.'; }
-        finally { button.disabled = false; }
-      };
-    }
-    $('prompt').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')sendPrompt()});
-    let webPromptSending=false;
-    function webPromptStatusMessage(status){const messages={queued:'Đang mở phiên chat với robot…',trigger_sent:'Đã gửi tín hiệu. Đang chờ MCP nhận nội dung…',consumed:'MCP đã nhận nội dung. Đang chờ robot bắt đầu trả lời…',responding:'Robot đang trả lời…',completed:'Robot đã trả lời xong.',failed:'Phiên chat bị gián đoạn. Nội dung vẫn được giữ để gửi lại.',timeout:'Phiên chat đã hết thời gian chờ. Nội dung vẫn được giữ để gửi lại.',superseded:'Yêu cầu này đã được thay bằng một phiên mới.'};return messages[status]||'Đang theo dõi phiên chat…'}
     function webPromptErrorMessage(code){const errors={prompt_pending:'Tin nhắn trước vẫn đang chờ MCP nhận. Chờ trạng thái cập nhật rồi gửi tiếp.',conversation_active:'Robot vẫn đang xử lý hoặc trả lời tin trước.',conversation_cancelled:'Lượt trả lời đã được dừng bằng thao tác chạm. Tin nhắn vẫn được giữ để gửi lại.',robot_busy:'Robot chưa ở trạng thái sẵn sàng. Chờ robot về trạng thái nghỉ rồi gửi lại.',service_unavailable:'Không thể mở phiên chat. Kiểm tra kết nối robot rồi thử lại.',invalid_prompt:'Nội dung tin nhắn không hợp lệ.',session_start_failed:'Không mở được phiên chat. Tin nhắn vẫn còn trong ô nhập.',conversation_failed:'Phiên chat bị ngắt trước khi robot trả lời xong.',prompt_not_consumed:'Robot đã phát phản hồi nhưng MCP chưa nhận được tin nhắn. Nội dung vẫn còn để thử lại.',assistant_timeout:'Robot đã nhận tin nhưng chưa bắt đầu trả lời kịp thời.',response_timeout:'Robot đã bắt đầu trả lời nhưng lượt nói quá lâu hoặc bị gián đoạn.',mcp_timeout:'MCP chưa lấy được tin nhắn trong thời gian chờ.',request_superseded:'Trạng thái thuộc một phiên chat cũ.'};return errors[code]||'Phiên chat gặp lỗi. Nội dung vẫn được giữ để gửi lại.'}
-    async function sendPrompt(){const input=$('prompt'),button=$('sendPromptButton'),text=input.value.trim();if(webPromptSending||!text)return;if(new TextEncoder().encode(text).length>1000){say('promptStatus','Tin nhắn vượt giới hạn 1000 byte UTF-8. Hãy rút gọn rồi gửi lại.');return}webPromptSending=true;button.disabled=true;say('promptStatus','Đang gửi tin nhắn…');try{const accepted=await json('/api/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text})});const requestId=accepted.request_id;if(!requestId)throw new Error('Robot không trả mã xác nhận cho tin nhắn. Nội dung vẫn được giữ.');const timeoutMs=Number(accepted.consume_timeout_ms||30000)+Number(accepted.response_timeout_ms||120000)+10000;const deadline=Date.now()+timeoutMs;let lastStatus='queued';while(Date.now()<deadline){const d=await json('/api/prompt_status?request_id='+encodeURIComponent(requestId));if(d.status==='superseded')throw new Error(webPromptErrorMessage(d.error));if(d.status!==lastStatus){say('promptStatus',webPromptStatusMessage(d.status),d.status==='completed');lastStatus=d.status}if(d.status==='completed'){if(input.value.trim()===text)input.value='';return}if(d.status==='failed'||d.status==='timeout')throw new Error(webPromptErrorMessage(d.error));await new Promise(r=>setTimeout(r,1000))}throw new Error('Robot vẫn chưa hoàn tất trong thời gian chờ. Nội dung còn trong ô nhập.')}catch(e){say('promptStatus',e.message||'Không gửi được tin nhắn. Nội dung vẫn được giữ.')}finally{webPromptSending=false;button.disabled=false}}
+    const chat = $('chatSheet'), thread = $('thread'), draft = $('prompt');
+    $('chatOpen').onclick = () => {
+        if (joystickPointer !== null) releaseJoystick('Đã dừng lái.');
+        chat.showModal();
+        thread.scrollTop = thread.scrollHeight;
+        draft.focus();
+    };
+    $('chatClose').onclick = () => chat.close();
+    chat.onclick = e => { if (e.target === chat) chat.close() };
+    draft.onkeydown = e => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            sendPrompt();
+        }
+    };
+    function bubble(role, value) {
+        $('chatEmpty')?.remove();
+        const item = document.createElement('div');
+        item.className = role;
+        item.textContent = value;
+        thread.append(item);
+        while (thread.children.length > 60) thread.firstElementChild.remove();
+        thread.scrollTop = thread.scrollHeight;
+        return item;
+    }
+    async function sendPrompt() {
+        const text = draft.value.trim(), button = $('sendPromptButton');
+        if (button.disabled || !text) return;
+        if (new TextEncoder().encode(text).length > 1000)
+            return sayError('promptStatus','Tin nhắn quá dài. Hãy rút gọn rồi gửi lại.');
+        button.disabled = true;
+        say('promptStatus','Đang gửi…');
+        let answer;
+        try {
+            const accepted = await json('/api/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text})});
+            if (!accepted.request_id) throw new Error('Robot chưa xác nhận tin nhắn.');
+            bubble('outgoing', text);
+            if (draft.value.trim() === text) draft.value = '';
+            const deadline = Date.now()+Number(accepted.consume_timeout_ms||30000)+Number(accepted.response_timeout_ms||120000)+10000;
+            while (Date.now() < deadline) {
+                const d = await json('/api/prompt_status?request_id='+accepted.request_id,{cache:'no-store'});
+                if (typeof d.reply === 'string' && d.reply && answer?.textContent !== d.reply) {
+                    answer ??= bubble('incoming','');
+                    const follow = thread.scrollHeight-thread.scrollTop-thread.clientHeight < 60;
+                    answer.textContent = d.reply;
+                    if (follow) thread.scrollTop = thread.scrollHeight;
+                }
+                if (d.status === 'completed') {
+                    say('promptStatus',answer ? 'Đã trả lời' : 'Đã kết thúc lượt trả lời.',true);
+                    return;
+                }
+                if (['failed','timeout','superseded'].includes(d.status)) throw new Error(webPromptErrorMessage(d.error));
+                say('promptStatus',answer ? 'Đang trả lời…' : 'Đang suy nghĩ…');
+                await new Promise(resolve => setTimeout(resolve,850));
+            }
+            throw new Error('Hết thời gian chờ phản hồi.');
+        } catch (e) {
+            if (!draft.value) draft.value = text;
+            sayError('promptStatus',e.message || 'Không gửi được tin nhắn.');
+        } finally { button.disabled = false }
+    }
     async function saveBoot(){try{const d=await json('/api/boot_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('boot_enabled').checked,volume:Number($('boot_volume').value)})});say('bootStatus',d.result||'Boot sequence saved',true)}catch(e){say('bootStatus',e.message)}}
     function qrInput(checkText=true){const payload=$('qr_payload').value;const caption=$('qr_caption').value;const duration_ms=Number($('qr_duration').value)*1000;if(checkText&&(new TextEncoder().encode(payload).length>256||new TextEncoder().encode(caption).length>96))throw new Error('Nội dung/chú thích vượt giới hạn byte UTF-8');if(!Number.isInteger(duration_ms)||duration_ms<5000||duration_ms>120000)throw new Error('Thời gian phải từ 5 đến 120 giây');return {payload,caption,duration_ms}}
     async function saveQr(){try{const {payload,caption}=qrInput();await json('/api/qr_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload,caption})});say('qrStatus','Đã lưu. Hãy quét kiểm tra đúng người nhận trước khi sử dụng.',true)}catch(e){say('qrStatus',e.message)}}
@@ -846,6 +907,53 @@ static constexpr char kIndexHtml[] =
     async function loadVolume(){try{const d=await json('/api/volume');$('speakerVolume').value=d.volume;$('speakerVolumeValue').textContent=d.volume;say('volumeStatus','Đã đọc âm lượng hiện tại.',true)}catch(e){say('volumeStatus',e.message)}}
     async function saveVolume(){try{const volume=Number($('speakerVolume').value);await json('/api/volume',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({volume})});say('volumeStatus','Đã gửi mức âm lượng '+volume+'%.',true)}catch(e){say('volumeStatus',e.message)}}
     function changeVolume(delta){$('speakerVolume').value=Math.max(0,Math.min(100,Number($('speakerVolume').value)+delta));$('speakerVolumeValue').textContent=$('speakerVolume').value;saveVolume()}
+    const panels = [
+        ['movement','Di chuyển','#147ced','M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4'],
+        ['expressions','Biểu cảm','#f58220','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 9v1m8-1v1m-8 4q4 5 8 0'],
+        ['display','Màn hình','#8053ed','M3 4h18v13H3zM12 17v3m-5 0h10'],
+        ['sound','Âm thanh','#f33966','M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q6 6 0 12'],
+        ['extensions','Mở rộng','#06a77d','M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3'],
+        ['diagnostics','Hệ thống','#56718e','M2 12h5l3-8 4 16 3-8h5'],
+        ['/bluetooth','Bluetooth','#098ac7','M6 6l12 12-6 4V2l6 4L6 18']
+    ];
+    const panelNav = document.querySelector('.section-nav');
+    for (const [id,label,color,path] of panels) {
+        const icon = '<i aria-hidden="true" style="--tile:'+color+'"><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg></i>';
+        const link = document.createElement('a');
+        link.href = id.startsWith('/') ? id : '#'+id;
+        link.innerHTML = icon + label;
+        panelNav.append(link);
+        $(id)?.querySelectorAll('.card h2').forEach(h => {
+            const symbols = [
+                [/motor/i,'M4 7h16v12H4zM8 7V4h8v3M8 12v2m8-2v2'],
+                [/khoảng cách/,'M12 2l8 4v6q0 6-8 10-8-4-8-10V6zM8 12l3 3 5-6'],
+                [/QR/,'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM15 14v3h6v4h-6'],
+                [/khởi động/,'M12 2v10M7 5a9 9 0 1 0 10 0'],
+                [/Console/,'M4 5l7 7-7 7M13 19h7'],
+                [/chạm/,'M8 13V6a2 2 0 0 1 4 0v5q8-2 8 4l-2 6H9l-6-7q0-3 5-1']
+            ];
+            const symbol = symbols.find(([pattern]) => pattern.test(h.textContent));
+            h.insertAdjacentHTML('afterbegin',symbol ? icon.replace(path,symbol[1]) : icon);
+        });
+    }
+    function selectPanel() {
+        const target = $(location.hash.slice(1))?.closest('.feature-group') || $('movement');
+        if (joystickPointer !== null) releaseJoystick('Đã dừng lái.');
+        document.querySelectorAll('.feature-group').forEach(el => el.hidden = el !== target);
+        for (const link of panelNav.children) {
+            if (link.hash === '#'+target.id) link.setAttribute('aria-current','page');
+            else link.removeAttribute('aria-current');
+        }
+    }
+    panelNav.onclick = event => {
+        const link = event.target.closest('a');
+        if (!link?.hash || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        history.pushState(null,'',link.hash);
+        selectPanel();
+    };
+    window.addEventListener('hashchange',selectPanel);
+    selectPanel();
     load();
 )WEBUI" ROBOT_FACE_THEME_SCRIPT R"WEBUI(
     let touchSounds = [];

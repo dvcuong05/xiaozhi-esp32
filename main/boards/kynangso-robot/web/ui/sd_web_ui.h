@@ -48,7 +48,7 @@ inline constexpr char kStorageHtml[] = R"SDUI(<!doctype html>
   </section>
 
   <section class="panel">
-    <div class="panel-head browser-head"><div><h2>Duyệt file</h2><p>Mở thư mục để xem, tải lên, phát nhạc hoặc trình chiếu ảnh.</p></div><span class="tag">FILE MANAGER</span></div>
+    <div class="panel-head browser-head"><div><h2>Duyệt file</h2></div><span class="tag">FILE MANAGER</span></div>
     <div id="path" class="path">/</div>
     <div class="toolbar"><button data-action onclick="openDirectory('/')">Thư mục gốc</button><button data-action onclick="up()">↑ Thư mục cha</button><button data-action onclick="mkdir()">＋ Tạo thư mục</button></div>
     <div class="album-options" id="albumSettings" hidden><label>Thứ tự ảnh<select id="albumMode"><option value="sequential">Tuần tự, không lặp</option><option value="random">Ngẫu nhiên, không lặp</option></select></label><label>Thời gian mỗi ảnh<select id="albumInterval"><option value="5">5 giây</option><option value="10">10 giây</option><option value="15" selected>15 giây</option><option value="20">20 giây</option><option value="30">30 giây</option><option value="45">45 giây</option><option value="60">60 giây</option></select></label><span class="hint">Các tùy chọn áp dụng cho album đang mở.</span></div>
@@ -60,7 +60,7 @@ inline constexpr char kStorageHtml[] = R"SDUI(<!doctype html>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Tải file lên thẻ</h2><p>Chọn thư mục đích trước khi bắt đầu tải lên.</p></div><span class="tag">UPLOAD</span></div>
+    <div class="panel-head"><div><h2>Tải file lên thẻ</h2></div><span class="tag">UPLOAD</span></div>
     <p class="upload-help">File được tải vào thư mục đang mở. Nhạc chỉ được lập chỉ mục khi tải trực tiếp vào <code>/robot/music</code>. File tối đa 1 GiB; ảnh tối đa 5 MiB đầu vào sẽ được trình duyệt xoay đúng chiều, thu cạnh dài về 480 px và nén thành JPEG tối đa 512 KiB. Tên file và đường dẫn hỗ trợ tiếng Việt.</p>
     <span class="upload-path">Thư mục tải lên: <code id="uploadPathValue">/</code></span><br>
     <input id="input" data-action type="file" multiple aria-label="Chọn file để tải lên">
@@ -69,7 +69,7 @@ inline constexpr char kStorageHtml[] = R"SDUI(<!doctype html>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><div><h2>Thư viện nhạc</h2><p>Tìm, phát và chỉnh metadata nhạc lưu trên thẻ.</p></div><span class="tag">OFFLINE MUSIC</span></div>
+    <div class="panel-head"><div><h2>Thư viện nhạc</h2></div><span class="tag">OFFLINE MUSIC</span></div>
     <div id="musicState" class="music-status" role="status">Đang kiểm tra thư viện…</div>
     <p class="music-intro">Nhạc nằm trong <code>/robot/music</code>. Firmware ưu tiên ID3; nếu thiếu, tên file có thể theo mẫu <code>Ca sĩ - Tên bài - Album - Thể loại.mp3</code>. Bạn có thể sửa ca sĩ, album và thể loại rồi lưu metadata trên thẻ.</p>
     <div class="music-shortcuts"><button data-action onclick="openDirectory('/robot/music')">Mở thư mục nhạc</button><button data-action onclick="reindexMusic()">Cập nhật thư viện</button></div>

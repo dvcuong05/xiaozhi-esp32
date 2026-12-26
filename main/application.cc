@@ -1076,7 +1076,7 @@ void Application::InitializeProtocol() {
                         text_bridge_response_active_ = true;
                         text_bridge_response_started_us_ = esp_timer_get_time();
                         if (text_bridge_event_callback_)
-                            text_bridge_event_callback_(TextBridgeEvent::ResponseStarted);
+                            text_bridge_event_callback_(TextBridgeEvent::ResponseStarted, {});
                     }
                     aborted_ = false;
                     SetDeviceState(kDeviceStateSpeaking);
@@ -1105,8 +1105,11 @@ void Application::InitializeProtocol() {
                         glyphs.clear();
                     }
                     ESP_LOGI(TAG, "<< %s", text->valuestring);
-                    Schedule([display, message = std::string(text->valuestring),
+                    Schedule([this, display, message = std::string(text->valuestring),
                               glyphs = std::move(glyphs), bpp]() {
+                        if (text_bridge_response_active_ && text_bridge_event_callback_ &&
+                            text_bridge_prompt_consumed_.load() && !message.empty())
+                            text_bridge_event_callback_(TextBridgeEvent::Sentence, message);
                         display->AddTextGlyphs(glyphs, bpp);
                         display->SetChatMessage("assistant", message.c_str());
                     });
@@ -2547,15 +2550,16 @@ void Application::FinishTextBridge(TextBridgeEvent event) {
         text_bridge_prompt_consumed_.store(false);
         auto callback = std::move(text_bridge_event_callback_);
         if (callback)
-            callback(event);
+            callback(event, {});
         return;
     }
     if (text_bridge_event_callback_)
-        text_bridge_event_callback_(event);
+        text_bridge_event_callback_(event, {});
 }
 
-bool Application::StartTextBridgeConversation(std::function<void(bool)> on_ready,
-                                              std::function<void(TextBridgeEvent)> on_event) {
+bool Application::StartTextBridgeConversation(
+    std::function<void(bool)> on_ready,
+    std::function<void(TextBridgeEvent, const std::string&)> on_event) {
     if (event_group_ == nullptr || GetDeviceState() != kDeviceStateIdle) {
         return false;
     }

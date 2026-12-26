@@ -3,6 +3,7 @@
 #include "application.h"
 
 #include <esp_log.h>
+#include <esp_random.h>
 #include <esp_timer.h>
 
 #include <utility>
@@ -54,9 +55,11 @@ WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
         state->phase = Phase::Queued;
         state->started_us = esp_timer_get_time();
         state->error.clear();
-        id = ++state->id;
-        if (id == 0)
-            id = ++state->id;
+        state->reply.clear();
+        do {
+            id = esp_random();
+        } while (!id || id == state->id);
+        state->id = id;
     }
     const bool queued = Application::GetInstance().StartTextBridgeConversation(
         [state, id](bool ready) {
@@ -70,11 +73,31 @@ WebPromptQueueResult WebChatBridge::Queue(std::string prompt) {
                 state->error = "session_start_failed";
             }
         },
-        [state, id](Application::TextBridgeEvent event) {
+        [state, id](Application::TextBridgeEvent event, const std::string& sentence) {
             std::lock_guard<std::mutex> lock(state->mutex);
             if (id != state->id)
                 return;
             switch (event) {
+                case Application::TextBridgeEvent::Sentence: {
+                    // Bound the last turn and truncate only at UTF-8 boundaries.
+                    constexpr size_t limit = 4096;
+                    auto& reply = state->reply;
+                    if (state->phase != Phase::Responding || reply.size() >= limit ||
+                        sentence.empty())
+                        break;
+                    if (!reply.empty() && sentence.front() != ' ' && reply.back() != ' ')
+                        reply += ' ';
+                    size_t count = limit - reply.size();
+                    if (sentence.size() <= count) {
+                        reply += sentence;
+                    } else {
+                        while (count && (sentence[count] & 0xc0) == 0x80)
+                            --count;
+                        reply.append(sentence, 0, count);
+                        reply += "… [rút gọn]";
+                    }
+                    break;
+                }
                 case Application::TextBridgeEvent::ResponseStarted:
                     if (state->phase == Phase::Consumed || state->phase == Phase::TriggerSent)
                         state->phase = Phase::Responding;
@@ -128,7 +151,7 @@ WebPromptStatus WebChatBridge::Status(uint32_t request_id) {
     std::lock_guard<std::mutex> lock(state_->mutex);
     Expire(*state_);
     if (request_id != 0 && request_id != state_->id)
-        return {request_id, "superseded", "request_superseded", false};
+        return {request_id, "superseded", "request_superseded", false, {}};
 
     const char* phase = "idle";
     switch (state_->phase) {
@@ -157,7 +180,8 @@ WebPromptStatus WebChatBridge::Status(uint32_t request_id) {
             phase = "timeout";
             break;
     }
-    return {state_->id, phase, state_->error, !state_->pending.empty()};
+    return {request_id, phase, state_->error, !state_->pending.empty(),
+            request_id ? state_->reply : std::string{}};
 }
 
 std::expected<std::string, std::string> WebChatBridge::Consume() {

@@ -15,7 +15,7 @@ static constexpr char kBluetoothHtml[] = R"HTML(<!doctype html>
 <symbol id="i-unlink" viewBox="0 0 24 24"><path d="m3 3 18 18M9 15l-2 2a4 4 0 0 1-6-6l3-3m11 1 2-2a4 4 0 0 1 6 6l-3 3M9 3v3m12 12v3M3 9h3"/></symbol>
 </defs></svg>
 <main><a class="back" href="/"><svg class="icon"><use href="#i-back"/></svg>Quay về robot</a>
-<header class="hero"><div><div class="eyebrow">Âm thanh của bạn</div><h1>Loa Bluetooth</h1><p>Tìm loa yêu thích và kết nối với robot.</p></div><div class="hero-art" aria-hidden="true"><svg class="icon"><use href="#i-bt"/></svg></div></header>
+<header class="hero"><div><div class="eyebrow">Âm thanh của bạn</div><h1>Loa Bluetooth</h1></div><div class="hero-art" aria-hidden="true"><svg class="icon"><use href="#i-bt"/></svg></div></header>
 <div class="grid"><section class="card" aria-labelledby="connectionHeading"><div class="card-head"><h2 id="connectionHeading"><svg class="icon" aria-hidden="true"><use href="#i-bt"/></svg>Kết nối hiện tại</h2><span id="module" class="pill"><span class="dot"></span><span id="moduleLabel">Đang kiểm tra</span></span></div>
 <div class="speaker"><div class="label">LOA ĐANG SỬ DỤNG</div><strong id="current">Chưa kết nối loa</strong><div class="state" id="playback">Đang tải trạng thái…</div></div><div class="target" id="target">Chọn loa từ danh sách bên cạnh.</div>
 <div class="actions"><button id="scan" class="primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg>Quét loa</button><button id="disconnect" disabled><svg class="icon" aria-hidden="true"><use href="#i-unlink"/></svg>Ngắt kết nối</button></div>

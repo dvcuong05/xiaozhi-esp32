@@ -10,12 +10,44 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 LV_FONT_DECLARE(robot_time_font_14);
 
 namespace {
 constexpr uint32_t kStoryContinuationTimeoutMs = 90000;
+constexpr uint32_t kMarketBulletinMinimumTileMs = 7000;
+
+bool ContainsAny(const char* text, std::initializer_list<const char*> terms) {
+    if (text == nullptr)
+        return false;
+    for (const char* term : terms) {
+        if (term != nullptr && std::strstr(text, term) != nullptr)
+            return true;
+    }
+    return false;
 }
+
+bool MarketCategoryMentioned(const std::string& category, const char* text) {
+    if (category == "agriculture")
+        return ContainsAny(
+            text, {"nông sản", "Nông sản", "NÔNG SẢN", "nong san", "Nong san", "cà phê", "Cà phê",
+                   "ca phe", "hồ tiêu", "Hồ tiêu", "lúa gạo", "coffee", "pepper"});
+    if (category == "gold")
+        return ContainsAny(text, {"vàng", "Vàng", "VÀNG", "vang", "gold", "Gold", "GOLD", "SJC",
+                                  "sjc", "nhẫn", "Nhẫn", "miếng", "Miếng"});
+    if (category == "fuel")
+        return ContainsAny(text, {"xăng dầu", "Xăng dầu", "XĂNG DẦU", "xang dau", "xăng", "Xăng",
+                                  "xang", "dầu diesel", "diesel", "Diesel", "RON 95", "RON95", "E5",
+                                  "fuel", "Fuel", "petrol", "Petrol"});
+    if (category == "fx")
+        return ContainsAny(
+            text, {"tỷ giá", "Tỷ giá", "TỶ GIÁ", "ty gia", "ngoại tệ", "Ngoại tệ", "ngoai te",
+                   "USD", "EUR", "JPY", "GBP", "usd", "eur", "jpy", "gbp", "forex", "Forex",
+                   "exchange"});
+    return false;
+}
+}  // namespace
 
 void KyNangSoRobotDisplay::ShowOtaProgress(const char* status, int progress) {
     DisplayLockGuard lock(this);
@@ -415,7 +447,8 @@ void KyNangSoRobotDisplay::SetupUI() {
     story_view_ = std::make_unique<kynangso::RobotStoryView>(width_, height_, text_font);
     market_bulletin_view_ =
         std::make_unique<kynangso::RobotMarketBulletinView>(width_, height_, text_font);
-    market_bulletin_timer_ = lv_timer_create(OnMarketBulletinTimer, 7000, this);
+    market_bulletin_timer_ =
+        lv_timer_create(OnMarketBulletinTimer, kMarketBulletinMinimumTileMs, this);
     if (market_bulletin_timer_ != nullptr)
         lv_timer_pause(market_bulletin_timer_);
     lottery_draw_view_ = std::make_unique<kynangso::RobotLotteryDrawView>(
@@ -461,9 +494,10 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetBaseUiMode() const {
 
 KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
     const UiMode base_mode = GetBaseUiMode();
-    const bool market_can_use_base_screen = base_mode == UiMode::NormalFace ||
-                                            base_mode == UiMode::RandomList ||
-                                            (base_mode == UiMode::Time && !time_alert_);
+    const bool market_can_use_base_screen =
+        base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList ||
+        (base_mode == UiMode::Time && !time_alert_) ||
+        (base_mode == UiMode::AudioVisualizer && market_bulletin_speaking_);
     if (market_can_use_base_screen && lottery_draw_active_)
         return UiMode::LotteryDraw;
     if (market_can_use_base_screen && market_bulletin_active_)
@@ -1012,7 +1046,8 @@ void KyNangSoRobotDisplay::ShowMarketBulletin(kynangso::MarketBulletin bulletin)
     football_bulletin_active_ = false;
     football_bulletin_ = {};
     market_bulletin_index_ = 0;
-    market_bulletin_remaining_ms_ = 7000;
+    market_bulletin_pending_index_ = -1;
+    market_bulletin_remaining_ms_ = kMarketBulletinMinimumTileMs;
     market_bulletin_started_at_ = 0;
     market_bulletin_timer_paused_ = true;
     market_bulletin_active_ = true;
@@ -1072,24 +1107,65 @@ void KyNangSoRobotDisplay::OnMarketBulletinTimer(lv_timer_t* timer) {
     }
 
     if (display->market_bulletin_index_ + 1 < display->market_bulletin_.tile_count) {
-        ++display->market_bulletin_index_;
-        display->market_bulletin_remaining_ms_ = 7000;
-        display->market_bulletin_view_->SetTile(
-            display->market_bulletin_.tiles[display->market_bulletin_index_],
-            display->market_bulletin_index_, display->market_bulletin_.tile_count);
-        lv_timer_set_period(timer, 7000);
-        lv_timer_reset(timer);
-        display->market_bulletin_started_at_ = lv_tick_get();
-        display->market_bulletin_timer_paused_ = false;
+        if (display->market_bulletin_speaking_ &&
+            display->market_bulletin_pending_index_ <=
+                static_cast<int>(display->market_bulletin_index_)) {
+            display->market_bulletin_remaining_ms_ = 0;
+            display->market_bulletin_timer_paused_ = true;
+            lv_timer_pause(timer);
+            return;
+        }
+        display->AdvanceMarketBulletinTile();
+        return;
+    }
+
+    if (display->market_bulletin_speaking_) {
+        display->market_bulletin_remaining_ms_ = 0;
+        display->market_bulletin_timer_paused_ = true;
+        lv_timer_pause(timer);
         return;
     }
 
     display->market_bulletin_active_ = false;
+    display->market_bulletin_pending_index_ = -1;
     display->market_bulletin_remaining_ms_ = 0;
     display->market_bulletin_timer_paused_ = true;
     lv_timer_pause(timer);
     display->market_bulletin_ = {};
     display->ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::AdvanceMarketBulletinTile() {
+    if (!market_bulletin_active_ || market_bulletin_view_ == nullptr ||
+        market_bulletin_index_ + 1 >= market_bulletin_.tile_count)
+        return;
+
+    ++market_bulletin_index_;
+    if (market_bulletin_pending_index_ <= static_cast<int>(market_bulletin_index_))
+        market_bulletin_pending_index_ = -1;
+    market_bulletin_remaining_ms_ = kMarketBulletinMinimumTileMs;
+    market_bulletin_timer_paused_ = true;
+    market_bulletin_view_->SetTile(market_bulletin_.tiles[market_bulletin_index_],
+                                   market_bulletin_index_, market_bulletin_.tile_count);
+    ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::QueueMarketBulletinTileForSpeech(const char* text) {
+    if (!market_bulletin_active_ || text == nullptr ||
+        market_bulletin_index_ + 1 >= market_bulletin_.tile_count)
+        return;
+
+    const size_t next_index = market_bulletin_index_ + 1;
+    if (!MarketCategoryMentioned(market_bulletin_.tiles[next_index].category, text))
+        return;
+
+    market_bulletin_pending_index_ = static_cast<int>(next_index);
+    const bool minimum_elapsed =
+        market_bulletin_timer_paused_
+            ? market_bulletin_remaining_ms_ == 0
+            : lv_tick_elaps(market_bulletin_started_at_) >= market_bulletin_remaining_ms_;
+    if (minimum_elapsed)
+        AdvanceMarketBulletinTile();
 }
 
 void KyNangSoRobotDisplay::HideLunarCalendar() {
@@ -1630,8 +1706,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
         if (!lock) {
             return;
         }
-        if (std::strcmp(status, Lang::Strings::LISTENING) == 0 ||
-            std::strcmp(status, Lang::Strings::SPEAKING) == 0) {
+        market_bulletin_speaking_ = std::strcmp(status, Lang::Strings::SPEAKING) == 0;
+        if (std::strcmp(status, Lang::Strings::LISTENING) == 0 || market_bulletin_speaking_) {
             conversation_active_ = true;
         } else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 ||
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
@@ -1671,6 +1747,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
                 spectrum_->Reset();
             }
             RenderMusicInfo();
+            ApplyUiMode();
+        } else if (market_bulletin_active_) {
             ApplyUiMode();
         }
         music = music_session_.IsActive();
@@ -1790,6 +1868,7 @@ void KyNangSoRobotDisplay::SetChatMessage(const char* role, const char* content)
         if (!lock) {
             return;
         }
+        QueueMarketBulletinTileForSpeech(content);
         const auto update = music_session_.OnAssistantText(content);
         consumed = update != kynangso::RobotMusicSession::Update::None;
         music = music_session_.IsActive();

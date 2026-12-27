@@ -42,9 +42,10 @@ MCP trả về `tiles[]` với `category`, `title`, `source`, `effective_at`, `o
 
 MCP gửi một lệnh WSS `display.market_bulletin` chứa từ 1 đến 4 tile. Payload được giới hạn dưới 3.500 byte để nằm trong giới hạn 4.096 byte của Device Bridge; nếu cần, backend rút gọn cân bằng số dòng chỉ dành cho TFT. Robot xác thực nhóm, số tile, số dòng và độ dài chuỗi trước khi xếp payload vào hàng đợi ứng dụng. Firmware dùng category để chọn tiêu đề, icon vector và màu cố định; không nhận HTML, ảnh hoặc nội dung tùy ý để vẽ.
 
-- Mỗi tile hiển thị **7 giây khi thực sự ở foreground**. Bản tin tạm phủ mặt robot và màn hình chính thông thường. Nếu báo thức, phát media/TV hoặc một màn hệ thống ưu tiên cao đang chiếm TFT, bộ đếm tile tạm dừng rồi tiếp tục khi TFT rảnh.
-- Danh sách dài tự cuộn dọc trong tile; cuộn lặp lại đến khi hết 7 giây hiển thị.
-- Chỉ sau khi tile cuối chạy đủ thời gian, phiên mới kết thúc và TFT quay lại nội dung trước đó.
+- Mỗi tile hiển thị **ít nhất 7 giây khi thực sự ở foreground**. Nếu robot còn đọc câu trả lời, tile hiện tại được giữ trên TFT; audio visualizer không che bảng giá. Khi lời đọc chuyển sang nhóm tiếp theo, firmware nhận diện cụm nhóm trong câu đang đọc và chuyển lần lượt, vẫn bảo đảm đủ 7 giây cho mỗi tile. Nếu không nhận ra nhóm kế tiếp, tile đang đọc được giữ đến khi TTS kết thúc rồi mới tiếp tục trình chiếu.
+- Nếu báo thức, phát media/TV hoặc một màn hệ thống ưu tiên cao đang chiếm TFT, bộ đếm tile tạm dừng rồi tiếp tục khi TFT rảnh.
+- Danh sách dài tự cuộn dọc trong tile; thời gian cuộn cũng được tính trong thời gian tile hiển thị.
+- Phiên chỉ kết thúc sau khi tile cuối đã đủ thời gian tối thiểu và robot ngừng đọc; sau đó TFT quay lại nội dung trước đó.
 - TFT dùng nền tối kiểu iOS với tông màu riêng cho nông sản, vàng, xăng dầu và ngoại tệ; mỗi dòng giá cao
   28 px và khóa một dòng để tránh chữ rớt/dính. Ba nhóm nội địa đưa `VND` lên header, giữ phần đơn vị đo
   như `/kg` hoặc `/chỉ` cạnh giá; ngoại tệ giữ nguyên `VND/MÃ`. Font giá 10 px, tối đa 4 tile và 8 dòng

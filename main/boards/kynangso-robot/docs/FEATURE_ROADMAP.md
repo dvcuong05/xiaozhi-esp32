@@ -304,8 +304,9 @@ cứng/nguồn dữ liệu đều đã được kiểm thử.
 - **Tin tức và dữ liệu thị trường Việt Nam**: MCP `news_headlines` truy vấn bản tin; MCP
   `market_data` đọc báo giá đã crawl trong SQLite cho nông sản, vàng, xăng dầu và ngoại tệ.
   TFT nhận payload có cấu trúc: một tile theo nhóm hoặc đủ bốn tile theo thứ tự nông sản →
-  vàng → xăng dầu → ngoại tệ. Mỗi tile hiện 7 giây, tự cuộn danh sách dài và chỉ kết thúc
-  sau tile cuối. Dữ liệu thiếu/cũ được ghi rõ; robot không gọi website nguồn. Cổ phiếu vẫn
+  vàng → xăng dầu → ngoại tệ. Mỗi tile hiện tối thiểu 7 giây, được giữ khi TTS đang đọc nhóm đó;
+  firmware chuyển bảng theo cụm nhóm trong lời đọc và chỉ kết thúc sau khi robot đọc xong tile cuối.
+  Danh sách dài tự cuộn. Dữ liệu thiếu/cũ được ghi rõ; robot không gọi website nguồn. Cổ phiếu vẫn
   là feature riêng. Xem [workflow bản tin thị trường trên TFT](features/market-data/README.md)
   và [workflow tin tức](features/news/README.md).
   Người dùng xác nhận trải nghiệm bảng giá đạt mức sử dụng hiện tại.

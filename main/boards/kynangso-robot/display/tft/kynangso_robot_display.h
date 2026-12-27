@@ -203,10 +203,12 @@ private:
     bool sd_image_active_ = false;
     bool market_bulletin_active_ = false;
     bool football_bulletin_active_ = false;
+    bool market_bulletin_speaking_ = false;
     bool market_bulletin_timer_paused_ = true;
     kynangso::MarketBulletin market_bulletin_{};
     kynangso::FootballBulletin football_bulletin_{};
     size_t market_bulletin_index_ = 0;
+    int market_bulletin_pending_index_ = -1;
     uint32_t market_bulletin_remaining_ms_ = 0;
     uint32_t market_bulletin_started_at_ = 0;
     lv_timer_t* market_bulletin_timer_ = nullptr;
@@ -316,6 +318,8 @@ private:
     void RenderBootConsole();
     void RenderMusicInfo();
     void LotteryDrawFinished();
+    void AdvanceMarketBulletinTile();
+    void QueueMarketBulletinTileForSpeech(const char* text);
     void AdvanceInfoShuttle();
     void RenderInfoShuttleCard();
     void NameWheelFinished();

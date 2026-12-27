@@ -129,7 +129,7 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
 #chatSheet{position:fixed;inset:auto 16px max(16px,env(safe-area-inset-bottom)) auto;margin:0;background:#141b29;color:white;border:1px solid #ffffff24;border-radius:26px;padding:0;width:min(415px,100% - 32px);max-width:none;max-height:none;overflow:hidden;box-shadow:0 24px 90px #0009}
 #chatSheet::backdrop{background:#02081266;backdrop-filter:blur(5px)}
 .chat-body{height:min(600px,85dvh);display:flex;flex-direction:column}.chat-head,.composer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:#ffffff06}
-.chat-head{font-size:18px;border-bottom:1px solid var(--line)}#chatClose,#sendPromptButton{border-radius:50%;width:42px;height:42px;flex:none;font-size:25px;line-height:1;padding:0;color:white}#chatClose{background:#ffffff14}
+.chat-head{font-size:18px;border-bottom:1px solid var(--line);flex-wrap:wrap}.chat-head>strong{flex:1;min-width:0}.chat-touch-controls{display:flex;gap:6px;border:0;padding:0;margin:0}.chat-touch-button{min-height:34px;padding:0 10px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:#ffffff0d!important;color:#dbeaff!important;font-size:12px!important;white-space:nowrap}.chat-touch-button:disabled{opacity:.5}.chat-touch-status{padding:3px 16px 0;font-size:12px;color:#8ee3c8}.chat-touch-status.good{color:#8ee3c8}.chat-touch-status.bad{color:#ff7e91}.chat-touch-status:empty{display:none}#chatClose,#sendPromptButton{border-radius:50%;width:42px;height:42px;flex:none;font-size:25px;line-height:1;padding:0;color:white}#chatClose{background:#ffffff14}
 #thread{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px;display:flex;flex-direction:column;gap:12px}
 #chatEmpty{margin:auto;color:var(--muted)}.incoming,.outgoing{max-width:86%;width:fit-content;overflow-wrap:anywhere;white-space:pre-wrap;padding:10px 14px;background:#30394d;border-radius:19px 19px 19px 5px;font-size:16px}.outgoing{align-self:flex-end;background:#1171ec;border-radius:19px 19px 5px 19px}
 #promptStatus{margin:0 16px 6px;font-size:13px}#prompt{min-width:0;min-height:0;flex:1;resize:none;padding:10px}
@@ -356,7 +356,8 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
 <button id="chatOpen" aria-label="Chat với robot" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-12 7.6L4 21l1.4-5A9 8 0 1 1 21 11Z"/><path d="M8 11h.1m3.9 0h.1m3.9 0h.1"/></svg></button>
 <dialog id="chatSheet" aria-labelledby="chatTitle">
   <div class="chat-body">
-    <div class="chat-head"><strong id="chatTitle">Chat với robot</strong><button id="chatClose" aria-label="Đóng">×</button></div>
+    <div class="chat-head"><strong id="chatTitle">Chat với robot</strong><fieldset id="chatTouchControls" class="chat-touch-controls" aria-label="Giả lập cảm biến chạm"><button class="chat-touch-button" type="button" title="Gửi thao tác chạm" aria-label="Chạm robot" onclick="simulateTouch('tap','chatTouchStatus','chatTouchControls')">Chạm</button><button class="chat-touch-button" type="button" title="Gửi thao tác chạm đôi để dừng hoặc thoát hội thoại" aria-label="Chạm đôi để đưa robot về nghỉ" onclick="simulateTouch('double_tap','chatTouchStatus','chatTouchControls')">Chạm đôi</button></fieldset><button id="chatClose" aria-label="Đóng">×</button></div>
+    <div id="chatTouchStatus" class="chat-touch-status" role="status" aria-live="polite"></div>
     <div id="thread" role="log" aria-label="Hội thoại"><div id="chatEmpty">Bạn muốn hỏi robot điều gì?</div></div>
     <div id="promptStatus" class="statusline" role="status"></div>
     <div class="composer"><textarea id="prompt" rows="2" maxlength="1000" aria-label="Tin nhắn" placeholder="Tin nhắn"></textarea><button class="primary" id="sendPromptButton" aria-label="Gửi" onclick="sendPrompt()">↑</button></div>
@@ -435,14 +436,24 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
     async function poll(){if(joystickPointer!==null){setTimeout(poll,2500);return}try{const d=await json('/api/status');$('dot').classList.toggle('ok',!!d.wifi_connected);$('connection').textContent=d.wifi_connected?'Đã kết nối':'Mất kết nối';showLocalAddress(d.local_hostname);$('ipStat').textContent=d.ip||'-';$('state').textContent=d.state||'-';$('heap').textContent=d.free_heap?Math.round(d.free_heap/1024)+' KB':'-'}catch(_){$('connection').textContent='Không truy cập được'}setTimeout(poll,2500)}
     function updateMotionLimit(){const delayMs=Number($('delay').value),stepsInput=$('steps'),note=$('motionLimitNote');if(!Number.isInteger(delayMs)||delayMs<1||delayMs>100){note.textContent='Thời gian mỗi đơn vị phải từ 1 đến 100 ms.';return null}const maxSteps=Math.floor(10000/delayMs),requested=Number(stepsInput.value);if(!Number.isInteger(requested)||requested<1){note.textContent='Độ dài lệnh phải là số nguyên dương.';return null}const limited=requested>maxSteps,steps=limited?maxSteps:requested;if(limited)stepsInput.value=String(steps);stepsInput.max=String(maxSteps);note.textContent=limited?'Đã giới hạn từ '+requested+' xuống '+steps+' đơn vị để không vượt quá 10 giây. Lưu cấu hình motor để ghi lại.':'Thời lượng ước tính: '+(steps*delayMs)+' ms · tối đa '+maxSteps+' đơn vị ở mức này (10 giây).';return {steps,delay_ms:delayMs,limited}}
     $('steps').addEventListener('input',updateMotionLimit);$('delay').addEventListener('input',updateMotionLimit);
-    async function simulateTouch(gesture) {
-        const controls = $('touchControls');
+    async function simulateTouch(gesture, statusId='touchStatus', controlsId='touchControls') {
+        const controls = $(controlsId), status = $(statusId);
+        if (controls.disabled) return;
         controls.disabled = true;
         try {
             await json('/api/touch', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({gesture})});
-            say('touchStatus', 'Robot đã nhận thao tác giả lập.', true);
+            const message = statusId === 'chatTouchStatus'
+                ? (gesture === 'double_tap' ? 'Đã gửi chạm đôi đến robot.' : 'Đã gửi chạm đến robot.')
+                : 'Robot đã nhận thao tác giả lập.';
+            if (statusId === 'chatTouchStatus') {
+                status.textContent = message;
+                status.className = 'chat-touch-status good';
+            } else say(statusId, message, true);
         } catch (error) {
-            say('touchStatus', error.message);
+            if (statusId === 'chatTouchStatus') {
+                status.textContent = error.message;
+                status.className = 'chat-touch-status bad';
+            } else say(statusId, error.message);
         } finally {
             controls.disabled = false;
         }

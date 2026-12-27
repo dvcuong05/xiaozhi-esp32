@@ -57,6 +57,8 @@ public:
     void SetHideSubtitle(bool hide) override;
     void ShowNotification(const char* notification, int duration_ms = 3000) override;
     bool SetEmotion(const char* emotion) override;
+    bool SetConversationEmotion(const char* emotion) override;
+    void SetConversationState(bool active) override;
     void ConfigureFace(const kynangso::FaceConfig& config);
     void SetFaceTheme(const kynangso::FaceTheme& theme);
     void ConfigureInfoShuttle(const kynangso::InfoShuttleConfig& config);
@@ -155,6 +157,8 @@ private:
     std::unique_ptr<RobotEyesView> robot_eyes_;
     kynangso::FaceTheme face_theme_;
     std::string current_face_expression_ = "neutral";
+    std::string desired_face_gif_expression_ = "neutral";
+    std::string last_face_gif_expression_;
     std::function<void(const char*)> face_gif_request_callback_;
     std::unique_ptr<kynangso::RobotSpectrum> spectrum_;
     kynangso::RobotMusicSession music_session_;
@@ -284,6 +288,7 @@ private:
     bool info_shuttle_active_ = false;
     bool info_shuttle_timer_paused_ = false;
     bool conversation_active_ = false;
+    bool conversation_emotion_active_ = false;
     std::function<void(bool)> speaking_callback_;
     std::function<void(const char*)> emotion_callback_;
     std::function<void(const AudioPlaybackFrame&, int, int)> music_frame_callback_;
@@ -318,6 +323,8 @@ private:
     void LotteryDrawFinished();
     void AdvanceInfoShuttle();
     void RenderInfoShuttleCard();
+    void SetDesiredFaceGifExpression(const char* expression);
+    void FlushFaceGifRequest();
     void NameWheelFinished();
 };
 

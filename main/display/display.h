@@ -68,6 +68,15 @@ public:
     // an unsupported operation. For asynchronous displays, true does not promise that the
     // physical refresh has already completed. Callers are free to ignore the result.
     virtual bool SetEmotion(const char* emotion);
+    // Semantic emotions from the assistant may persist across listening and
+    // speaking status changes until the conversation ends or is interrupted.
+    virtual bool SetConversationEmotion(const char* emotion) { return SetEmotion(emotion); }
+    // Keeps status-driven displays in their neutral/listening baseline while
+    // allowing board displays to preserve a conversational expression.
+    virtual void SetConversationState(bool active) {
+        (void)active;
+        SetEmotion("neutral");
+    }
     virtual void SetChatMessage(const char* role, const char* content);
     // Remove a matching message without clearing newer content, when supported.
     virtual void RemoveChatMessage(const char* role, const char* content) {}

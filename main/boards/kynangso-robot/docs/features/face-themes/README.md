@@ -37,17 +37,6 @@ Có thể hỏi robot:
 
 Theme và biểu cảm mặc định là hai thiết lập riêng. Cả 21 biểu cảm (gồm happy, sad, crying, delicious, embarrassed và cool) cùng miệng theo biên độ âm thanh hoạt động với mọi theme.
 
-### Biểu cảm theo mạch hội thoại
-
-Khi backend gửi cảm xúc ngữ nghĩa trong một lượt trả lời, TFT đổi vùng khuôn mặt sang cảm xúc đó. Biểu cảm được giữ qua các lần chuyển `speaking` ↔ `listening`, nên robot không lập tức đổi sang mặt nghe hoặc mặt nói sau mỗi câu. Miệng vẫn theo trạng thái phát âm thanh; vùng chữ, phụ đề và các thành phần thông tin khác không bị thay thế.
-
-- Nếu lượt hội thoại chưa có cảm xúc ngữ nghĩa, khuôn mặt tiếp tục dùng biểu cảm trạng thái `listening` hoặc `speaking` như trước.
-- Cảm xúc mới từ backend thay cảm xúc ngữ nghĩa hiện tại. Khi về `idle`, kết nối lại hoặc chuyển sang radio, mặt trở về biểu cảm nghỉ đã cấu hình; trạng thái lỗi dùng biểu cảm buồn.
-- Khi TFT đang ưu tiên một nội dung toàn màn hình như bài học, truyện, TV, lịch hoặc thông tin khác, cảm xúc chỉ cập nhật trạng thái khuôn mặt nền. Nội dung ưu tiên không bị giành chỗ; yêu cầu GIF tùy chỉnh được giữ lại tới khi vùng mặt hiện ra.
-- Biểu cảm chỉ được áp dụng khi bật **Theo cảm xúc hội thoại**. Tắt tùy chọn này giữ nguyên hành vi biểu cảm trạng thái và biểu cảm nghỉ.
-
-Việc đổi cảm xúc chỉ cập nhật renderer khuôn mặt. Firmware không chuyển toàn màn hình hoặc khởi tạo lại layout trong mỗi gói cảm xúc, tránh nháy nội dung khi hội thoại đổi lượt.
-
 ## Gói theme tùy chỉnh
 
 Theme tích hợp không cần microSD. Theme JSON tùy chỉnh ưu tiên lưu ở `/robot/themes/<id>.json` nếu thẻ đang gắn; khi không có thẻ, robot lưu tối đa 4 theme trong NVS. Thẻ microSD chứa tối đa 16 theme tùy chỉnh, tối đa 2 KiB mỗi manifest. GIF chỉ lưu trên microSD; lựa chọn theme đang chạy vẫn được lưu trong NVS.

@@ -602,7 +602,6 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
     HideLegacyEmoji();
     if (ota_overlay_ && !lv_obj_has_flag(ota_overlay_, LV_OBJ_FLAG_HIDDEN))
         lv_obj_move_foreground(ota_overlay_);
-    FlushFaceGifRequest();
 }
 
 void KyNangSoRobotDisplay::SetLiveTvActive(bool active, const std::string& title) {
@@ -1233,26 +1232,8 @@ void KyNangSoRobotDisplay::SetFaceGifRequestCallback(std::function<void(const ch
     if (!lock)
         return;
     face_gif_request_callback_ = std::move(callback);
-    last_face_gif_expression_.clear();
-    FlushFaceGifRequest();
-}
-
-void KyNangSoRobotDisplay::SetDesiredFaceGifExpression(const char* expression) {
-    if (expression != nullptr && expression[0] != '\0')
-        desired_face_gif_expression_ = expression;
-}
-
-void KyNangSoRobotDisplay::FlushFaceGifRequest() {
-    if (!face_gif_request_callback_ || exploring_.load() || desired_face_gif_expression_.empty())
-        return;
-    const UiMode mode = GetUiMode();
-    const bool face_visible =
-        mode == UiMode::NormalFace || (mode == UiMode::InfoShuttle && daily_briefing_stage_ == 0 &&
-                                       info_shuttle_card_ == InfoShuttleCard::Face);
-    if (!face_visible || desired_face_gif_expression_ == last_face_gif_expression_)
-        return;
-    last_face_gif_expression_ = desired_face_gif_expression_;
-    face_gif_request_callback_(desired_face_gif_expression_.c_str());
+    if (face_gif_request_callback_ && !exploring_.load())
+        face_gif_request_callback_(current_face_expression_.c_str());
 }
 
 void KyNangSoRobotDisplay::SetFaceTheme(const kynangso::FaceTheme& theme) {
@@ -1281,7 +1262,8 @@ void KyNangSoRobotDisplay::ConfigureFace(const kynangso::FaceConfig& config) {
         robot_eyes_->SetEmotion(kynangso::kFaceEmotions[config.idle_emotion]);
         robot_eyes_->SetVisible(config.eyes);
     }
-    SetDesiredFaceGifExpression(current_face_expression_.c_str());
+    if (face_gif_request_callback_ && !exploring_.load())
+        face_gif_request_callback_(current_face_expression_.c_str());
     ApplyUiMode();
 }
 
@@ -1534,7 +1516,8 @@ void KyNangSoRobotDisplay::PreviewFaceEmotion(const char* emotion, int duration_
     if (preview_index >= 0) {
         current_face_expression_ =
             kynangso::FaceGifExpressionName(static_cast<size_t>(preview_index));
-        SetDesiredFaceGifExpression(current_face_expression_.c_str());
+        if (face_gif_request_callback_)
+            face_gif_request_callback_(current_face_expression_.c_str());
     }
     face_preview_timer_ = lv_timer_create(
         [](lv_timer_t* timer) {
@@ -1543,7 +1526,8 @@ void KyNangSoRobotDisplay::PreviewFaceEmotion(const char* emotion, int duration_
                 kynangso::kFaceEmotions[display->face_config_.idle_emotion]);
             display->current_face_expression_ =
                 kynangso::kFaceEmotions[display->face_config_.idle_emotion];
-            display->SetDesiredFaceGifExpression(display->current_face_expression_.c_str());
+            if (display->face_gif_request_callback_)
+                display->face_gif_request_callback_(display->current_face_expression_.c_str());
             display->face_preview_timer_ = nullptr;
             display->ApplyUiMode();
             lv_timer_delete(timer);
@@ -1606,7 +1590,8 @@ void KyNangSoRobotDisplay::FinishExplorationLocked() {
     if (Application::GetInstance().GetDeviceState() == kDeviceStateIdle) {
         current_face_expression_ = kynangso::kFaceEmotions[face_config_.idle_emotion];
         robot_eyes_->SetEmotion(current_face_expression_.c_str());
-        SetDesiredFaceGifExpression(current_face_expression_.c_str());
+        if (face_gif_request_callback_)
+            face_gif_request_callback_(current_face_expression_.c_str());
     }
 }
 
@@ -1650,28 +1635,13 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
             conversation_active_ = true;
         } else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 ||
                    std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
-                   std::strcmp(status, Lang::Strings::ERROR) == 0 ||
-                   std::strcmp(status, "Radio") == 0) {
+                   std::strcmp(status, Lang::Strings::ERROR) == 0) {
             conversation_active_ = false;
-            conversation_emotion_active_ = false;
             if (story_active_ && std::strcmp(status, Lang::Strings::ERROR) == 0) {
                 HideStory();
                 story_finished_callback = story_finished_callback_;
             }
         }
-        const bool preserve_emotion = conversation_emotion_active_ && face_config_.follow_emotion;
-        if (std::strcmp(status, Lang::Strings::LISTENING) == 0)
-            SetDesiredFaceGifExpression(preserve_emotion ? current_face_expression_.c_str()
-                                                         : "listening");
-        else if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
-            SetDesiredFaceGifExpression(preserve_emotion ? current_face_expression_.c_str()
-                                                         : "speaking");
-        else if (std::strcmp(status, Lang::Strings::ERROR) == 0)
-            SetDesiredFaceGifExpression("sad");
-        else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 ||
-                 std::strcmp(status, Lang::Strings::CONNECTING) == 0 ||
-                 std::strcmp(status, "Radio") == 0)
-            SetDesiredFaceGifExpression(kynangso::kFaceEmotions[face_config_.idle_emotion]);
         if (story_active_ && story_view_ != nullptr) {
             if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
                 story_view_->SetStatus("ĐANG KỂ");
@@ -1732,22 +1702,19 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
 
     DisplayLockGuard lock(this);
     if (lock && robot_eyes_ != nullptr) {
-        const bool preserve_emotion =
-            conversation_emotion_active_ && face_config_.follow_emotion &&
-            (mode == RobotEyesMode::Listening || mode == RobotEyesMode::Speaking);
-        robot_eyes_->SetStatus(mode, preserve_emotion);
-        if (!preserve_emotion && (mode == RobotEyesMode::Neutral || !face_config_.follow_emotion)) {
+        robot_eyes_->SetStatus(mode);
+        if (mode == RobotEyesMode::Neutral || !face_config_.follow_emotion) {
             current_face_expression_ = kynangso::kFaceEmotions[face_config_.idle_emotion];
             robot_eyes_->SetEmotion(kynangso::kFaceEmotions[face_config_.idle_emotion]);
-        } else if (!preserve_emotion && mode == RobotEyesMode::Sad) {
+        } else if (mode == RobotEyesMode::Sad) {
             current_face_expression_ = "sad";
         }
-        const char* expression = preserve_emotion ? current_face_expression_.c_str()
-                                 : mode == RobotEyesMode::Speaking  ? "speaking"
+        const char* expression = mode == RobotEyesMode::Speaking    ? "speaking"
                                  : mode == RobotEyesMode::Listening ? "listening"
-                                 : mode == RobotEyesMode::Sad       ? "sad"
+                                 : mode == RobotEyesMode::Sad ? "sad"
                                                               : current_face_expression_.c_str();
-        SetDesiredFaceGifExpression(expression);
+        if (face_gif_request_callback_ && !exploring_.load())
+            face_gif_request_callback_(expression);
         ApplyUiMode();
     }
 }
@@ -1949,27 +1916,12 @@ bool KyNangSoRobotDisplay::SetEmotion(const char* emotion) {
             expression_index >= 0
                 ? kynangso::FaceGifExpressionName(static_cast<size_t>(expression_index))
                 : "neutral";
-        SetDesiredFaceGifExpression(current_face_expression_.c_str());
+        if (face_gif_request_callback_)
+            face_gif_request_callback_(current_face_expression_.c_str());
     }
 
     ApplyUiMode();
     return emotion_set;
-}
-
-bool KyNangSoRobotDisplay::SetConversationEmotion(const char* emotion) {
-    const bool accepted = SetEmotion(emotion);
-    if (!accepted)
-        return false;
-    DisplayLockGuard lock(this);
-    if (lock)
-        conversation_emotion_active_ = true;
-    return true;
-}
-
-void KyNangSoRobotDisplay::SetConversationState(bool active) {
-    DisplayLockGuard lock(this);
-    if (lock && !active)
-        conversation_emotion_active_ = false;
 }
 
 void KyNangSoRobotDisplay::StartBootSequence() {

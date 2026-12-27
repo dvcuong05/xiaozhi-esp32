@@ -577,7 +577,7 @@ void RobotEyesView::SetSize(lv_coord_t width, lv_coord_t height) {
     Render();
 }
 
-void RobotEyesView::SetStatus(RobotEyesMode mode, bool preserve_expression) {
+void RobotEyesView::SetStatus(RobotEyesMode mode) {
     if (mode != RobotEyesMode::Speaking || status_mode_ != RobotEyesMode::Speaking)
         SetSpeechLevel(0);
     status_mode_ = mode;
@@ -585,10 +585,7 @@ void RobotEyesView::SetStatus(RobotEyesMode mode, bool preserve_expression) {
     if (gif_loaded_)
         UpdateGif();
 #endif
-    if (!preserve_expression)
-        SetMode(exploration_active_ ? RobotEyesMode::Exploring : mode);
-    else
-        Render();
+    SetMode(exploration_active_ ? RobotEyesMode::Exploring : mode);
 }
 
 void RobotEyesView::SetSpeechLevel(uint8_t level) {

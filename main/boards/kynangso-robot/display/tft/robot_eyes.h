@@ -18,7 +18,7 @@ public:
     RobotEyesView& operator=(const RobotEyesView&) = delete;
 
     bool SetEmotion(const char* emotion);
-    void SetStatus(RobotEyesMode mode, bool preserve_expression = false);
+    void SetStatus(RobotEyesMode mode);
     void SetVisible(bool visible);
     void SetAnimation(bool enabled);
     void SetSpeechLevel(uint8_t level);

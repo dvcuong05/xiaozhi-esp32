@@ -54,10 +54,16 @@ if(CONFIG_KYNANGSO_ROBOT_VL53L0X_SUPPORT)
         "${CMAKE_CURRENT_LIST_DIR}/features/sensors/vl53l0x_safety.cc"
     )
 endif()
-set(KYNANGSO_BOARD_EMBED_FILES
-    "boards/kynangso-robot/web/ui/vendor/omggif.js"
-    "boards/kynangso-robot/web/ui/vendor/gifenc.js"
-    "boards/kynangso-robot/web/ui/face_theme_gif_worker.js"
-)
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    set(pack_web "${CMAKE_CURRENT_LIST_DIR}/scripts/pack_web.py")
+    set(web_header "${CMAKE_CURRENT_BINARY_DIR}/kynangso_web_gzip.h")
+    file(GLOB_RECURSE web_inputs CONFIGURE_DEPENDS
+         "${CMAKE_CURRENT_LIST_DIR}/web/ui/*.h" "${CMAKE_CURRENT_LIST_DIR}/web/ui/*.js")
+    add_custom_command(OUTPUT "${web_header}"
+        COMMAND "${PYTHON}" "${pack_web}" "${CMAKE_CXX_COMPILER}" "${web_header}"
+        DEPENDS "${pack_web}" ${web_inputs}
+        VERBATIM)
+    add_custom_target(kynangso_web_assets DEPENDS "${web_header}")
+endif()
 list(APPEND BOARD_SOURCES ${KYNANGSO_BOARD_SOURCES})
 list(APPEND INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}")

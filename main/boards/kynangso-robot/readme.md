@@ -69,6 +69,13 @@ Thư mục gốc giữ `kynangso_robot.cc` để khởi tạo phần cứng và 
 
 Luồng gọi: web UI → HTTP handler → controller/service của feature → phần cứng hoặc display. MCP đi qua `integration/` tới cùng controller/service. UI nhúng không chứa logic điều khiển phần cứng.
 
+Khi build, `scripts/pack_web.py` dùng trình biên dịch của board để ghép các
+đoạn HTML/CSS/JS trong `web/ui/`, rồi nén gzip từng trang và worker GIF.
+Firmware gửi trực tiếp dữ liệu nén từ flash với `Content-Encoding: gzip`.
+Trình duyệt tự giải nén. Khi kiểm tra bằng dòng lệnh, dùng
+`curl --compressed http://<IP-robot>/`. Khi thêm trang, cập nhật `PAGES`
+trong script và dùng `SendPacked` trong handler.
+
 Khi thêm file C/C++, khai báo trong `board_sources.cmake`; CMake chỉ dùng manifest này cho board KyNangSo. Các board khác giữ cách gom source hiện có. Include nội bộ dùng đường dẫn từ gốc board, ví dụ `features/time/robot_time_service.h`, giúp nhận biết module sở hữu và tránh phụ thuộc thứ tự include directory. Test không nằm trong manifest firmware.
 
 Workflow OTA, giới hạn tương thích và kiểm thử trên robot: [docs/features/firmware-ota/README.md](docs/features/firmware-ota/README.md).

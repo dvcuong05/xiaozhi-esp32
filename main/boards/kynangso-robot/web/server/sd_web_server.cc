@@ -1,5 +1,5 @@
 #include "web/server/sd_web_server.h"
-#include "web/ui/sd_web_ui.h"
+#include "web/server/packed_web.h"
 
 #include "application.h"
 #include "board.h"
@@ -452,7 +452,7 @@ void SdWebServer::StopTransfers() {
 
 esp_err_t SdWebServer::Page(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
-    return httpd_resp_send(req, web_ui::kStorageHtml, HTTPD_RESP_USE_STRLEN);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kStorageHtml);
 }
 
 esp_err_t SdWebServer::Handler(httpd_req_t* req) {

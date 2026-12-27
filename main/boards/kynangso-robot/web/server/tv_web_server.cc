@@ -1,7 +1,7 @@
 #include "web/server/tv_web_server.h"
 
 #include "features/live_tv/robot_tv_controller.h"
-#include "web/ui/tv_web_ui.h"
+#include "web/server/packed_web.h"
 
 #include <esp_heap_caps.h>
 #include <cJSON.h>
@@ -83,7 +83,7 @@ esp_err_t TvWebServer::Register(httpd_handle_t server) {
 
 esp_err_t TvWebServer::Page(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
-    return httpd_resp_send(req, kRobotTvPage, HTTPD_RESP_USE_STRLEN);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kRobotTvPage);
 }
 
 esp_err_t TvWebServer::Status(httpd_req_t* req) {

@@ -10,9 +10,7 @@
 #include "system_info.h"
 #include "web/server/sd_web_server.h"
 #include "web/server/tv_web_server.h"
-#include "web/ui/bluetooth_web_ui.h"
-#include "web/ui/robot_time_web_ui.h"
-#include "web/ui/web_ui.h"
+#include "web/server/packed_web.h"
 
 #include <esp_timer.h>
 #include <lwip/sockets.h>
@@ -39,18 +37,7 @@
 #include <cJSON.h>
 #include <wifi_manager.h>
 
-extern "C" {
-extern const uint8_t _binary_omggif_js_start[];
-extern const uint8_t _binary_omggif_js_end[];
-extern const uint8_t _binary_gifenc_js_start[];
-extern const uint8_t _binary_gifenc_js_end[];
-extern const uint8_t _binary_face_theme_gif_worker_js_start[];
-extern const uint8_t _binary_face_theme_gif_worker_js_end[];
-}
-
 #define TAG "WEB_SERVER"
-
-static const char* INDEX_HTML = kynangso::web_ui::kIndexHtml;
 
 namespace {
 
@@ -518,7 +505,7 @@ void WebServer::StopSdSlideshow() { sd_web_->StopSlideshow(); }
 
 esp_err_t WebServer::TimePageHandler(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
-    return httpd_resp_send(req, kRobotTimePage, HTTPD_RESP_USE_STRLEN);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kRobotTimePage);
 }
 
 esp_err_t WebServer::TimeApiHandler(httpd_req_t* req) {
@@ -735,7 +722,7 @@ esp_err_t WebServer::EdisonHandler(httpd_req_t* req) {
 
 esp_err_t WebServer::RootHandler(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html");
-    return httpd_resp_send(req, INDEX_HTML, HTTPD_RESP_USE_STRLEN);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kIndexHtml);
 }
 
 esp_err_t WebServer::ApiVolumeHandler(httpd_req_t* req) {
@@ -761,7 +748,7 @@ esp_err_t WebServer::ApiVolumeHandler(httpd_req_t* req) {
 esp_err_t WebServer::BluetoothPageHandler(httpd_req_t* req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-    return httpd_resp_send(req, kynangso::web_ui::kBluetoothHtml, HTTPD_RESP_USE_STRLEN);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kBluetoothHtml);
 }
 
 esp_err_t WebServer::ApiBluetoothStatusHandler(httpd_req_t* req) {
@@ -2158,32 +2145,10 @@ esp_err_t WebServer::ApiFaceThemesHandler(httpd_req_t* req) {
 }
 
 esp_err_t WebServer::ApiFaceThemeNormalizerHandler(httpd_req_t* req) {
-    constexpr char kPrefix[] = "var exports = {};\n";
-    constexpr size_t kChunkBytes = 2048;
-    auto send_asset = [&](const uint8_t* begin, const uint8_t* end) {
-        while (begin < end) {
-            const size_t size = std::min(kChunkBytes, static_cast<size_t>(end - begin));
-            const auto result = httpd_resp_send_chunk(req, reinterpret_cast<const char*>(begin),
-                                                      static_cast<ssize_t>(size));
-            if (result != ESP_OK)
-                return result;
-            begin += size;
-        }
-        return ESP_OK;
-    };
-
     httpd_resp_set_type(req, "application/javascript; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
-    if (httpd_resp_send_chunk(req, kPrefix, sizeof(kPrefix) - 1) != ESP_OK ||
-        send_asset(_binary_omggif_js_start, _binary_omggif_js_end) != ESP_OK ||
-        httpd_resp_send_chunk(req, "\n", 1) != ESP_OK ||
-        send_asset(_binary_gifenc_js_start, _binary_gifenc_js_end) != ESP_OK ||
-        httpd_resp_send_chunk(req, "\n", 1) != ESP_OK ||
-        send_asset(_binary_face_theme_gif_worker_js_start, _binary_face_theme_gif_worker_js_end) !=
-            ESP_OK)
-        return ESP_FAIL;
-    return httpd_resp_send_chunk(req, nullptr, 0);
+    return kynangso::web_ui::SendPacked(req, kynangso::web_ui::kGifWorker);
 }
 
 esp_err_t WebServer::ApiFaceConfigHandler(httpd_req_t* req) {

@@ -54,6 +54,7 @@ private:
     };
     std::shared_ptr<State> state_ = std::make_shared<State>();
     static bool IsActive(Phase phase);
+    static const char* PhaseName(Phase phase);
     static void Expire(State& state);
 };
 

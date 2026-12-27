@@ -587,6 +587,10 @@ void McpServer::GetToolsList(int id, const std::string& cursor, bool list_user_o
 
 void McpServer::DoToolCall(int id, const std::string& tool_name, const cJSON* tool_arguments,
                            ResponseSender response_sender) {
+    const bool web_chat_consume = tool_name == "self.web_chat.consume_pending";
+    if (web_chat_consume) {
+        ESP_LOGI(TAG, "web_chat.consume_pending received mcp_id=%d", id);
+    }
     auto tool_iter = std::find_if(tools_.begin(), tools_.end(), [&tool_name](const auto& tool) {
         return tool->name() == tool_name;
     });
@@ -614,6 +618,10 @@ void McpServer::DoToolCall(int id, const std::string& tool_name, const cJSON* to
                 validation = argument.set_value<std::string>(value->valuestring);
                 found = true;
             } else if (value != nullptr) {
+                if (web_chat_consume) {
+                    ESP_LOGW(TAG, "web_chat.consume_pending invalid_argument mcp_id=%d argument=%s",
+                             id, argument.name().c_str());
+                }
                 ESP_LOGE(TAG, "tools/call: Invalid type for argument: %s", argument.name().c_str());
                 ReplyError(id, -32602, "Invalid type for argument: " + argument.name(),
                            response_sender);
@@ -622,12 +630,19 @@ void McpServer::DoToolCall(int id, const std::string& tool_name, const cJSON* to
         }
 
         if (found && !validation) {
+            if (web_chat_consume) {
+                ESP_LOGW(TAG, "web_chat.consume_pending validation_failed mcp_id=%d", id);
+            }
             ESP_LOGE(TAG, "tools/call: %s", validation.error().c_str());
             ReplyError(id, -32602, validation.error(), response_sender);
             return;
         }
 
         if (!argument.has_default_value() && !found) {
+            if (web_chat_consume) {
+                ESP_LOGW(TAG, "web_chat.consume_pending missing_argument mcp_id=%d argument=%s", id,
+                         argument.name().c_str());
+            }
             ESP_LOGE(TAG, "tools/call: Missing required argument: %s", argument.name().c_str());
             ReplyError(id, -32602, "Missing required argument: " + argument.name(),
                        response_sender);
@@ -638,12 +653,18 @@ void McpServer::DoToolCall(int id, const std::string& tool_name, const cJSON* to
     // Use main thread to call the tool
     auto& app = Application::GetInstance();
     app.Schedule([this, id, tool, arguments = std::move(arguments),
-                  response_sender = std::move(response_sender)]() {
+                  response_sender = std::move(response_sender), web_chat_consume]() {
         auto result = tool->Call(arguments);
         if (!result) {
+            if (web_chat_consume) {
+                ESP_LOGE(TAG, "web_chat.consume_pending handler_failed mcp_id=%d", id);
+            }
             ESP_LOGE(TAG, "tools/call: %s", result.error().c_str());
             ReplyError(id, result.error(), response_sender);
             return;
+        }
+        if (web_chat_consume) {
+            ESP_LOGI(TAG, "web_chat.consume_pending handler_succeeded mcp_id=%d", id);
         }
         ReplyResult(id, *result, response_sender);
     });

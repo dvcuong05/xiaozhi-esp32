@@ -885,9 +885,11 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
         button.disabled = true;
         say('promptStatus','Đang gửi…');
         let answer;
+        let requestId = 0;
         try {
             const accepted = await json('/api/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:text})});
             if (!accepted.request_id) throw new Error('Robot chưa xác nhận tin nhắn.');
+            requestId = accepted.request_id;
             bubble('outgoing', text);
             if (draft.value.trim() === text) draft.value = '';
             const deadline = Date.now()+Number(accepted.consume_timeout_ms||30000)+Number(accepted.response_timeout_ms||120000)+10000;
@@ -910,7 +912,8 @@ body{background:radial-gradient(ellipse at top left,#192a51,transparent 46rem),#
             throw new Error('Hết thời gian chờ phản hồi.');
         } catch (e) {
             if (!draft.value) draft.value = text;
-            sayError('promptStatus',e.message || 'Không gửi được tin nhắn.');
+            const message = e.message || 'Không gửi được tin nhắn.';
+            sayError('promptStatus',requestId ? message+' · Mã yêu cầu '+requestId : message);
         } finally { button.disabled = false }
     }
     async function saveBoot(){try{const d=await json('/api/boot_config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('boot_enabled').checked,volume:Number($('boot_volume').value)})});say('bootStatus',d.result||'Boot sequence saved',true)}catch(e){say('bootStatus',e.message)}}

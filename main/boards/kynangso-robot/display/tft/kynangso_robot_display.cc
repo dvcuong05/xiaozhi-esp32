@@ -17,6 +17,7 @@ LV_FONT_DECLARE(robot_time_font_14);
 namespace {
 constexpr uint32_t kStoryContinuationTimeoutMs = 90000;
 constexpr uint32_t kMarketBulletinMinimumTileMs = 7000;
+constexpr uint32_t kVietlottMinimumDisplayMs = 7000;
 
 bool ContainsAny(const char* text, std::initializer_list<const char*> terms) {
     if (text == nullptr)
@@ -149,6 +150,10 @@ KyNangSoRobotDisplay::~KyNangSoRobotDisplay() {
     if (market_bulletin_timer_ != nullptr) {
         lv_timer_delete(market_bulletin_timer_);
         market_bulletin_timer_ = nullptr;
+    }
+    if (lottery_draw_timer_ != nullptr) {
+        lv_timer_delete(lottery_draw_timer_);
+        lottery_draw_timer_ = nullptr;
     }
     market_bulletin_view_.reset();
     lottery_draw_view_.reset();
@@ -453,6 +458,9 @@ void KyNangSoRobotDisplay::SetupUI() {
         lv_timer_pause(market_bulletin_timer_);
     lottery_draw_view_ = std::make_unique<kynangso::RobotLotteryDrawView>(
         width_, height_, text_font, [this]() { LotteryDrawFinished(); });
+    lottery_draw_timer_ = lv_timer_create(OnLotteryDrawTimer, kVietlottMinimumDisplayMs, this);
+    if (lottery_draw_timer_ != nullptr)
+        lv_timer_pause(lottery_draw_timer_);
     ApplyUiMode();
 }
 
@@ -494,13 +502,15 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetBaseUiMode() const {
 
 KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
     const UiMode base_mode = GetBaseUiMode();
-    const bool market_can_use_base_screen =
+    const bool can_use_content_overlay =
         base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList ||
         (base_mode == UiMode::Time && !time_alert_) ||
-        (base_mode == UiMode::AudioVisualizer && market_bulletin_speaking_);
-    if (market_can_use_base_screen && lottery_draw_active_)
+        (base_mode == UiMode::AudioVisualizer &&
+         (market_bulletin_speaking_ ||
+          (lottery_draw_active_ && lottery_draw_hold_enabled_ && lottery_draw_speaking_)));
+    if (can_use_content_overlay && lottery_draw_active_)
         return UiMode::LotteryDraw;
-    if (market_can_use_base_screen && market_bulletin_active_)
+    if (can_use_content_overlay && market_bulletin_active_)
         return UiMode::MarketBulletin;
     if ((base_mode == UiMode::NormalFace || base_mode == UiMode::AudioVisualizer) &&
         story_active_ && !music_session_.IsActive())
@@ -508,7 +518,7 @@ KyNangSoRobotDisplay::UiMode KyNangSoRobotDisplay::GetUiMode() const {
     if ((base_mode == UiMode::NormalFace || base_mode == UiMode::RandomList) &&
         lunar_calendar_active_)
         return UiMode::LunarCalendar;
-    if (market_can_use_base_screen && cultural_reading_active_)
+    if (can_use_content_overlay && cultural_reading_active_)
         return UiMode::CulturalReading;
     if (CanPresentDailyBriefing(base_mode) && daily_briefing_rendered_stage_ != 0)
         return UiMode::InfoShuttle;
@@ -568,6 +578,22 @@ void KyNangSoRobotDisplay::ApplyUiMode() {
                                                 : market_bulletin_remaining_ms_ - elapsed;
             lv_timer_pause(market_bulletin_timer_);
             market_bulletin_timer_paused_ = true;
+        }
+    }
+    if (lottery_draw_active_ && lottery_draw_hold_enabled_ && lottery_draw_timer_ != nullptr) {
+        if (mode == UiMode::LotteryDraw && lottery_draw_timer_paused_) {
+            const uint32_t period = std::max<uint32_t>(lottery_draw_remaining_ms_, 1);
+            lv_timer_set_period(lottery_draw_timer_, period);
+            lv_timer_reset(lottery_draw_timer_);
+            lottery_draw_started_at_ = lv_tick_get();
+            lv_timer_resume(lottery_draw_timer_);
+            lottery_draw_timer_paused_ = false;
+        } else if (mode != UiMode::LotteryDraw && !lottery_draw_timer_paused_) {
+            const uint32_t elapsed = lv_tick_elaps(lottery_draw_started_at_);
+            lottery_draw_remaining_ms_ =
+                elapsed >= lottery_draw_remaining_ms_ ? 0 : lottery_draw_remaining_ms_ - elapsed;
+            lv_timer_pause(lottery_draw_timer_);
+            lottery_draw_timer_paused_ = true;
         }
     }
     if (random_list_active_ && random_list_timer_ != nullptr) {
@@ -1076,17 +1102,54 @@ void KyNangSoRobotDisplay::ShowFootballBulletin(kynangso::FootballBulletin bulle
 
 bool KyNangSoRobotDisplay::ShowLotteryDraw(kynangso::LotteryDraw draw) {
     DisplayLockGuard lock(this);
-    if (!lock || !setup_ui_called_ || lottery_draw_view_ == nullptr ||
-        !lottery_draw_view_->Start(std::move(draw)))
+    if (!lock || !setup_ui_called_ || lottery_draw_view_ == nullptr)
         return false;
+    const bool is_vietlott = draw.game != kynangso::LotteryDrawGame::Province;
+    if (!lottery_draw_view_->Start(std::move(draw)))
+        return false;
+    // Vietlott results remain on screen for at least seven visible seconds and
+    // stay there longer while the assistant is reading them aloud.
     lottery_draw_active_ = true;
+    lottery_draw_hold_enabled_ = is_vietlott && lottery_draw_timer_ != nullptr;
+    lottery_draw_speaking_ = market_bulletin_speaking_;
+    lottery_draw_remaining_ms_ = lottery_draw_hold_enabled_ ? kVietlottMinimumDisplayMs : 0;
+    lottery_draw_started_at_ = 0;
+    lottery_draw_timer_paused_ = true;
+    if (lottery_draw_timer_ != nullptr)
+        lv_timer_pause(lottery_draw_timer_);
     ApplyUiMode();
     return true;
 }
 
 void KyNangSoRobotDisplay::LotteryDrawFinished() {
+    if (lottery_draw_hold_enabled_) {
+        ApplyUiMode();
+        return;
+    }
     lottery_draw_active_ = false;
     ApplyUiMode();
+}
+
+void KyNangSoRobotDisplay::OnLotteryDrawTimer(lv_timer_t* timer) {
+    auto* display = static_cast<KyNangSoRobotDisplay*>(lv_timer_get_user_data(timer));
+    if (display == nullptr || display->lottery_draw_timer_ != timer ||
+        !display->lottery_draw_active_ || !display->lottery_draw_hold_enabled_)
+        return;
+
+    if (display->lottery_draw_speaking_ ||
+        (display->lottery_draw_view_ != nullptr && display->lottery_draw_view_->IsActive())) {
+        display->lottery_draw_remaining_ms_ = 0;
+        display->lottery_draw_timer_paused_ = true;
+        lv_timer_pause(timer);
+        return;
+    }
+
+    display->lottery_draw_active_ = false;
+    display->lottery_draw_hold_enabled_ = false;
+    display->lottery_draw_remaining_ms_ = 0;
+    display->lottery_draw_timer_paused_ = true;
+    lv_timer_pause(timer);
+    display->ApplyUiMode();
 }
 
 void KyNangSoRobotDisplay::OnMarketBulletinTimer(lv_timer_t* timer) {
@@ -1707,6 +1770,7 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
             return;
         }
         market_bulletin_speaking_ = std::strcmp(status, Lang::Strings::SPEAKING) == 0;
+        lottery_draw_speaking_ = market_bulletin_speaking_;
         if (std::strcmp(status, Lang::Strings::LISTENING) == 0 || market_bulletin_speaking_) {
             conversation_active_ = true;
         } else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 ||
@@ -1748,7 +1812,8 @@ void KyNangSoRobotDisplay::SetStatus(const char* status) {
             }
             RenderMusicInfo();
             ApplyUiMode();
-        } else if (market_bulletin_active_) {
+        } else if (market_bulletin_active_ ||
+                   (lottery_draw_active_ && lottery_draw_hold_enabled_)) {
             ApplyUiMode();
         }
         music = music_session_.IsActive();

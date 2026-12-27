@@ -214,6 +214,12 @@ private:
     lv_timer_t* market_bulletin_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotMarketBulletinView> market_bulletin_view_;
     bool lottery_draw_active_ = false;
+    bool lottery_draw_hold_enabled_ = false;
+    bool lottery_draw_speaking_ = false;
+    bool lottery_draw_timer_paused_ = true;
+    uint32_t lottery_draw_remaining_ms_ = 0;
+    uint32_t lottery_draw_started_at_ = 0;
+    lv_timer_t* lottery_draw_timer_ = nullptr;
     std::unique_ptr<kynangso::RobotLotteryDrawView> lottery_draw_view_;
     lv_obj_t* live_tv_overlay_ = nullptr;
     lv_obj_t* live_tv_image_view_ = nullptr;
@@ -299,6 +305,7 @@ private:
     static void OnStoryTimer(lv_timer_t* timer);
     static void OnRandomListTimer(lv_timer_t* timer);
     static void OnMarketBulletinTimer(lv_timer_t* timer);
+    static void OnLotteryDrawTimer(lv_timer_t* timer);
     static void OnSdImageTimer(lv_timer_t* timer);
     static void OnInfoShuttleTimer(lv_timer_t* timer);
     static void OnInfoShuttleNotificationTimer(lv_timer_t* timer);

@@ -30,7 +30,7 @@ sequenceDiagram
   WSS->>App: kiểm tra game, mode, số và giới hạn text
   App->>TFT: các ô số gold chạy rồi dừng lần lượt
   App->>OLED: tóm tắt số trong thời gian ngắn
-  TFT-->>App: kết thúc animation; trở về giao diện trước
+  TFT-->>App: animation xong; giữ thẻ ít nhất 7 giây và đến khi TTS đọc xong
 ```
 
 ### `display.lottery_draw`
@@ -51,8 +51,14 @@ Các ô số dùng nền tối, viền và chữ vàng gold; hiệu ứng chạy
 
 Bảng kết quả XSKT có hai cột `GIẢI` và `KẾT QUẢ`. Nhãn ngắn viết hoa theo thứ hạng (`GIẢI I`, `GIẢI 2` đến `GIẢI 8`; giải đặc biệt là `ĐẶC BIỆT`), mỗi giải chiếm một hàng và các dãy số dài tự xuống dòng trong ô kết quả.
 Animation chạy bằng LVGL timer ngắn hạn, không tạo task, không ghi NVS/microSD, không tải ảnh,
-không polling. Timer tạm dừng nếu màn hình bị ẩn bởi trạng thái ưu tiên cao và tiếp tục khi được hiện lại.
-Kết thúc hiệu ứng, TFT tự trở về giao diện đang chạy trước đó.
+không polling. Với Mega/Power Vietlott, TFT giữ kết quả tối thiểu 7 giây tính theo thời gian
+màn hình thực sự được hiển thị. Nếu robot còn đọc kết quả, thẻ tiếp tục nằm trên TFT đến khi
+giọng đọc kết thúc. Audio phát song song, không thay thẻ kết quả bằng audio visualizer. Khi bị
+một trạng thái hiển thị ưu tiên cao che khuất, thời gian giữ được tạm dừng và tiếp tục khi thẻ
+hiện lại. Hết thời gian và hết lời đọc, TFT trở về giao diện trước đó. Animation quay số vẫn
+chạy theo nhịp riêng và kết thúc trước thời điểm đóng thẻ khi cần.
+
+Với XSKT theo đài, cách cuộn bảng và thời điểm trở về giao diện trước không đổi.
 
 Lệnh `display.lottery_result` cũ vẫn phục vụ thông báo kết quả XSKT và trạng thái dò vé ngắn;
 `display.lottery_draw` dành cho các bộ số Vietlott và số may mắn.

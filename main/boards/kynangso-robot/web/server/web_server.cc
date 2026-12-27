@@ -1,9 +1,11 @@
 #include "web/server/web_server.h"
+#include "boards/common/board.h"
 #include "core/robot_controller.h"
 #include "core/robot_settings.h"
 #include "features/bluetooth/bluetooth_service.h"
 #include "features/motion/robot_drive.h"
 #include "features/storage/sd_storage.h"
+#include "settings.h"
 #include "sdkconfig.h"
 #include "system_info.h"
 #include "web/server/sd_web_server.h"
@@ -2075,29 +2077,59 @@ esp_err_t WebServer::ApiTftConfigHandler(httpd_req_t* req) {
     auto& controller = GetServer(req)->controller_;
     if (req->method == HTTP_GET) {
         cJSON* response = cJSON_CreateObject();
-        if (response != nullptr)
+        auto* backlight = Board::GetInstance().GetBacklight();
+        if (response != nullptr) {
             cJSON_AddNumberToObject(response, "rotation", controller.GetTftRotation());
+            cJSON_AddBoolToObject(response, "brightness_available", backlight != nullptr);
+            if (backlight != nullptr) {
+                Settings display_settings("display");
+                int brightness = display_settings.GetInt("brightness", 75);
+                if (brightness <= 0)
+                    brightness = 10;
+                cJSON_AddNumberToObject(response, "brightness", std::min(brightness, 100));
+            }
+        }
         return SendJson(req, response);
     }
 
     cJSON* root = ParseBody(req);
     if (root == nullptr)
         return ESP_FAIL;
+    const bool has_rotation = cJSON_GetObjectItemCaseSensitive(root, "rotation") != nullptr;
+    const bool has_brightness = cJSON_GetObjectItemCaseSensitive(root, "brightness") != nullptr;
     int rotation = 0;
-    bool valid = GetInteger(root, "rotation", 0, 270, &rotation) &&
-                 kynangso::RobotSettings::IsValidTftRotation(rotation);
+    int brightness = 0;
+    bool valid = has_rotation || has_brightness;
+    if (has_rotation)
+        valid = valid && GetInteger(root, "rotation", 0, 270, &rotation) &&
+                kynangso::RobotSettings::IsValidTftRotation(rotation);
+    if (has_brightness)
+        valid = valid && GetInteger(root, "brightness", 0, 100, &brightness);
     cJSON_Delete(root);
     if (!valid) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid TFT rotation");
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid TFT configuration");
         return ESP_FAIL;
     }
-    if (!controller.SetTftRotation(rotation)) {
+    auto* backlight = Board::GetInstance().GetBacklight();
+    if (has_brightness && backlight == nullptr) {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "TFT backlight unavailable");
+        return ESP_FAIL;
+    }
+    if (has_rotation && !controller.SetTftRotation(rotation)) {
         httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to save NVS");
         return ESP_FAIL;
     }
+    if (has_brightness)
+        backlight->SetBrightness(static_cast<uint8_t>(brightness), true);
     cJSON* response = cJSON_CreateObject();
-    if (response != nullptr)
-        cJSON_AddStringToObject(response, "result", "TFT rotation scheduled");
+    if (response != nullptr) {
+        const char* result = "Đã lưu và áp dụng độ sáng TFT.";
+        if (has_rotation && has_brightness)
+            result = "Đã áp dụng góc xoay và độ sáng TFT.";
+        else if (has_rotation)
+            result = "Đã lên lịch xoay TFT.";
+        cJSON_AddStringToObject(response, "result", result);
+    }
     return SendJson(req, response);
 }
 

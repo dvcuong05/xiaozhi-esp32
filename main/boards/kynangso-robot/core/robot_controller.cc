@@ -1742,29 +1742,10 @@ std::string RobotController::WakeWordModel() const {
     const auto& installed = WakeWordProfiles();
     return installed.empty() ? "wn9_hilili_tts" : installed.front().model;
 }
-std::vector<std::pair<std::string, std::string>> RobotController::SupportedWakeWords() const {
-    std::vector<std::pair<std::string, std::string>> result;
-    const auto& profiles = WakeWordProfiles();
-    result.reserve(profiles.size());
-    for (const auto& profile : profiles)
-        result.emplace_back(profile.model, profile.label);
-    return result;
-}
-bool RobotController::IsSupportedWakeWordModel(const std::string& model) const {
-    return IsInstalledWakeWordModel(model);
-}
 bool RobotController::IsInstalledWakeWordModel(const std::string& model) {
     return FindWakeWordProfile(model) != nullptr;
 }
 bool RobotController::HasInstalledWakeWordModels() { return !WakeWordProfiles().empty(); }
-bool RobotController::ConfigureWakeWordModel(const std::string& model) {
-    const auto* profile = FindWakeWordProfile(model);
-    if (profile == nullptr)
-        return false;
-    Settings settings("robot_voice", true);
-    settings.SetString("wake_model", profile->model);
-    return true;
-}
 void RobotController::ConfigureWakeWord(bool enabled) {
     {
         Settings settings("robot_voice", true);
@@ -1778,16 +1759,6 @@ void RobotController::ConfigureWakeWord(bool enabled) {
             app.GetAudioService().EnableWakeWordDetection(enabled);
     });
 }
-std::string RobotController::ConversationLanguage() const {
-    return Settings("robot_voice").GetString("language", "vi");
-}
-bool RobotController::ConfigureConversationLanguage(const std::string& language) {
-    if (language != "vi" && language != "en")
-        return false;
-    Settings settings("robot_voice", true);
-    settings.SetString("language", language);
-    return true;
-}
 WebPromptStatus RobotController::GetWebPromptStatus(uint32_t request_id) {
     return web_chat_.Status(request_id);
 }
@@ -1795,10 +1766,7 @@ std::expected<std::string, std::string> RobotController::ConsumeWebPrompt() {
     auto prompt = web_chat_.Consume();
     if (prompt) {
         Application::GetInstance().TextBridgePromptConsumed();
-        *prompt = (ConversationLanguage() == "en"
-                       ? "Default to English unless the user requests another language.\n"
-                       : "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n") +
-                  *prompt;
+        *prompt = "Ưu tiên tiếng Việt nếu người dùng không yêu cầu ngôn ngữ khác.\n" + *prompt;
     }
     return prompt;
 }

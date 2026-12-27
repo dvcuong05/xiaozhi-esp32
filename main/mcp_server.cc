@@ -590,6 +590,15 @@ void McpServer::DoToolCall(int id, const std::string& tool_name, const cJSON* to
     const bool web_chat_consume = tool_name == "self.web_chat.consume_pending";
     if (web_chat_consume) {
         ESP_LOGI(TAG, "web_chat.consume_pending received mcp_id=%d", id);
+        if (cJSON_IsObject(tool_arguments)) {
+            const int argument_count = cJSON_GetArraySize(tool_arguments);
+            if (argument_count > 0) {
+                ESP_LOGW(TAG,
+                         "web_chat.consume_pending ignoring unexpected arguments mcp_id=%d "
+                         "argument_count=%d",
+                         id, argument_count);
+            }
+        }
     }
     auto tool_iter = std::find_if(tools_.begin(), tools_.end(), [&tool_name](const auto& tool) {
         return tool->name() == tool_name;

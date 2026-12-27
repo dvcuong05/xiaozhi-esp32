@@ -142,13 +142,8 @@ public:
     bool WakeWordEnabled() const;
     void ConfigureWakeWord(bool enabled);
     std::string WakeWordModel() const;
-    std::vector<std::pair<std::string, std::string>> SupportedWakeWords() const;
-    bool IsSupportedWakeWordModel(const std::string& model) const;
     static bool IsInstalledWakeWordModel(const std::string& model);
     static bool HasInstalledWakeWordModels();
-    bool ConfigureWakeWordModel(const std::string& model);
-    std::string ConversationLanguage() const;
-    bool ConfigureConversationLanguage(const std::string& language);
     WebPromptStatus GetWebPromptStatus(uint32_t request_id = 0);
     std::expected<std::string, std::string> ConsumeWebPrompt();
 

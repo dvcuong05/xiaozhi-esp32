@@ -28,10 +28,13 @@
 #include <new>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace kynangso {
 namespace {
 constexpr char kMount[] = "/sdcard";
+constexpr char kLegacyRingtoneDirectory[] = "/sdcard/robot/ringtones";
+constexpr char kRingtoneDirectory[] = "/sdcard/robot/sounds/ringtones";
 constexpr char kTemporarySuffix[] = ".robot-upload";
 constexpr char kMusicMetadataPath[] = "/sdcard/robot/music/.metadata.json";
 constexpr char kMusicMetadataTemporaryPath[] = "/sdcard/robot/music/.metadata.json.tmp";
@@ -848,6 +851,102 @@ uint32_t ReadMp3Duration(const std::string& full_path, uint64_t file_size) {
     const uint64_t duration_ms = audio_bytes * 8 / bitrate_kbps;
     return duration_ms <= 24ULL * 60 * 60 * 1000 ? static_cast<uint32_t>(duration_ms) : 0;
 }
+
+bool EnsureDirectory(const char* path) {
+    if (mkdir(path, 0775) == 0)
+        return true;
+    int error = errno;
+    if (error == EEXIST) {
+        struct stat info = {};
+        if (stat(path, &info) == 0)
+            error = S_ISDIR(info.st_mode) ? 0 : ENOTDIR;
+        else
+            error = errno;
+        if (error == 0)
+            return true;
+    }
+    ESP_LOGW(kTag, "Cannot create SD directory %s: %s", path, std::strerror(error));
+    return false;
+}
+
+void MigrateLegacyRingtoneDirectory() {
+    if (!EnsureDirectory("/sdcard/robot") || !EnsureDirectory("/sdcard/robot/sounds"))
+        return;
+
+    struct stat legacy_info = {};
+    if (stat(kLegacyRingtoneDirectory, &legacy_info) != 0) {
+        if (errno == ENOENT)
+            EnsureDirectory(kRingtoneDirectory);
+        else
+            ESP_LOGW(kTag, "Cannot inspect legacy ringtone directory: %s", std::strerror(errno));
+        return;
+    }
+    if (!S_ISDIR(legacy_info.st_mode)) {
+        ESP_LOGW(kTag, "Legacy ringtone path is not a directory");
+        return;
+    }
+
+    struct stat destination_info = {};
+    if (stat(kRingtoneDirectory, &destination_info) != 0) {
+        if (errno != ENOENT) {
+            ESP_LOGW(kTag, "Cannot inspect ringtone directory: %s", std::strerror(errno));
+            return;
+        }
+        if (rename(kLegacyRingtoneDirectory, kRingtoneDirectory) == 0) {
+            ESP_LOGI(kTag, "Moved legacy ringtones to /robot/sounds/ringtones");
+            return;
+        }
+        ESP_LOGW(kTag, "Cannot move legacy ringtone directory: %s", std::strerror(errno));
+        if (!EnsureDirectory(kRingtoneDirectory))
+            return;
+    } else if (!S_ISDIR(destination_info.st_mode)) {
+        ESP_LOGW(kTag, "Ringtone destination exists and is not a directory");
+        return;
+    }
+
+    std::unique_ptr<DIR, decltype(&closedir)> legacy(opendir(kLegacyRingtoneDirectory), closedir);
+    if (!legacy) {
+        ESP_LOGW(kTag, "Cannot open legacy ringtone directory: %s", std::strerror(errno));
+        return;
+    }
+    std::vector<std::string> entries;
+    while (true) {
+        errno = 0;
+        auto* entry = readdir(legacy.get());
+        if (!entry) {
+            if (errno != 0)
+                ESP_LOGW(kTag, "Cannot read legacy ringtone directory: %s", std::strerror(errno));
+            break;
+        }
+        if (std::strcmp(entry->d_name, ".") == 0 || std::strcmp(entry->d_name, "..") == 0)
+            continue;
+        entries.emplace_back(entry->d_name);
+    }
+    legacy.reset();
+
+    size_t moved = 0;
+    for (const auto& name : entries) {
+        const std::string source = std::string(kLegacyRingtoneDirectory) + "/" + name;
+        const std::string destination = std::string(kRingtoneDirectory) + "/" + name;
+        struct stat existing = {};
+        if (stat(destination.c_str(), &existing) == 0)
+            continue;
+        if (errno != ENOENT) {
+            ESP_LOGW(kTag, "Cannot inspect ringtone destination %s: %s", name.c_str(),
+                     std::strerror(errno));
+            continue;
+        }
+        if (rename(source.c_str(), destination.c_str()) == 0)
+            ++moved;
+        else
+            ESP_LOGW(kTag, "Cannot migrate ringtone %s: %s", name.c_str(), std::strerror(errno));
+    }
+    if (rmdir(kLegacyRingtoneDirectory) == 0) {
+        ESP_LOGI(kTag, "Migrated %u legacy ringtone item(s)", static_cast<unsigned>(moved));
+    } else if (errno != ENOTEMPTY && errno != EEXIST) {
+        ESP_LOGW(kTag, "Legacy ringtone directory remains: %s", std::strerror(errno));
+    }
+}
 }  // namespace
 
 // Reserve one SD sector before network tasks fragment internal DMA memory.
@@ -1161,6 +1260,7 @@ void SdStorage::Mount() {
         card->host.unaligned_multi_block_rw_max_chunk_size = 1;
     }
     card_ = card;
+    MigrateLegacyRingtoneDirectory();
     InvalidatePhotoIndex();
     SetState("mounted", "MicroSD sẵn sàng.");
     InvalidateMusicIndex();

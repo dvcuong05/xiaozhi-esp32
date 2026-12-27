@@ -268,6 +268,15 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
 
             static constexpr const char* kPaths[] = {
                 nullptr,
+                "/robot/sounds/ringtones/alarm.mp3",
+                "/robot/sounds/ringtones/reminder.mp3",
+                "/robot/sounds/ringtones/countdown.mp3",
+                "/robot/sounds/ringtones/pomodoro_focus.mp3",
+                "/robot/sounds/ringtones/pomodoro_break.mp3",
+                "/robot/sounds/ringtones/pomodoro_complete.mp3",
+            };
+            static constexpr const char* kLegacyPaths[] = {
+                nullptr,
                 "/robot/ringtones/alarm.mp3",
                 "/robot/ringtones/reminder.mp3",
                 "/robot/ringtones/countdown.mp3",
@@ -280,15 +289,21 @@ RobotController::RobotController(RobotSettings& settings, RobotDrive& drive,
                 return;
 
             NotifyPlayer::InputFactory input;
-            if (auto result = storage_.CreateAudioInput(kPaths[index], input); !result) {
+            std::string ringtone_path = kPaths[index];
+            auto result = storage_.CreateAudioInput(ringtone_path, input);
+            if (!result && kLegacyPaths[index] != nullptr) {
+                ringtone_path = kLegacyPaths[index];
+                result = storage_.CreateAudioInput(ringtone_path, input);
+            }
+            if (!result) {
                 // The SD card is optional. Keep clock alerts audible with the
                 // built-in sound when a custom ringtone cannot be opened.
                 Application::GetInstance().PlaySound(Lang::Sounds::OGG_POPUP);
                 return;
             }
             MediaPlaybackMetadata metadata;
-            metadata.title = kPaths[index] + std::string("/robot/ringtones/").size();
-            metadata.source_path = kPaths[index];
+            metadata.title = ringtone_path.substr(ringtone_path.find_last_of('/') + 1);
+            metadata.source_path = ringtone_path;
             Application::GetInstance().RequestLocalMedia(std::move(metadata), std::move(input));
         },
         [this](const std::string& kind, const std::string& media_id, const std::string& draw_date,
